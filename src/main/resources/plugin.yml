@@ -43,6 +43,9 @@ permissions:
   evergreen.parkour.admin:
     description: Create and manage parkour courses.
     default: op
+  evergreen.specialsnowballs:
+    description: Allows giving special event snowballs
+    default: op
 depend:
   - WorldGuard
   - Essentials
@@ -74,3 +77,8 @@ commands:
   parkour:
     description: Play or manage parkour courses.
     usage: /parkour <restart|stop|leaderboard|pb|reload|create|delete|add|remove|checkpoints|reorder|endcmd>
+  specialsnowball:
+    description: Give special event snowballs
+    usage: /<command> <player> <type|all> [amount]
+    aliases: [ssb]
+    permission: evergreen.specialsnowballs

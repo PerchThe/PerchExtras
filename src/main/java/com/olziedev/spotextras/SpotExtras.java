@@ -6,6 +6,7 @@ import com.olziedev.bulkmapart.BulkMapart;
 import com.olziedev.potion.Potion;
 import com.olziedev.realestate.RealEstate;
 import com.olziedev.safelogin.SafeLoginListener;
+import com.olziedev.specialsnowballs.specialsnowballs;
 import com.olziedev.spotextras.api.SpotPlugin;
 import com.olziedev.letsseeifplaytimeiscountingproperly.letsseeifplaytimeiscountingproperly;
 
@@ -34,6 +35,7 @@ public class SpotExtras extends JavaPlugin {
 
     private NamespacedKey lapisKey;
     private LapisListener lapisListener; // Replaced TableManager with LapisListener
+    private specialsnowballs specialSnowballs;
 
     @Override
     public void onEnable() {
@@ -46,6 +48,9 @@ public class SpotExtras extends JavaPlugin {
         // Initialize and register listener directly
         this.lapisListener = new LapisListener(this);
         getServer().getPluginManager().registerEvents(lapisListener, this);
+
+        this.specialSnowballs = new specialsnowballs(this);
+        this.specialSnowballs.enable();
 
         if (getCommand("runcommandall") != null) {
             getCommand("runcommandall").setExecutor(new RunAllCommand(this));
@@ -65,8 +70,8 @@ public class SpotExtras extends JavaPlugin {
                 new Hatchturtleeggsfaster(),
                 new Invisibleitemframes(),
                 new Openblockedcontainers(),
-                new Preventplayersfromdestroyingtheirseeb(),
                 new Preventplayersfromgrabbingtoomanyelytras(),
+                new Preventplayersfromdestroyingtheirseeb(),
                 new letsseeifplaytimeiscountingproperly()
         ));
 
@@ -89,6 +94,10 @@ public class SpotExtras extends JavaPlugin {
             } catch (Throwable ex) {
                 ex.printStackTrace();
             }
+        }
+
+        if (specialSnowballs != null) {
+            specialSnowballs.disable();
         }
 
         if (lapisListener != null) {
