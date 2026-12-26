@@ -67,6 +67,7 @@ import org.bukkit.inventory.meta.LeatherArmorMeta;
 import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitRunnable;
@@ -84,6 +85,8 @@ import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -112,11 +115,8 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
     private static final double POLAR_PUNCH_POWER = 2.6;
     private static final double POLAR_PUNCH_UPWARD = 0.95;
     private static final double POLAR_PUNCH_GUST_RADIUS = 3.0;
-    private static final int FRIED_ICE_CREAM_FIRE_TICKS = 100; // 5 seconds
     private static final int FLASH_FREEZE_RADIUS = 4;
     private static final long FLASH_FREEZE_DURATION_TICKS = 140L; // 7 seconds
-    private static final double BLIZZARD_CALL_RADIUS = 5.0;
-    private static final int BLIZZARD_CALL_COUNT = 24;
     private static final double WHITEOUT_RADIUS = 4.5;
     private static final double TURRET_RANGE = 16.0;
     private static final double TURRET_SHOT_SPEED = 0.75; // Slower, dodgeable turret snowballs
@@ -157,8 +157,11 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
     private static final double SNOW_UFO_BEAM_RADIUS = 4.5;
     private static final int FROST_WYRM_SEGMENTS = 12;
     private static final int FROST_WYRM_TICKS = 110; // 5.5 seconds
-    private static final int FROST_TETHER_TICKS = 60; // 3 seconds
-    private static final double FROST_TETHER_MAX_DIST = 4.5;
+    private static final int BOOGIE_BLIZZARD_TICKS = 80; // 4 seconds
+    private static final double BOOGIE_BLIZZARD_RADIUS = 5.0;
+    private static final int KATAMARI_TICKS = 110; // 5.5 seconds
+    private static final float KATAMARI_START_SCALE = 1.2f;
+    private static final float KATAMARI_MAX_SCALE = 3.4f;
     private static final double GRAPPLE_MAX_RANGE = 35.0;
     private static final int SNOW_DECOY_TICKS = 80; // 4 seconds
     private static final int PORTAL_DURATION_TICKS = 200; // 10 seconds
@@ -271,15 +274,14 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
                         ChatColor.RESET + "" + ChatColor.GRAY + "and " + ChatColor.of("#67E8F9") + "yanks them straight toward you" + ChatColor.GRAY + " (" + ChatColor.of("#FCA5A5") + "1❤" + ChatColor.GRAY + ")."
                 )
         ),
-        FRIED_ICE_CREAM(
-                "friedicecream",
+        BUTTERFINGERS(
+                "butterfingers",
                 Material.SNOWBALL,
                 Rarity.UNCOMMON,
-                ChatColor.RESET + "" + ChatColor.of("#FF6B35") + "🔥 " + ChatColor.of("#FBBF24") + ChatColor.BOLD + "Fried "
-                        + ChatColor.of("#FFF3C4") + ChatColor.BOLD + "Ice Cream",
+                ChatColor.RESET + "" + ChatColor.of("#FDE047") + "🧈 " + ChatColor.of("#FACC15") + ChatColor.BOLD + "Butterfingers",
                 List.of(
-                        ChatColor.RESET + "" + ChatColor.GRAY + "Ignites players for " + ChatColor.of("#FBBF24") + "5s" + ChatColor.GRAY + " & leaves a sizzling",
-                        ChatColor.RESET + "" + ChatColor.GRAY + "hotspot (" + ChatColor.of("#FCA5A5") + "1❤" + ChatColor.GRAY + "). " + ChatColor.of("#FDE68A") + "Thermal Shocks" + ChatColor.GRAY + " frozen foes!"
+                        ChatColor.RESET + "" + ChatColor.GRAY + "Chills foes' hands (" + ChatColor.of("#FCA5A5") + "1❤" + ChatColor.GRAY + "), " + ChatColor.of("#FDE047") + "scrambles their hotbar",
+                        ChatColor.RESET + "" + ChatColor.GRAY + "& pops their held item onto the ground!"
                 )
         ),
         SPINOUT(
@@ -383,14 +385,15 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
                         ChatColor.RESET + "" + ChatColor.GRAY + "a blizzard cloud, and " + ChatColor.of("#FCA5A5") + "1❤" + ChatColor.GRAY + " AoE blast."
                 )
         ),
-        FROST_TETHER(
-                "frosttether",
+        BOOGIE_BLIZZARD(
+                "boogieblizzard",
                 Material.SNOWBALL,
                 Rarity.EPIC,
-                ChatColor.RESET + "" + ChatColor.of("#A5F3FC") + "⛓ " + ChatColor.of("#06B6D4") + ChatColor.BOLD + "Frost Tether",
+                ChatColor.RESET + "" + ChatColor.of("#F472B6") + "🪩 " + ChatColor.of("#C084FC") + ChatColor.BOLD + "Boogie "
+                        + ChatColor.of("#38BDF8") + ChatColor.BOLD + "Blizzard",
                 List.of(
-                        ChatColor.RESET + "" + ChatColor.GRAY + "Chains " + ChatColor.of("#67E8F9") + "YOU to the hit player" + ChatColor.GRAY + " for 3s —",
-                        ChatColor.RESET + "" + ChatColor.GRAY + "elastic leash snaps them back (" + ChatColor.of("#FCA5A5") + "0.5❤" + ChatColor.GRAY + ")!"
+                        ChatColor.RESET + "" + ChatColor.GRAY + "Drops a spinning " + ChatColor.of("#F472B6") + "3D Disco Ball" + ChatColor.GRAY + " (4s) that",
+                        ChatColor.RESET + "" + ChatColor.GRAY + "forces nearby foes to " + ChatColor.of("#FDE047") + "bounce & dance" + ChatColor.GRAY + " (" + ChatColor.of("#FCA5A5") + "0.5❤" + ChatColor.GRAY + ")!"
                 )
         ),
         FROST_BLINK(
@@ -484,14 +487,15 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
                         ChatColor.RESET + "" + ChatColor.of("#67E8F9") + "cages targets for 2s" + ChatColor.GRAY + " & blasts foes (" + ChatColor.of("#FCA5A5") + "1❤" + ChatColor.GRAY + ")."
                 )
         ),
-        BLIZZARD_CALL(
-                "blizzardcall",
+        SNOWBALL_KATAMARI(
+                "snowballkatamari",
                 Material.SNOWBALL,
                 Rarity.LEGENDARY,
-                ChatColor.RESET + "" + ChatColor.of("#FEF08A") + "☄ " + ChatColor.of("#F59E0B") + ChatColor.BOLD + "Blizzard Call",
+                ChatColor.RESET + "" + ChatColor.of("#E0F2FE") + "❄ " + ChatColor.of("#38BDF8") + ChatColor.BOLD + "Snowball "
+                        + ChatColor.of("#F472B6") + ChatColor.BOLD + "Katamari",
                 List.of(
-                        ChatColor.RESET + "" + ChatColor.GRAY + "Marks the impact zone with a beacon,",
-                        ChatColor.RESET + "" + ChatColor.GRAY + "then " + ChatColor.of("#FDE68A") + "rains 24 snowballs" + ChatColor.GRAY + " (" + ChatColor.of("#FCA5A5") + "0.5❤" + ChatColor.GRAY + " each)!"
+                        ChatColor.RESET + "" + ChatColor.GRAY + "Rolls a " + ChatColor.of("#BAE6FD") + "giant growing 3D snowball" + ChatColor.GRAY + " that scoops",
+                        ChatColor.RESET + "" + ChatColor.GRAY + "up players & explodes on impact (" + ChatColor.of("#FCA5A5") + "1❤" + ChatColor.GRAY + ")!"
                 )
         ),
         CRYO_COMET(
@@ -1265,9 +1269,10 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
             return LIGHT_DAMAGE; // 0.5 heart
         }
         return switch (type) {
-            case FLASH_FREEZE, FROST_MINE, WHITEOUT, ZERO_G, FROST_TURRET, BLIZZARD_CALL,
-                 HOT_POTATO, CARE_PACKAGE, FROST_TETHER, ICICLE_GRAPPLE, FROST_PORTALS,
-                 LOOT_PINATA, FROST_WYRM, CLUCKPOCALYPSE, GOAT_RODEO, WUMBO_RAY, SNOW_UFO -> LIGHT_DAMAGE; // 0.5 heart
+            case FLASH_FREEZE, FROST_MINE, WHITEOUT, ZERO_G, FROST_TURRET,
+                 HOT_POTATO, CARE_PACKAGE, ICICLE_GRAPPLE, FROST_PORTALS,
+                 LOOT_PINATA, FROST_WYRM, CLUCKPOCALYPSE, GOAT_RODEO, WUMBO_RAY, SNOW_UFO,
+                 BOOGIE_BLIZZARD, SNOWBALL_KATAMARI -> LIGHT_DAMAGE; // 0.5 heart
             default -> SNOWBALL_DAMAGE; // 1.0 heart
         };
     }
@@ -1407,11 +1412,27 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
                 world.spawnParticle(Particle.CLOUD, loc, 2, 0.06, 0.06, 0.06, 0.01);
                 world.spawnParticle(Particle.ELECTRIC_SPARK, loc, 1, 0.05, 0.05, 0.05, 0.0);
             }
-            case ICE_HOOK, ICICLE_GRAPPLE, FROST_TETHER -> {
+            case ICE_HOOK, ICICLE_GRAPPLE -> {
                 world.spawnParticle(Particle.SNOWFLAKE, loc, 2, 0.04, 0.04, 0.04, 0.0);
                 world.spawnParticle(Particle.END_ROD, loc, 1, 0.03, 0.03, 0.03, 0.0);
             }
-            case FRIED_ICE_CREAM, HOT_POTATO -> {
+            case BUTTERFINGERS -> {
+                world.spawnParticle(Particle.DUST, loc, 2, 0.05, 0.05, 0.05, 0.0,
+                        new Particle.DustOptions(Color.fromRGB(253, 224, 71), 1.3f));
+                world.spawnParticle(Particle.ELECTRIC_SPARK, loc, 1, 0.04, 0.04, 0.04, 0.0);
+            }
+            case BOOGIE_BLIZZARD -> {
+                Color c = NEON_COLORS[(ticks / 2) % NEON_COLORS.length];
+                world.spawnParticle(Particle.DUST, loc, 3, 0.07, 0.07, 0.07, 0.0, new Particle.DustOptions(c, 1.5f));
+                if (ticks % 4 == 0) {
+                    world.spawnParticle(Particle.NOTE, loc, 1, 0.1, 0.1, 0.1, 1.0);
+                }
+            }
+            case SNOWBALL_KATAMARI -> {
+                world.spawnParticle(Particle.CLOUD, loc, 3, 0.1, 0.1, 0.1, 0.02);
+                world.spawnParticle(Particle.SNOWFLAKE, loc, 3, 0.09, 0.09, 0.09, 0.01);
+            }
+            case HOT_POTATO -> {
                 world.spawnParticle(Particle.FLAME, loc, 2, 0.05, 0.05, 0.05, 0.01);
                 world.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, loc, 1, 0.04, 0.04, 0.04, 0.01);
             }
@@ -1441,10 +1462,6 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
             case FROST_TURRET -> {
                 world.spawnParticle(Particle.SNOWFLAKE, loc, 2, 0.07, 0.07, 0.07, 0.01);
                 world.spawnParticle(Particle.END_ROD, loc, 1, 0.05, 0.05, 0.05, 0.01);
-            }
-            case BLIZZARD_CALL -> {
-                world.spawnParticle(Particle.END_ROD, loc, 2, 0.06, 0.06, 0.06, 0.01);
-                world.spawnParticle(Particle.FLAME, loc, 1, 0.04, 0.04, 0.04, 0.0);
             }
             case AVALANCHE -> {
                 world.spawnParticle(Particle.CLOUD, loc, 2, 0.08, 0.08, 0.08, 0.02);
@@ -1926,12 +1943,10 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
         boolean bankShot = type == SnowballType.HAILSTONE && FLAG_RICOCHET.equals(flag) && isDamageableTarget(hitEntity);
         String specialTag = headshot ? "HEADSHOT" : (bankShot ? "BANK SHOT" : null);
 
-        // Check Fire + Ice Thermal Shock synergy (Fried Ice Cream <-> Cryo Seeker)
+        // Check Fire + Ice Thermal Shock synergy (Cryo Seeker on burning foe)
         boolean thermalShock = false;
         if (hitEntity instanceof Player hitPlayer && isValidPlayerTarget(hitPlayer, shooter)) {
-            if (type == SnowballType.FRIED_ICE_CREAM && isPlayerFrozen(hitPlayer)) {
-                thermalShock = true;
-            } else if (type == SnowballType.CRYO_SEEKER && hitPlayer.getFireTicks() > 0) {
+            if (type == SnowballType.CRYO_SEEKER && hitPlayer.getFireTicks() > 0) {
                 thermalShock = true;
             }
         }
@@ -1963,7 +1978,7 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
         }
 
         if (thermalShock && effectiveHit instanceof Player hitPlayer) {
-            triggerThermalShock(hitPlayer, shooter, impactLoc, type == SnowballType.FRIED_ICE_CREAM);
+            triggerThermalShock(hitPlayer, shooter, impactLoc, false);
         }
 
         switch (type) {
@@ -1974,8 +1989,9 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
             case POLAR_PUNCH -> handlePolarPunch(snowball, effectiveHit, shooter, impactLoc);
             case ICE_HOOK -> handleIceHook(effectiveHit, shooter, impactLoc);
             case ICICLE_GRAPPLE -> handleIcicleGrapple(shooter, impactLoc);
-            case FROST_TETHER -> handleFrostTether(effectiveHit, shooter, impactLoc);
-            case FRIED_ICE_CREAM -> handleFriedIceCream(effectiveHit, shooter, impactLoc);
+            case BUTTERFINGERS -> handleButterfingers(effectiveHit, shooter, impactLoc);
+            case BOOGIE_BLIZZARD -> handleBoogieBlizzard(shooter, impactLoc);
+            case SNOWBALL_KATAMARI -> handleSnowballKatamari(snowball, shooter, impactLoc);
             case FLASH_FREEZE -> handleFlashFreeze(hitBlock, effectiveHit, shooter, impactLoc);
             case FROST_MINE -> handleFrostMine(hitBlock, shooter, impactLoc);
             case WHITEOUT -> handleWhiteout(shooter, impactLoc);
@@ -1984,7 +2000,6 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
             case FROST_PORTALS -> handleFrostPortals(snowball, hitBlock, shooter, impactLoc);
             case LOOT_PINATA -> handleLootPinata(hitBlock, impactLoc);
             case FROST_TURRET -> handleFrostTurret(hitBlock, shooter, impactLoc);
-            case BLIZZARD_CALL -> handleBlizzardCall(snowball, shooter, impactLoc);
             case CRYO_COMET -> handleCryoComet(shooter, impactLoc);
             case AVALANCHE -> handleAvalanche(snowball, shooter, impactLoc);
             case HOT_POTATO -> handleHotPotato(effectiveHit, shooter, impactLoc);
@@ -2976,30 +2991,94 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
                 + ChatColor.RESET + ChatColor.GRAY + " — Zip!");
     }
 
-    private void handleFrostTether(Entity hitEntity, Entity shooter, Location impactLoc) {
+    private void handleButterfingers(Entity hitEntity, Entity shooter, Location impactLoc) {
         World world = impactLoc.getWorld();
         if (world != null) {
-            world.spawnParticle(Particle.SNOWFLAKE, impactLoc, 22, 0.35, 0.35, 0.35, 0.08);
-            world.playSound(impactLoc, Sound.BLOCK_CHAIN_PLACE, 1.1f, 1.4f);
+            world.spawnParticle(Particle.DUST, impactLoc, 28, 0.45, 0.45, 0.45, 0.0,
+                    new Particle.DustOptions(Color.fromRGB(253, 224, 71), 1.4f));
+            world.spawnParticle(Particle.SNOWFLAKE, impactLoc, 18, 0.4, 0.4, 0.4, 0.08);
+            world.playSound(impactLoc, Sound.BLOCK_SLIME_BLOCK_BREAK, 1.0f, 1.5f);
+            world.playSound(impactLoc, Sound.ENTITY_ITEM_PICKUP, 0.9f, 0.6f);
         }
 
-        if (!(hitEntity instanceof Player victim) || !(shooter instanceof Player attacker)) return;
-        if (!isValidPlayerTarget(victim, attacker)) return;
-        if (!attacker.isOnline() || attacker.isDead() || isInDeathGrace(attacker)) return;
-        if (!attacker.getWorld().equals(victim.getWorld())) return;
+        if (!(hitEntity instanceof Player victim) || !isValidPlayerTarget(victim, shooter)) return;
+        recordSnowballHit(victim, shooter);
 
-        recordSnowballHit(victim, attacker);
-        grantFallImmunity(victim, 4000L);
-        grantFallImmunity(attacker, 4000L);
+        PlayerInventory inv = victim.getInventory();
+        int heldSlot = inv.getHeldItemSlot();
+        ItemStack held = inv.getItem(heldSlot);
 
-        int attackerDeathGen = getDeathCount(attacker);
-        int victimDeathGen = getDeathCount(victim);
+        // Pop their currently held item onto the ground ~2 blocks in front of them
+        boolean droppedItem = false;
+        if (held != null && !held.getType().isAir()
+                && !held.containsEnchantment(org.bukkit.enchantments.Enchantment.BINDING_CURSE)
+                && !held.containsEnchantment(org.bukkit.enchantments.Enchantment.VANISHING_CURSE)) {
+            ItemStack toDrop = held.clone();
+            inv.setItem(heldSlot, null);
+            Location dropOrigin = victim.getEyeLocation().clone().subtract(0, 0.3, 0);
+            Vector tossDir = victim.getLocation().getDirection().setY(0.25).normalize().multiply(0.42);
+            org.bukkit.entity.Item dropped = victim.getWorld().dropItem(dropOrigin, toDrop);
+            dropped.setVelocity(tossDir);
+            dropped.setPickupDelay(20); // 1 second panic window
+            droppedItem = true;
+        }
 
-        sendActionBar(attacker, SnowballType.FROST_TETHER.getDisplayName()
-                + ChatColor.RESET + ChatColor.GRAY + " — Tethered to " + ChatColor.WHITE + victim.getName() + ChatColor.GRAY + " for 3s!");
-        sendActionBar(victim, SnowballType.FROST_TETHER.getDisplayName()
-                + ChatColor.RESET + ChatColor.GRAY + " — Tethered to " + ChatColor.WHITE + attacker.getName() + ChatColor.GRAY + " for 3s!");
+        // Scramble hotbar slots 0..8
+        List<ItemStack> hotbar = new ArrayList<>(9);
+        for (int i = 0; i < 9; i++) {
+            ItemStack slotItem = inv.getItem(i);
+            hotbar.add(slotItem != null ? slotItem.clone() : null);
+        }
+        Collections.shuffle(hotbar, ThreadLocalRandom.current());
+        for (int i = 0; i < 9; i++) {
+            inv.setItem(i, hotbar.get(i));
+        }
+        victim.updateInventory();
 
+        victim.playSound(victim.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.9f, 1.3f);
+        sendActionBar(victim, SnowballType.BUTTERFINGERS.getDisplayName()
+                + ChatColor.RESET + ChatColor.GRAY + " — " + ChatColor.of("#FDE047")
+                + (droppedItem ? "You dropped your item & scrambled your hotbar!" : "Your hotbar got scrambled!"));
+
+        if (shooter instanceof Player sp && !sp.equals(victim)) {
+            sendActionBar(sp, SnowballType.BUTTERFINGERS.getDisplayName()
+                    + ChatColor.RESET + ChatColor.GRAY + " — Disarmed " + ChatColor.WHITE + victim.getName() + ChatColor.GRAY + "!");
+        }
+    }
+
+    private void handleBoogieBlizzard(Entity shooter, Location impactLoc) {
+        World world = impactLoc.getWorld();
+        if (world == null) return;
+
+        Location center = impactLoc.clone();
+        Location discoLoc = center.clone().add(0, 3.2, 0);
+        UUID ownerId = shooter != null ? shooter.getUniqueId() : null;
+
+        // Spawn spinning 3D Disco Ball overhead
+        BlockDisplay discoBall = world.spawn(discoLoc, BlockDisplay.class, bd -> {
+            bd.setBlock(Material.AMETHYST_BLOCK.createBlockData());
+            bd.setGlowing(true);
+            bd.setPersistent(false);
+            bd.setInterpolationDuration(2);
+            bd.setInterpolationDelay(0);
+            bd.setTransformation(centeredBlockTransform(0.95f, 0f));
+        });
+        activeDisplayEntities.add(discoBall);
+
+        world.playSound(center, Sound.BLOCK_NOTE_BLOCK_CHIME, 1.3f, 1.5f);
+        world.playSound(center, Sound.ENTITY_FIREWORK_ROCKET_TWINKLE, 1.0f, 1.3f);
+
+        // Initial groove blast damage (0.5 heart) to enemies in radius
+        for (Entity nearby : world.getNearbyEntities(center, BOOGIE_BLIZZARD_RADIUS, 4.0, BOOGIE_BLIZZARD_RADIUS)) {
+            if (!(nearby instanceof Player p)) continue;
+            if (!isValidPlayerTarget(p, shooter)) continue;
+            applySnowballDamage(p, null, shooter, LIGHT_DAMAGE, null);
+            grantFallImmunity(p, 5500L);
+            sendActionBar(p, SnowballType.BOOGIE_BLIZZARD.getDisplayName()
+                    + ChatColor.RESET + ChatColor.GRAY + " — " + ChatColor.of("#F472B6") + "Can't stop groovin'!");
+        }
+
+        final float[] funkNotes = {1.0f, 1.189f, 1.335f, 1.498f, 1.335f, 1.189f, 1.587f, 1.782f};
         BukkitTask[] taskRef = new BukkitTask[1];
         BukkitTask task = new BukkitRunnable() {
             int ticks = 0;
@@ -3007,40 +3086,271 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
             @Override
             public void run() {
                 ticks += 2;
-                if (ticks > FROST_TETHER_TICKS
-                        || !attacker.isOnline() || attacker.isDead() || hasDiedSince(attacker, attackerDeathGen)
-                        || !victim.isOnline() || victim.isDead() || hasDiedSince(victim, victimDeathGen)
-                        || !attacker.getWorld().equals(victim.getWorld())) {
+                if (ticks > BOOGIE_BLIZZARD_TICKS || !discoBall.isValid()) {
                     activeWorldTasks.remove(taskRef[0]);
-                    cancel();
-                    return;
-                }
-
-                Location aLoc = attacker.getLocation().add(0, 1.0, 0);
-                Location vLoc = victim.getLocation().add(0, 1.0, 0);
-                double dist = aLoc.distance(vLoc);
-
-                if (dist > 26.0) {
-                    activeWorldTasks.remove(taskRef[0]);
-                    cancel();
-                    return;
-                }
-
-                int steps = Math.min(28, Math.max(6, (int) (dist * 2.5)));
-                spawnParticleLine(aLoc, vLoc, Particle.END_ROD, Particle.SNOWFLAKE, steps);
-
-                if (dist > FROST_TETHER_MAX_DIST) {
-                    Vector vToA = aLoc.toVector().subtract(vLoc.toVector()).normalize();
-                    double stretch = Math.min(1.0, (dist - FROST_TETHER_MAX_DIST) * 0.25);
-
-                    grantFallImmunity(victim, 2500L);
-                    grantFallImmunity(attacker, 2500L);
-                    victim.setVelocity(victim.getVelocity().multiply(0.5).add(vToA.clone().multiply(0.45 + stretch * 0.45).setY(0.18)));
-                    attacker.setVelocity(attacker.getVelocity().multiply(0.75).add(vToA.clone().multiply(-(0.20 + stretch * 0.20)).setY(0.12)));
-
-                    if (ticks % 6 == 0) {
-                        aLoc.getWorld().playSound(vLoc, Sound.BLOCK_CHAIN_BREAK, 0.6f, 1.7f);
+                    activeDisplayEntities.remove(discoBall);
+                    if (discoBall.isValid()) {
+                        world.spawnParticle(Particle.CLOUD, discoLoc, 16, 0.5, 0.5, 0.5, 0.06);
+                        discoBall.remove();
                     }
+                    world.playSound(center, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1.0f, 0.8f);
+                    cancel();
+                    return;
+                }
+
+                // Spin disco ball & pulse size on beat
+                float spinRad = ticks * 0.25f;
+                float beatScale = (ticks % 8 == 0) ? 1.12f : 0.92f;
+                discoBall.setTransformation(centeredBlockTransform(beatScale, spinRad));
+
+                // Sweeping rainbow laser beams from disco ball to the dance floor
+                for (int beam = 0; beam < 3; beam++) {
+                    double angle = (ticks * 0.22) + (beam * (2.0 * Math.PI / 3.0));
+                    Color c = NEON_COLORS[((ticks / 4) + beam) % NEON_COLORS.length];
+                    Location floorPoint = center.clone().add(
+                            Math.cos(angle) * BOOGIE_BLIZZARD_RADIUS,
+                            0.2,
+                            Math.sin(angle) * BOOGIE_BLIZZARD_RADIUS
+                    );
+                    for (int s = 1; s <= 6; s++) {
+                        double t = s / 6.0;
+                        double lx = discoLoc.getX() + (floorPoint.getX() - discoLoc.getX()) * t;
+                        double ly = discoLoc.getY() + (floorPoint.getY() - discoLoc.getY()) * t;
+                        double lz = discoLoc.getZ() + (floorPoint.getZ() - discoLoc.getZ()) * t;
+                        world.spawnParticle(Particle.DUST, lx, ly, lz, 1, 0, 0, 0, 0, new Particle.DustOptions(c, 1.3f));
+                    }
+                }
+
+                // Groovy funk beat every 6 ticks
+                if (ticks % 6 == 0) {
+                    float pitch = funkNotes[(ticks / 6) % funkNotes.length];
+                    world.playSound(center, Sound.BLOCK_NOTE_BLOCK_PLING, 1.1f, pitch);
+                    if (ticks % 12 == 0) {
+                        world.playSound(center, Sound.BLOCK_NOTE_BLOCK_BASS, 1.0f, pitch * 0.5f);
+                    }
+                }
+
+                Entity ownerEntity = ownerId != null ? Bukkit.getEntity(ownerId) : null;
+                for (Entity nearby : world.getNearbyEntities(center, BOOGIE_BLIZZARD_RADIUS, 4.5, BOOGIE_BLIZZARD_RADIUS)) {
+                    if (!(nearby instanceof Player p)) continue;
+                    if (!isValidPlayerTarget(p, ownerEntity)) continue;
+
+                    recordSnowballHit(p, ownerEntity);
+                    grantFallImmunity(p, 2500L);
+
+                    // Rainbow notes + disco sparkles around dancing players
+                    Color dc = NEON_COLORS[(ticks / 2) % NEON_COLORS.length];
+                    world.spawnParticle(Particle.DUST, p.getLocation().add(0, 1.2, 0), 4, 0.35, 0.45, 0.35, 0.0,
+                            new Particle.DustOptions(dc, 1.2f));
+                    if (ticks % 6 == 0) {
+                        world.spawnParticle(Particle.NOTE, p.getLocation().add(0, 2.2, 0), 2, 0.3, 0.15, 0.3, 1.0);
+                    }
+
+                    // Force uncontrollable disco bounces & side-steps on the beat!
+                    if (ticks % 8 == 0) {
+                        double sideAngle = ticks * 0.9;
+                        Vector boogie = new Vector(
+                                Math.cos(sideAngle) * 0.32,
+                                p.isOnGround() ? 0.52 : 0.18,
+                                Math.sin(sideAngle) * 0.32
+                        );
+                        p.setVelocity(boogie);
+                    }
+
+                    // Shuffle held slot every 12 ticks so they can't keep aim steady
+                    if (ticks % 12 == 0) {
+                        p.getInventory().setHeldItemSlot((p.getInventory().getHeldItemSlot() + 1) % 9);
+                    }
+                }
+            }
+        }.runTaskTimer(plugin, 2L, 2L);
+
+        taskRef[0] = task;
+        activeWorldTasks.add(task);
+    }
+
+    private void handleSnowballKatamari(Snowball source, Entity shooter, Location impactLoc) {
+        World world = impactLoc.getWorld();
+        if (world == null) return;
+
+        // Roll forward along the thrower's horizontal direction
+        Vector dir = source.getVelocity().clone().setY(0);
+        if (dir.lengthSquared() < 0.01 && shooter != null) {
+            dir = shooter.getLocation().getDirection().clone().setY(0);
+        }
+        if (dir.lengthSquared() < 0.01) {
+            dir = new Vector(1, 0, 0);
+        }
+        dir.normalize();
+
+        Location startLoc = impactLoc.clone();
+        // Snap onto surface
+        Block surface = findSurfaceBlock(world, startLoc.getBlockX(), startLoc.getBlockY(), startLoc.getBlockZ());
+        if (surface != null) {
+            startLoc.setY(surface.getY() + 1.0);
+        }
+
+        UUID ownerId = shooter != null ? shooter.getUniqueId() : null;
+        BlockDisplay ball = world.spawn(startLoc.clone().add(0, KATAMARI_START_SCALE * 0.5, 0), BlockDisplay.class, bd -> {
+            bd.setBlock(Material.SNOW_BLOCK.createBlockData());
+            bd.setGlowing(true);
+            bd.setPersistent(false);
+            bd.setTeleportDuration(2);
+            bd.setInterpolationDuration(2);
+            bd.setInterpolationDelay(0);
+            bd.setTransformation(centeredBlockTransform(KATAMARI_START_SCALE, 0f));
+        });
+        activeDisplayEntities.add(ball);
+
+        world.playSound(startLoc, Sound.BLOCK_SNOW_BREAK, 1.3f, 0.7f);
+        world.playSound(startLoc, Sound.ENTITY_IRON_GOLEM_STEP, 1.2f, 0.6f);
+
+        final Location[] curPos = {startLoc.clone()};
+        final float[] scale = {KATAMARI_START_SCALE};
+        final Vector rollDir = dir.clone();
+        Map<UUID, Double> stuckPlayers = new LinkedHashMap<>();
+
+        BukkitTask[] taskRef = new BukkitTask[1];
+        BukkitTask task = new BukkitRunnable() {
+            int ticks = 0;
+
+            private void detonate() {
+                activeWorldTasks.remove(taskRef[0]);
+                activeDisplayEntities.remove(ball);
+                Location boom = curPos[0].clone().add(0, scale[0] * 0.5, 0);
+                if (ball.isValid()) {
+                    ball.remove();
+                }
+
+                world.spawnParticle(Particle.EXPLOSION_EMITTER, boom, 2, 0.5, 0.5, 0.5, 0.0);
+                world.spawnParticle(Particle.SNOWFLAKE, boom, 65, scale[0] * 0.7, scale[0] * 0.6, scale[0] * 0.7, 0.25);
+                world.spawnParticle(Particle.CLOUD, boom, 35, scale[0] * 0.6, scale[0] * 0.5, scale[0] * 0.6, 0.18);
+                world.playSound(boom, Sound.ENTITY_GENERIC_EXPLODE, 1.2f, 1.15f);
+                world.playSound(boom, Sound.BLOCK_POWDER_SNOW_BREAK, 1.3f, 0.8f);
+
+                Entity ownerEntity = ownerId != null ? Bukkit.getEntity(ownerId) : null;
+                Set<UUID> damaged = new HashSet<>();
+
+                // Fling all stuck players outward & upward with 1 heart damage
+                for (UUID pid : stuckPlayers.keySet()) {
+                    Player p = Bukkit.getPlayer(pid);
+                    if (p == null || !p.isOnline() || p.isDead()) continue;
+                    if (!isValidPlayerTarget(p, ownerEntity)) continue;
+                    grantFallImmunity(p, 4500L);
+                    Vector away = p.getLocation().toVector().subtract(boom.toVector());
+                    if (away.lengthSquared() < 0.04) {
+                        away = new Vector(ThreadLocalRandom.current().nextDouble(-1, 1), 0.8, ThreadLocalRandom.current().nextDouble(-1, 1));
+                    }
+                    p.setVelocity(away.normalize().multiply(1.35).setY(0.95));
+                    applySnowballDamage(p, null, ownerEntity, SNOWBALL_DAMAGE, null);
+                    damaged.add(pid);
+                }
+
+                // Splash nearby enemies caught in the blast
+                double blastR = scale[0] + 2.0;
+                for (Entity nearby : world.getNearbyEntities(boom, blastR, blastR, blastR)) {
+                    if (!(nearby instanceof Player p)) continue;
+                    if (damaged.contains(p.getUniqueId())) continue;
+                    if (!isValidPlayerTarget(p, ownerEntity)) continue;
+                    grantFallImmunity(p, 4000L);
+                    Vector away = p.getLocation().toVector().subtract(boom.toVector()).normalize();
+                    p.setVelocity(away.multiply(1.1).setY(0.75));
+                    applySnowballDamage(p, null, ownerEntity, SNOWBALL_DAMAGE, null);
+                }
+
+                cancel();
+            }
+
+            @Override
+            public void run() {
+                ticks += 2;
+                if (ticks > KATAMARI_TICKS || !ball.isValid()) {
+                    detonate();
+                    return;
+                }
+
+                // Advance forward and follow terrain
+                double stepSpeed = 0.92; // ~0.46 blocks/tick
+                Location next = curPos[0].clone().add(rollDir.clone().multiply(stepSpeed));
+
+                Block atFeet = next.getBlock();
+                Block atHead = next.clone().add(0, 1.0, 0).getBlock();
+                Block atTop = next.clone().add(0, 2.0, 0).getBlock();
+
+                if (atFeet.getType().isSolid()) {
+                    // Step up 1 block if clear above; otherwise smash into wall!
+                    if (!atHead.getType().isSolid() && !atTop.getType().isSolid()) {
+                        next.setY(atFeet.getY() + 1.0);
+                    } else {
+                        detonate();
+                        return;
+                    }
+                } else {
+                    // Gently hug downward slopes (up to 2 blocks)
+                    for (int dy = 1; dy <= 2; dy++) {
+                        Block below = next.clone().subtract(0, dy, 0).getBlock();
+                        if (below.getType().isSolid()) {
+                            next.setY(below.getY() + 1.0);
+                            break;
+                        }
+                    }
+                }
+
+                curPos[0] = next;
+                scale[0] = Math.min(KATAMARI_MAX_SCALE, scale[0] + 0.035f);
+
+                Location centerBall = curPos[0].clone().add(0, scale[0] * 0.5, 0);
+                ball.teleport(centerBall);
+                float rollAngle = ticks * 0.28f;
+                ball.setTransformation(centeredBlockTransform(scale[0], rollAngle));
+
+                world.spawnParticle(Particle.SNOWFLAKE, centerBall, 10, scale[0] * 0.45, scale[0] * 0.45, scale[0] * 0.45, 0.04);
+                world.spawnParticle(Particle.CLOUD, curPos[0].clone().add(0, 0.2, 0), 4, scale[0] * 0.35, 0.1, scale[0] * 0.35, 0.02);
+                if (ticks % 6 == 0) {
+                    world.playSound(centerBall, Sound.BLOCK_SNOW_STEP, 1.0f, Math.max(0.55f, 1.15f - scale[0] * 0.15f));
+                }
+
+                Entity ownerEntity = ownerId != null ? Bukkit.getEntity(ownerId) : null;
+                double pickupR = (scale[0] * 0.55) + 0.9;
+
+                // Scoop up any new valid enemies it rolls over
+                for (Entity nearby : world.getNearbyEntities(centerBall, pickupR, pickupR + 0.6, pickupR)) {
+                    if (!(nearby instanceof Player p)) continue;
+                    if (!isValidPlayerTarget(p, ownerEntity)) continue;
+                    if (!stuckPlayers.containsKey(p.getUniqueId())) {
+                        stuckPlayers.put(p.getUniqueId(), ThreadLocalRandom.current().nextDouble(0, Math.PI * 2.0));
+                        scale[0] = Math.min(KATAMARI_MAX_SCALE + 0.6f, scale[0] + 0.35f);
+                        recordSnowballHit(p, ownerEntity);
+                        grantFallImmunity(p, 6000L);
+                        world.playSound(p.getLocation(), Sound.BLOCK_SLIME_BLOCK_PLACE, 1.0f, 1.2f);
+                        sendActionBar(p, SnowballType.SNOWBALL_KATAMARI.getDisplayName()
+                                + ChatColor.RESET + ChatColor.GRAY + " — " + ChatColor.of("#BAE6FD") + "Stuck to the giant snowball!");
+                    }
+                }
+
+                // Tumble all stuck players around the rolling sphere!
+                Iterator<Map.Entry<UUID, Double>> it = stuckPlayers.entrySet().iterator();
+                while (it.hasNext()) {
+                    Map.Entry<UUID, Double> entry = it.next();
+                    Player p = Bukkit.getPlayer(entry.getKey());
+                    if (p == null || !p.isOnline() || p.isDead() || !p.getWorld().equals(world)) {
+                        it.remove();
+                        continue;
+                    }
+                    grantFallImmunity(p, 3500L);
+                    double orbit = entry.getValue() + (ticks * 0.32);
+                    double r = scale[0] * 0.52;
+                    Location anchor = centerBall.clone().add(
+                            Math.cos(orbit) * r,
+                            Math.sin(orbit) * (r * 0.55),
+                            Math.sin(orbit) * r
+                    );
+                    Vector pull = anchor.toVector().subtract(p.getLocation().toVector());
+                    if (pull.lengthSquared() > 25.0) {
+                        it.remove();
+                        continue;
+                    }
+                    p.setVelocity(pull.multiply(0.55).add(rollDir.clone().multiply(0.35)));
                 }
             }
         }.runTaskTimer(plugin, 2L, 2L);
@@ -5251,80 +5561,6 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
         }.runTaskTimer(plugin, 2L, 2L);
     }
 
-    private void handleFriedIceCream(Entity hitEntity, Entity shooter, Location impactLoc) {
-        World world = impactLoc.getWorld();
-        if (world != null) {
-            world.spawnParticle(Particle.FLAME, impactLoc, 34, 0.4, 0.4, 0.4, 0.09);
-            world.spawnParticle(Particle.LAVA, impactLoc, 14, 0.3, 0.3, 0.3, 0.05);
-            spawnParticleRing(impactLoc, Particle.FLAME, 1.6, 18);
-            spawnParticleRing(impactLoc, Particle.SNOWFLAKE, 2.2, 16);
-            world.playSound(impactLoc, Sound.ITEM_FIRECHARGE_USE, 1.0f, 1.1f);
-            world.playSound(impactLoc, Sound.BLOCK_FIRE_EXTINGUISH, 0.45f, 1.6f);
-        }
-
-        if (isDamageableTarget(hitEntity)) {
-            LivingEntity directTarget = (LivingEntity) hitEntity;
-            recordSnowballHit(directTarget, shooter);
-            int directDeathGen = getDeathCount(directTarget);
-            directTarget.setFireTicks(Math.max(directTarget.getFireTicks(), FRIED_ICE_CREAM_FIRE_TICKS));
-            new BukkitRunnable() {
-                int ticks = 0;
-
-                @Override
-                public void run() {
-                    ticks += 5;
-                    if (ticks > 60 || !directTarget.isValid() || directTarget.isDead()
-                            || directTarget.getFireTicks() <= 0 || hasDiedSince(directTarget, directDeathGen)) {
-                        cancel();
-                        return;
-                    }
-                    Location loc = directTarget.getLocation().add(0, 1.0, 0);
-                    directTarget.getWorld().spawnParticle(Particle.FLAME, loc, 5, 0.3, 0.4, 0.3, 0.03);
-                    directTarget.getWorld().spawnParticle(Particle.SNOWFLAKE, loc, 3, 0.3, 0.4, 0.3, 0.02);
-                }
-            }.runTaskTimer(plugin, 5L, 5L);
-        }
-
-        if (world != null) {
-            for (Entity nearby : world.getNearbyEntities(impactLoc, 2.5, 2.5, 2.5)) {
-                if (!isDamageableTarget(nearby)) continue;
-                if (nearby.equals(hitEntity) || nearby.equals(shooter)) continue;
-                LivingEntity target = (LivingEntity) nearby;
-                recordSnowballHit(target, shooter);
-                target.setFireTicks(Math.max(target.getFireTicks(), 60));
-            }
-
-            Location hotspot = impactLoc.clone();
-            new BukkitRunnable() {
-                int ticks = 0;
-
-                @Override
-                public void run() {
-                    ticks += 5;
-                    if (ticks > 70) {
-                        cancel();
-                        return;
-                    }
-                    world.spawnParticle(Particle.FLAME, hotspot.clone().add(0, 0.2, 0), 12, 1.4, 0.1, 1.4, 0.02);
-                    world.spawnParticle(Particle.SNOWFLAKE, hotspot.clone().add(0, 0.25, 0), 6, 1.4, 0.1, 1.4, 0.01);
-                    if (ticks % 10 == 0) {
-                        world.spawnParticle(Particle.LAVA, hotspot.clone().add(0, 0.15, 0), 2, 1.0, 0.05, 1.0, 0.0);
-                    }
-
-                    for (Entity nearby : world.getNearbyEntities(hotspot, 2.2, 1.5, 2.2)) {
-                        if (!(nearby instanceof Player p)) continue;
-                        if (!isValidPlayerTarget(p, shooter)) continue;
-                        recordSnowballHit(p, shooter);
-                        if (p.getFireTicks() < 40) {
-                            p.setFireTicks(60);
-                            p.playSound(p.getLocation(), Sound.BLOCK_FIRE_EXTINGUISH, 0.4f, 1.5f);
-                        }
-                    }
-                }
-            }.runTaskTimer(plugin, 5L, 5L);
-        }
-    }
-
     private void handleFlashFreeze(Block hitBlock, Entity hitEntity, Entity shooter, Location impactLoc) {
         World world = impactLoc.getWorld();
         if (world == null) return;
@@ -5426,75 +5662,6 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
                 + ChatColor.RESET + ChatColor.GRAY + " — Swapped places with " + ChatColor.WHITE + target.getName() + ChatColor.GRAY + "!");
         sendActionBar(target, SnowballType.FROST_BLINK.getDisplayName()
                 + ChatColor.RESET + ChatColor.GRAY + " — Swapped places with " + ChatColor.WHITE + shooterPlayer.getName() + ChatColor.GRAY + "!");
-    }
-
-    private void handleBlizzardCall(Snowball source, Entity shooter, Location impactLoc) {
-        World world = impactLoc.getWorld();
-        if (world == null) return;
-
-        Location zone = impactLoc.clone();
-        world.playSound(zone, Sound.BLOCK_BEACON_ACTIVATE, 1.2f, 1.3f);
-
-        for (Entity nearby : world.getNearbyEntities(zone, BLIZZARD_CALL_RADIUS + 1.0, 4.0, BLIZZARD_CALL_RADIUS + 1.0)) {
-            if (!(nearby instanceof Player p)) continue;
-            if (!isValidPlayerTarget(p, shooter)) continue;
-            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BIT, 0.8f, 1.5f);
-            sendActionBar(p, ChatColor.of("#FBBF24") + "" + ChatColor.BOLD + "☄ INCOMING BLIZZARD STRIKE! "
-                    + ChatColor.RESET + ChatColor.GRAY + "Move out of the ring!");
-        }
-
-        new BukkitRunnable() {
-            int ticks = 0;
-
-            @Override
-            public void run() {
-                ticks += 2;
-                if (ticks > 20) {
-                    cancel();
-                    return;
-                }
-                spawnParticleRing(zone.clone().add(0, 0.25, 0), Particle.END_ROD, BLIZZARD_CALL_RADIUS, 26);
-                spawnParticleRing(zone.clone().add(0, 0.25, 0), Particle.SNOWFLAKE, BLIZZARD_CALL_RADIUS * (1.0 - (ticks / 22.0)), 18);
-                for (double y = 0.5; y <= 14.0; y += 1.2) {
-                    world.spawnParticle(Particle.END_ROD, zone.getX(), zone.getY() + y, zone.getZ(), 1, 0.08, 0.08, 0.08, 0);
-                }
-            }
-        }.runTaskTimer(plugin, 0L, 2L);
-
-        new BukkitRunnable() {
-            int spawned = 0;
-
-            @Override
-            public void run() {
-                if (spawned == 0) {
-                    world.playSound(zone, Sound.ENTITY_LIGHTNING_BOLT_THUNDER, 0.6f, 1.4f);
-                }
-                if (spawned >= BLIZZARD_CALL_COUNT) {
-                    cancel();
-                    return;
-                }
-
-                ThreadLocalRandom rng = ThreadLocalRandom.current();
-                int batch = Math.min(2, BLIZZARD_CALL_COUNT - spawned);
-                for (int i = 0; i < batch; i++) {
-                    double angle = rng.nextDouble(0, 2.0 * Math.PI);
-                    double dist = Math.sqrt(rng.nextDouble()) * BLIZZARD_CALL_RADIUS;
-                    Location skyLoc = zone.clone().add(Math.cos(angle) * dist, 14.0, Math.sin(angle) * dist);
-
-                    world.spawnParticle(Particle.CLOUD, skyLoc, 3, 0.3, 0.1, 0.3, 0.02);
-                    Snowball drop = world.spawn(skyLoc, Snowball.class);
-                    if (source.getShooter() != null) {
-                        drop.setShooter(source.getShooter());
-                    }
-                    drop.getPersistentDataContainer().set(snowballTypeKey, PersistentDataType.STRING, SnowballType.HAILSTONE.getId());
-                    drop.getPersistentDataContainer().set(snowballFlagKey, PersistentDataType.STRING, FLAG_CLUSTER);
-                    drop.setVelocity(new Vector(rng.nextDouble(-0.08, 0.08), -1.35, rng.nextDouble(-0.08, 0.08)));
-                    spawned++;
-                }
-
-                world.spawnParticle(Particle.SNOWFLAKE, zone.clone().add(0, 2.0, 0), 20, BLIZZARD_CALL_RADIUS * 0.6, 1.5, BLIZZARD_CALL_RADIUS * 0.6, 0.04);
-            }
-        }.runTaskTimer(plugin, 20L, 3L);
     }
 
     private Block findSurfaceBlock(World world, int x, int baseY, int z) {
