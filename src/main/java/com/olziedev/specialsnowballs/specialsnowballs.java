@@ -3051,34 +3051,50 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
         if (world == null) return;
 
         Location center = impactLoc.clone();
-        Location discoLoc = center.clone().add(0, 3.2, 0);
+        Location discoLoc = center.clone().add(0, 3.6, 0);
         UUID ownerId = shooter != null ? shooter.getUniqueId() : null;
 
-        // Spawn spinning 3D Disco Ball overhead
-        BlockDisplay discoBall = world.spawn(discoLoc, BlockDisplay.class, bd -> {
-            bd.setBlock(Material.AMETHYST_BLOCK.createBlockData());
-            bd.setGlowing(true);
-            bd.setPersistent(false);
-            bd.setInterpolationDuration(2);
-            bd.setInterpolationDelay(0);
-            bd.setTransformation(centeredBlockTransform(0.95f, 0f));
-        });
-        activeDisplayEntities.add(discoBall);
+        // Build a faceted 3D Disco Ball out of 3 intersecting rotated BlockDisplays
+        Material[] ballMats = {
+                Material.SEA_LANTERN,
+                Material.DIAMOND_BLOCK,
+                Material.LIGHT_BLUE_STAINED_GLASS
+        };
+        List<BlockDisplay> discoParts = new ArrayList<>(3);
+        for (int i = 0; i < ballMats.length; i++) {
+            final Material mat = ballMats[i];
+            final int idx = i;
+            BlockDisplay part = world.spawn(discoLoc, BlockDisplay.class, bd -> {
+                bd.setBlock(mat.createBlockData());
+                bd.setGlowing(true);
+                bd.setPersistent(false);
+                bd.setInterpolationDuration(2);
+                bd.setInterpolationDelay(0);
+                float s = idx == 0 ? 0.68f : (idx == 1 ? 0.64f : 0.74f);
+                bd.setTransformation(facetedBallTransform(s, 0f, idx));
+            });
+            discoParts.add(part);
+            activeDisplayEntities.add(part);
+        }
 
         world.playSound(center, Sound.BLOCK_NOTE_BLOCK_CHIME, 1.3f, 1.5f);
-        world.playSound(center, Sound.ENTITY_FIREWORK_ROCKET_TWINKLE, 1.0f, 1.3f);
+        world.playSound(center, Sound.ENTITY_FIREWORK_ROCKET_TWINKLE, 1.2f, 1.4f);
+        world.spawnParticle(Particle.FIREWORK, discoLoc, 28, 0.6, 0.6, 0.6, 0.14);
 
-        // Initial groove blast damage (0.5 heart) to enemies in radius
-        for (Entity nearby : world.getNearbyEntities(center, BOOGIE_BLIZZARD_RADIUS, 4.0, BOOGIE_BLIZZARD_RADIUS)) {
+        // Initial groove blast (0.5 heart) to enemies in radius
+        for (Entity nearby : world.getNearbyEntities(center, BOOGIE_BLIZZARD_RADIUS, 4.5, BOOGIE_BLIZZARD_RADIUS)) {
             if (!(nearby instanceof Player p)) continue;
             if (!isValidPlayerTarget(p, shooter)) continue;
             applySnowballDamage(p, null, shooter, LIGHT_DAMAGE, null);
             grantFallImmunity(p, 5500L);
-            sendActionBar(p, SnowballType.BOOGIE_BLIZZARD.getDisplayName()
-                    + ChatColor.RESET + ChatColor.GRAY + " — " + ChatColor.of("#F472B6") + "Can't stop groovin'!");
+            p.sendTitle(
+                    ChatColor.of("#F472B6") + "" + ChatColor.BOLD + "🪩 BOOGIE TIME! 🪩",
+                    ChatColor.of("#FDE047") + "Can't stop groovin'!",
+                    2, 20, 6
+            );
         }
 
-        final float[] funkNotes = {1.0f, 1.189f, 1.335f, 1.498f, 1.335f, 1.189f, 1.587f, 1.782f};
+        final float[] funkMelody = {1.0f, 1.189f, 1.335f, 1.498f, 1.335f, 1.189f, 1.587f, 1.782f};
         BukkitTask[] taskRef = new BukkitTask[1];
         BukkitTask task = new BukkitRunnable() {
             int ticks = 0;
@@ -3086,46 +3102,72 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
             @Override
             public void run() {
                 ticks += 2;
-                if (ticks > BOOGIE_BLIZZARD_TICKS || !discoBall.isValid()) {
+                if (ticks > BOOGIE_BLIZZARD_TICKS) {
                     activeWorldTasks.remove(taskRef[0]);
-                    activeDisplayEntities.remove(discoBall);
-                    if (discoBall.isValid()) {
-                        world.spawnParticle(Particle.CLOUD, discoLoc, 16, 0.5, 0.5, 0.5, 0.06);
-                        discoBall.remove();
+                    for (BlockDisplay part : discoParts) {
+                        activeDisplayEntities.remove(part);
+                        if (part.isValid()) part.remove();
                     }
-                    world.playSound(center, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1.0f, 0.8f);
+                    world.spawnParticle(Particle.FIREWORK, discoLoc, 30, 0.7, 0.7, 0.7, 0.16);
+                    world.playSound(center, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1.1f, 0.9f);
                     cancel();
                     return;
                 }
 
-                // Spin disco ball & pulse size on beat
-                float spinRad = ticks * 0.25f;
-                float beatScale = (ticks % 8 == 0) ? 1.12f : 0.92f;
-                discoBall.setTransformation(centeredBlockTransform(beatScale, spinRad));
+                // Spin all 3 faceted disco ball layers smoothly & pulse on the beat
+                float spinRad = ticks * 0.24f;
+                float pulse = (ticks % 8 == 0) ? 1.12f : 1.0f;
+                for (int i = 0; i < discoParts.size(); i++) {
+                    BlockDisplay part = discoParts.get(i);
+                    if (!part.isValid()) continue;
+                    float base = i == 0 ? 0.68f : (i == 1 ? 0.64f : 0.74f);
+                    part.setTransformation(facetedBallTransform(base * pulse, spinRad, i));
+                }
 
-                // Sweeping rainbow laser beams from disco ball to the dance floor
-                for (int beam = 0; beam < 3; beam++) {
-                    double angle = (ticks * 0.22) + (beam * (2.0 * Math.PI / 3.0));
+                // Sparkles off the disco ball
+                world.spawnParticle(Particle.END_ROD, discoLoc, 4, 0.45, 0.45, 0.45, 0.04);
+
+                // 6 rotating neon laser spotlights sweeping the dance floor
+                for (int beam = 0; beam < 6; beam++) {
+                    double angle = (ticks * 0.20) + (beam * (Math.PI / 3.0));
                     Color c = NEON_COLORS[((ticks / 4) + beam) % NEON_COLORS.length];
                     Location floorPoint = center.clone().add(
                             Math.cos(angle) * BOOGIE_BLIZZARD_RADIUS,
-                            0.2,
+                            0.15,
                             Math.sin(angle) * BOOGIE_BLIZZARD_RADIUS
                     );
-                    for (int s = 1; s <= 6; s++) {
-                        double t = s / 6.0;
+                    for (int s = 1; s <= 7; s++) {
+                        double t = s / 7.0;
                         double lx = discoLoc.getX() + (floorPoint.getX() - discoLoc.getX()) * t;
                         double ly = discoLoc.getY() + (floorPoint.getY() - discoLoc.getY()) * t;
                         double lz = discoLoc.getZ() + (floorPoint.getZ() - discoLoc.getZ()) * t;
-                        world.spawnParticle(Particle.DUST, lx, ly, lz, 1, 0, 0, 0, 0, new Particle.DustOptions(c, 1.3f));
+                        world.spawnParticle(Particle.DUST, lx, ly, lz, 1, 0, 0, 0, 0, new Particle.DustOptions(c, 1.1f));
+                    }
+                    // Spotlight puddle on floor
+                    world.spawnParticle(Particle.DUST, floorPoint, 3, 0.25, 0.05, 0.25, 0, new Particle.DustOptions(c, 1.8f));
+                }
+
+                // Neon dance-floor perimeter ring
+                if (ticks % 4 == 0) {
+                    Color ringColor = NEON_COLORS[(ticks / 4) % NEON_COLORS.length];
+                    for (int k = 0; k < 20; k++) {
+                        double a = (2.0 * Math.PI * k) / 20.0 + (ticks * 0.05);
+                        Location rp = center.clone().add(Math.cos(a) * BOOGIE_BLIZZARD_RADIUS, 0.15, Math.sin(a) * BOOGIE_BLIZZARD_RADIUS);
+                        world.spawnParticle(Particle.DUST, rp, 1, 0, 0, 0, 0, new Particle.DustOptions(ringColor, 1.4f));
                     }
                 }
 
-                // Groovy funk beat every 6 ticks
-                if (ticks % 6 == 0) {
-                    float pitch = funkNotes[(ticks / 6) % funkNotes.length];
+                // Real disco beat: kick drum + hi-hat + funk synth
+                if (ticks % 4 == 0) {
+                    int step = (ticks / 4) % 8;
+                    if (step % 2 == 0) {
+                        world.playSound(center, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 1.2f, 1.0f);
+                    } else {
+                        world.playSound(center, Sound.BLOCK_NOTE_BLOCK_HAT, 0.9f, 1.4f);
+                    }
+                    float pitch = funkMelody[step];
                     world.playSound(center, Sound.BLOCK_NOTE_BLOCK_PLING, 1.1f, pitch);
-                    if (ticks % 12 == 0) {
+                    if (step % 2 == 0) {
                         world.playSound(center, Sound.BLOCK_NOTE_BLOCK_BASS, 1.0f, pitch * 0.5f);
                     }
                 }
@@ -3140,25 +3182,38 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
 
                     // Rainbow notes + disco sparkles around dancing players
                     Color dc = NEON_COLORS[(ticks / 2) % NEON_COLORS.length];
-                    world.spawnParticle(Particle.DUST, p.getLocation().add(0, 1.2, 0), 4, 0.35, 0.45, 0.35, 0.0,
-                            new Particle.DustOptions(dc, 1.2f));
-                    if (ticks % 6 == 0) {
-                        world.spawnParticle(Particle.NOTE, p.getLocation().add(0, 2.2, 0), 2, 0.3, 0.15, 0.3, 1.0);
+                    world.spawnParticle(Particle.DUST, p.getLocation().add(0, 1.1, 0), 5, 0.4, 0.5, 0.4, 0.0,
+                            new Particle.DustOptions(dc, 1.4f));
+                    if (ticks % 4 == 0) {
+                        world.spawnParticle(Particle.NOTE, p.getLocation().add(0, 2.2, 0), 2, 0.35, 0.15, 0.35, 1.0);
                     }
 
-                    // Force uncontrollable disco bounces & side-steps on the beat!
-                    if (ticks % 8 == 0) {
-                        double sideAngle = ticks * 0.9;
+                    // Force head-bobbing spin & fist-pumping dance moves every 4 ticks!
+                    if (ticks % 4 == 0) {
+                        float newYaw = (p.getLocation().getYaw() + 42f) % 360f;
+                        float dancePitch = (float) (Math.sin(ticks * 0.45) * 32.0);
+                        p.setRotation(newYaw, dancePitch);
+
+                        if ((ticks / 4) % 2 == 0) {
+                            p.swingMainHand();
+                        } else {
+                            p.swingOffHand();
+                        }
+
+                        // Energetic bounce + side-to-side disco shuffle
+                        double sideAngle = ticks * 0.65;
+                        boolean nearGround = Math.abs(p.getVelocity().getY()) < 0.12
+                                || p.getLocation().clone().subtract(0, 0.2, 0).getBlock().getType().isSolid();
                         Vector boogie = new Vector(
-                                Math.cos(sideAngle) * 0.32,
-                                p.isOnGround() ? 0.52 : 0.18,
-                                Math.sin(sideAngle) * 0.32
+                                Math.cos(sideAngle) * 0.42,
+                                nearGround ? 0.48 : p.getVelocity().getY(),
+                                Math.sin(sideAngle) * 0.42
                         );
                         p.setVelocity(boogie);
                     }
 
-                    // Shuffle held slot every 12 ticks so they can't keep aim steady
-                    if (ticks % 12 == 0) {
+                    // Cycle hotbar slot on every second beat so they can't keep aim steady
+                    if (ticks % 8 == 0) {
                         p.getInventory().setHeldItemSlot((p.getInventory().getHeldItemSlot() + 1) % 9);
                     }
                 }
@@ -3167,6 +3222,20 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
 
         taskRef[0] = task;
         activeWorldTasks.add(task);
+    }
+
+    private Transformation facetedBallTransform(float scale, float spinRad, int layer) {
+        org.joml.Quaternionf rot = new org.joml.Quaternionf();
+        if (layer == 0) {
+            rot.rotateY(spinRad);
+        } else if (layer == 1) {
+            rot.rotateY(-spinRad * 0.8f).rotateX((float) (Math.PI / 4.0)).rotateZ((float) (Math.PI / 4.0));
+        } else {
+            rot.rotateY(spinRad * 1.2f).rotateX((float) (Math.PI / 6.0)).rotateZ((float) (-Math.PI / 3.0));
+        }
+        Vector3f half = new Vector3f(-scale * 0.5f, -scale * 0.5f, -scale * 0.5f);
+        rot.transform(half);
+        return new Transformation(half, rot, new Vector3f(scale, scale, scale), new org.joml.Quaternionf());
     }
 
     private void handleSnowballKatamari(Snowball source, Entity shooter, Location impactLoc) {
