@@ -92,11 +92,13 @@ public class RentingEstate extends EState {
 
         Claim claim = this.getClaim();
         if (this.renter != null && renter == null) {
-            if (removeStuff) {
-                RealEstate.getAddonManager().getAddon(QuickShopAddon.class).removeAllShops(claim, this.renter);
+            if (claim != null) {
+                if (removeStuff) {
+                    RealEstate.getAddonManager().getAddon(QuickShopAddon.class).removeAllShops(claim, this.renter);
+                }
+                claim.managers.remove(this.renter.toString());
+                claim.dropPermission(this.renter.toString());
             }
-            claim.managers.remove(this.renter.toString());
-            claim.dropPermission(this.renter.toString());
             this.setPaidPrice(0, this.renter);
             this.setCancelled(false);
             this.updateSign();
@@ -138,6 +140,7 @@ public class RentingEstate extends EState {
         if (this.renter == null) return;
 
         Claim claim = this.getClaim();
+        if (claim == null) return;
         claim.setPermission(renter.toString(), ClaimPermission.Build);
     }
 
@@ -145,7 +148,9 @@ public class RentingEstate extends EState {
         if (this.renter == null || this.activatedFlags.contains(RentFlags.NICEMODE)) return;
 
         Claim claim = this.getClaim();
-        claim.setPermission(renter.toString(), ClaimPermission.Inventory);
+        if (claim != null) {
+            claim.setPermission(renter.toString(), ClaimPermission.Inventory);
+        }
 
         List<RentFlags> flags = this.getActivatedFlags();
         flags.add(RentFlags.NICEMODE);
@@ -157,7 +162,9 @@ public class RentingEstate extends EState {
         if (this.renter == null || !this.activatedFlags.contains(RentFlags.NICEMODE)) return;
 
         Claim claim = this.getClaim();
-        claim.dropPermission(renter.toString());
+        if (claim != null) {
+            claim.dropPermission(renter.toString());
+        }
         this.setRenter(-1, null, null, remove);
         List<RentFlags> flags = this.getActivatedFlags();
         flags.remove(RentFlags.NICEMODE);

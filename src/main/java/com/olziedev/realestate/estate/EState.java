@@ -52,6 +52,7 @@ public abstract class EState {
 
     public Claim getClaim() {
         Claim claim = griefPrevention.getClaim(this.parentID);
+        if (claim == null) return null;
         Claim subClaim = claim.children.stream().filter(x -> x.getID().equals(this.claimID)).findFirst().orElse(null);
         if (subClaim != null) return subClaim;
 
