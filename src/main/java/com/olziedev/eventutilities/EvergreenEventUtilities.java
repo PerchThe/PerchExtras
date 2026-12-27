@@ -83,8 +83,10 @@ public class EvergreenEventUtilities extends SpotPlugin implements Listener, Com
     @Override
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
         World world = Bukkit.getWorld("ResourceEnd");
+        if (world == null) world = Bukkit.getWorld("resourceend");
+        if (world == null) world = Bukkit.getWorld(NamespacedKey.minecraft("resourceend"));
         if (world == null) {
-            Bukkit.getConsoleSender().sendMessage(ChatColor.RED + "[EvergreenEventUtilities] Error: Could not find a world named 'ResourceEnd'. Is it loaded?");
+            Bukkit.getConsoleSender().sendMessage(ChatColor.RED + "[EvergreenEventUtilities] Error: Could not find a world named 'ResourceEnd' (or 'minecraft:resourceend'). Is it loaded?");
             return true;
         }
 
