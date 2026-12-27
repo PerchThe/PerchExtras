@@ -247,7 +247,12 @@ public class ParkourManager {
     private void handleEnd(Player player, ParkourCourse course) {
         PlayerProgress current = progress.get(player.getUniqueId());
         if (current == null || !current.getParkourName().equalsIgnoreCase(course.getName())) return;
-        if (current.getCheckpointIndex() < course.getCheckpoints().size() - 1) return;
+        int totalCheckpoints = course.getCheckpoints().size();
+        if (totalCheckpoints > 0 && current.getCheckpointIndex() < totalCheckpoints - 1) {
+            int reached = Math.max(0, current.getCheckpointIndex() + 1);
+            player.sendMessage(org.bukkit.ChatColor.RED + "You must reach all checkpoints before finishing! (" + reached + "/" + totalCheckpoints + ")");
+            return;
+        }
 
         long time = current.getElapsed(System.currentTimeMillis());
         progress.remove(player.getUniqueId());

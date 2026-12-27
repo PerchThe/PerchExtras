@@ -30,7 +30,8 @@ import java.util.stream.Collectors;
 
 public class ProtocolLibAddon extends Addon {
 
-    private static Map<UUID, SignEditor> inputReceivers;
+    private static Map<UUID, SignEditor> inputReceivers = new java.util.concurrent.ConcurrentHashMap<>();
+    private PacketAdapter activeListener;
 
     public ProtocolLibAddon(RealEstate plugin) {
         super(plugin);
@@ -38,20 +39,24 @@ public class ProtocolLibAddon extends Addon {
 
     @Override
     public void load() {
-        // This is YOUR plugin (PerchExtras). We use this for schedulers.
         Plugin javaPlugin = this.plugin.plugin;
-
-        // FIX: We fetch the ProtocolLib plugin instance.
-        // Registering the listener as "ProtocolLib" forces it to skip the
-        // dependency cycle check that is causing the crash.
         Plugin protocolLibPlugin = Bukkit.getPluginManager().getPlugin("ProtocolLib");
 
-        // We still run the setup task on your plugin's scheduler
         Bukkit.getScheduler().runTask(javaPlugin, () -> {
-            inputReceivers = new HashMap<>();
+            inputReceivers = new java.util.concurrent.ConcurrentHashMap<>();
 
-            // FIX: Register the listener under 'protocolLibPlugin' to bypass verification.
-            ProtocolLibrary.getProtocolManager().addPacketListener(new PacketAdapter(protocolLibPlugin, PacketType.Play.Client.UPDATE_SIGN) {
+            // Remove any stale UPDATE_SIGN listeners left behind from previous reloads
+            if (this.activeListener != null) {
+                ProtocolLibrary.getProtocolManager().removePacketListener(this.activeListener);
+                this.activeListener = null;
+            }
+            for (com.comphenix.protocol.events.PacketListener existing : new ArrayList<>(ProtocolLibrary.getProtocolManager().getPacketListeners())) {
+                if (existing.getClass().getName().startsWith(ProtocolLibAddon.class.getName())) {
+                    ProtocolLibrary.getProtocolManager().removePacketListener(existing);
+                }
+            }
+
+            this.activeListener = new PacketAdapter(protocolLibPlugin, PacketType.Play.Client.UPDATE_SIGN) {
                 @Override
                 public void onPacketReceiving(PacketEvent event) {
                     Player player = event.getPlayer();
@@ -62,31 +67,38 @@ public class ProtocolLibAddon extends Addon {
 
                     event.setCancelled(true);
 
-                    // IMPORTANCE: We MUST run the logic on 'javaPlugin' (PerchExtras).
-                    // If we run this on ProtocolLib, and you reload PerchExtras, this task
-                    // would keep running and cause memory leaks.
-                    Bukkit.getScheduler().runTaskAsynchronously(javaPlugin, () -> {
-                        boolean success;
-                        try {
-                            success = menu.response.test(event.getPacket().getStringArrays().read(0));
-                        } catch (FieldAccessException ex) {
-                            success = menu.response.test(Arrays.stream(event.getPacket().getChatComponentArrays().read(0)).map(x -> TextComponent.toLegacyText(ComponentSerializer.parse(x.getJson()))).toArray(String[]::new));
+                    String[] rawLines;
+                    try {
+                        rawLines = event.getPacket().getStringArrays().read(0);
+                    } catch (FieldAccessException ex) {
+                        rawLines = Arrays.stream(event.getPacket().getChatComponentArrays().read(0))
+                                .map(x -> TextComponent.toLegacyText(ComponentSerializer.parse(x.getJson())))
+                                .toArray(String[]::new);
+                    }
+
+                    final String[] finalLines = rawLines;
+                    Bukkit.getScheduler().runTask(javaPlugin, () -> {
+                        boolean success = menu.response.test(finalLines);
+
+                        if (!success) {
+                            Bukkit.getScheduler().runTaskLater(javaPlugin, () -> menu.open(player, menu.fixFlashing), 2L);
                         }
 
-                        if (!success) Bukkit.getScheduler().runTaskLater(javaPlugin, () -> menu.open(player, menu.fixFlashing), 2L);
-
-                        PacketContainer packet = ProtocolLibrary.getProtocolManager().createPacket(PacketType.Play.Server.BLOCK_CHANGE);
-
-                        packet.getBlockPositionModifier().write(0, menu.position);
-                        packet.getBlockData().write(0, WrappedBlockData.createData(menu.block.getType()));
                         try {
-                            ProtocolLibrary.getProtocolManager().sendServerPacket(player, packet);
-                        } catch (InvocationTargetException ex) {
-                            ex.printStackTrace();
+                            player.sendBlockChange(menu.block.getLocation(), menu.block.getBlockData());
+                        } catch (Throwable ex) {
+                            PacketContainer packet = ProtocolLibrary.getProtocolManager().createPacket(PacketType.Play.Server.BLOCK_CHANGE);
+                            packet.getBlockPositionModifier().write(0, menu.position);
+                            packet.getBlockData().write(0, WrappedBlockData.createData(menu.block.getType()));
+                            try {
+                                ProtocolLibrary.getProtocolManager().sendServerPacket(player, packet);
+                            } catch (Exception ignored) {
+                            }
                         }
                     });
                 }
-            });
+            };
+            ProtocolLibrary.getProtocolManager().addPacketListener(this.activeListener);
         });
     }
 
@@ -97,7 +109,9 @@ public class ProtocolLibAddon extends Addon {
             int index = list.indexOf("%search%");
             ProtocolLibAddon.newSignEditor(list, index, player, lines -> {
                 try {
-                    AtomicInteger amount = new AtomicInteger(Integer.parseInt(lines[index]));
+                    String raw = lines != null && index >= 0 && index < lines.length && lines[index] != null ? lines[index] : "";
+                    String cleaned = org.bukkit.ChatColor.stripColor(raw).trim();
+                    AtomicInteger amount = new AtomicInteger(Integer.parseInt(cleaned));
                     if (predicate.test(amount)) {
                         guiPlayer.setAmount(amount.get());
                     }
@@ -154,6 +168,7 @@ public class ProtocolLibAddon extends Addon {
                 this.blockChange(player, blockLocation, null);
                 player.sendSignChange(blockLocation, text.stream().map(Utils::color).toArray(String[]::new));
                 openSign.getBlockPositionModifier().write(0, this.position);
+                openSign.getBooleans().writeSafely(0, true);
                 ProtocolLibrary.getProtocolManager().sendServerPacket(player, openSign);
             } catch (Exception ex) {
                 ex.printStackTrace();

@@ -269,7 +269,7 @@ public class RentingEstate extends EState {
             }
             if (this.renter != null && this.activatedFlags.contains(RentFlags.NICEMODE)) {
                 List<String> finishedLines = Configuration.getConfig().getStringList("settings.lines-hold-renting").stream().map(Utils::color).collect(Collectors.toList());
-                SimpleDateFormat sdf = new SimpleDateFormat("dd/MM hh:mm a");
+                SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yy HH:mm");
                 for (int i = 0; i < finishedLines.size(); i++) {
                     sign.setLine(i, finishedLines.get(i)
                             .replace("%player%", Bukkit.getOfflinePlayer(this.renter).getName())
@@ -282,7 +282,7 @@ public class RentingEstate extends EState {
             }
             if (this.renter != null && !this.activatedFlags.contains(RentFlags.NICEMODE)) {
                 List<String> finishedLines = Configuration.getConfig().getStringList("settings.lines-rent-renting").stream().map(Utils::color).collect(Collectors.toList());
-                SimpleDateFormat sdf = new SimpleDateFormat("dd/MM hh:mm a");
+                SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yy HH:mm");
                 for (int i = 0; i < finishedLines.size(); i++) {
                     sign.setLine(i, finishedLines.get(i)
                             .replace("%player%", Bukkit.getOfflinePlayer(this.renter).getName())
