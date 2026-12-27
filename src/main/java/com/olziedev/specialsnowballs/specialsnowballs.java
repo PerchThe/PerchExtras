@@ -3260,22 +3260,40 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
         }
 
         UUID ownerId = shooter != null ? shooter.getUniqueId() : null;
-        BlockDisplay ball = world.spawn(startLoc.clone().add(0, KATAMARI_START_SCALE * 0.5, 0), BlockDisplay.class, bd -> {
-            bd.setBlock(Material.SNOW_BLOCK.createBlockData());
-            bd.setGlowing(true);
-            bd.setPersistent(false);
-            bd.setTeleportDuration(2);
-            bd.setInterpolationDuration(2);
-            bd.setInterpolationDelay(0);
-            bd.setTransformation(centeredBlockTransform(KATAMARI_START_SCALE, 0f));
-        });
-        activeDisplayEntities.add(ball);
+        // Horizontal roll axis perpendicular to rollDir: cross(UP, rollDir) = (dz, 0, -dx)
+        final Vector3f rollAxis = new Vector3f((float) dir.getZ(), 0f, (float) -dir.getX()).normalize();
+
+        // Build a chunky rounded 3D Snowball out of 3 intersecting snow/ice BlockDisplays
+        Material[] katamariMats = {
+                Material.SNOW_BLOCK,
+                Material.POWDER_SNOW,
+                Material.PACKED_ICE
+        };
+        float[] layerScaleMult = {1.0f, 0.96f, 0.88f};
+        List<BlockDisplay> ballParts = new ArrayList<>(3);
+        Location initCenter = startLoc.clone().add(0, KATAMARI_START_SCALE * 0.5, 0);
+        for (int i = 0; i < katamariMats.length; i++) {
+            final Material mat = katamariMats[i];
+            final int idx = i;
+            BlockDisplay part = world.spawn(initCenter, BlockDisplay.class, bd -> {
+                bd.setBlock(mat.createBlockData());
+                bd.setGlowing(idx == 0);
+                bd.setPersistent(false);
+                bd.setTeleportDuration(2);
+                bd.setInterpolationDuration(2);
+                bd.setInterpolationDelay(0);
+                bd.setTransformation(rollingBallTransform(KATAMARI_START_SCALE * layerScaleMult[idx], rollAxis, 0f, idx));
+            });
+            ballParts.add(part);
+            activeDisplayEntities.add(part);
+        }
 
         world.playSound(startLoc, Sound.BLOCK_SNOW_BREAK, 1.3f, 0.7f);
         world.playSound(startLoc, Sound.ENTITY_IRON_GOLEM_STEP, 1.2f, 0.6f);
 
         final Location[] curPos = {startLoc.clone()};
         final float[] scale = {KATAMARI_START_SCALE};
+        final float[] rollAngle = {0f};
         final Vector rollDir = dir.clone();
         Map<UUID, Double> stuckPlayers = new LinkedHashMap<>();
 
@@ -3285,10 +3303,10 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
 
             private void detonate() {
                 activeWorldTasks.remove(taskRef[0]);
-                activeDisplayEntities.remove(ball);
                 Location boom = curPos[0].clone().add(0, scale[0] * 0.5, 0);
-                if (ball.isValid()) {
-                    ball.remove();
+                for (BlockDisplay part : ballParts) {
+                    activeDisplayEntities.remove(part);
+                    if (part.isValid()) part.remove();
                 }
 
                 world.spawnParticle(Particle.EXPLOSION_EMITTER, boom, 2, 0.5, 0.5, 0.5, 0.0);
@@ -3333,7 +3351,7 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
             @Override
             public void run() {
                 ticks += 2;
-                if (ticks > KATAMARI_TICKS || !ball.isValid()) {
+                if (ticks > KATAMARI_TICKS || ballParts.isEmpty() || !ballParts.get(0).isValid()) {
                     detonate();
                     return;
                 }
@@ -3367,16 +3385,24 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
 
                 curPos[0] = next;
                 scale[0] = Math.min(KATAMARI_MAX_SCALE, scale[0] + 0.035f);
+                // True no-slip forward roll angle: deltaTheta = distance / radius
+                rollAngle[0] += (float) (stepSpeed / Math.max(0.5, scale[0] * 0.5));
 
                 Location centerBall = curPos[0].clone().add(0, scale[0] * 0.5, 0);
-                ball.teleport(centerBall);
-                float rollAngle = ticks * 0.28f;
-                ball.setTransformation(centeredBlockTransform(scale[0], rollAngle));
+                for (int i = 0; i < ballParts.size(); i++) {
+                    BlockDisplay part = ballParts.get(i);
+                    if (!part.isValid()) continue;
+                    part.teleport(centerBall);
+                    part.setTransformation(rollingBallTransform(scale[0] * layerScaleMult[i], rollAxis, rollAngle[0], i));
+                }
 
-                world.spawnParticle(Particle.SNOWFLAKE, centerBall, 10, scale[0] * 0.45, scale[0] * 0.45, scale[0] * 0.45, 0.04);
-                world.spawnParticle(Particle.CLOUD, curPos[0].clone().add(0, 0.2, 0), 4, scale[0] * 0.35, 0.1, scale[0] * 0.35, 0.02);
+                // Rooster-tail snow spray kicked up behind the rolling snowball
+                Location behind = curPos[0].clone().subtract(rollDir.clone().multiply(scale[0] * 0.45)).add(0, 0.25, 0);
+                world.spawnParticle(Particle.SNOWFLAKE, centerBall, 12, scale[0] * 0.48, scale[0] * 0.48, scale[0] * 0.48, 0.05);
+                world.spawnParticle(Particle.CLOUD, behind, 6, scale[0] * 0.35, 0.2, scale[0] * 0.35, 0.04);
+                world.spawnParticle(Particle.ITEM_SNOWBALL, behind, 8, scale[0] * 0.3, 0.25, scale[0] * 0.3, 0.08);
                 if (ticks % 6 == 0) {
-                    world.playSound(centerBall, Sound.BLOCK_SNOW_STEP, 1.0f, Math.max(0.55f, 1.15f - scale[0] * 0.15f));
+                    world.playSound(centerBall, Sound.BLOCK_SNOW_STEP, 1.1f, Math.max(0.55f, 1.15f - scale[0] * 0.15f));
                 }
 
                 Entity ownerEntity = ownerId != null ? Bukkit.getEntity(ownerId) : null;
@@ -3397,7 +3423,7 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
                     }
                 }
 
-                // Tumble all stuck players around the rolling sphere!
+                // Tumble all stuck players forward head-over-heels around the rolling snowball!
                 Iterator<Map.Entry<UUID, Double>> it = stuckPlayers.entrySet().iterator();
                 while (it.hasNext()) {
                     Map.Entry<UUID, Double> entry = it.next();
@@ -3407,13 +3433,11 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
                         continue;
                     }
                     grantFallImmunity(p, 3500L);
-                    double orbit = entry.getValue() + (ticks * 0.32);
-                    double r = scale[0] * 0.52;
-                    Location anchor = centerBall.clone().add(
-                            Math.cos(orbit) * r,
-                            Math.sin(orbit) * (r * 0.55),
-                            Math.sin(orbit) * r
-                    );
+                    double theta = entry.getValue() + rollAngle[0];
+                    double r = scale[0] * 0.55;
+                    Location anchor = centerBall.clone()
+                            .add(rollDir.clone().multiply(Math.sin(theta) * r))
+                            .add(0, Math.cos(theta) * r, 0);
                     Vector pull = anchor.toVector().subtract(p.getLocation().toVector());
                     if (pull.lengthSquared() > 25.0) {
                         it.remove();
@@ -3426,6 +3450,22 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
 
         taskRef[0] = task;
         activeWorldTasks.add(task);
+    }
+
+    private Transformation rollingBallTransform(float scale, Vector3f rollAxis, float rollAngle, int layer) {
+        // Apply static base tilt per layer (to form a rounded faceted ball), then roll forward around rollAxis!
+        org.joml.Quaternionf baseTilt = new org.joml.Quaternionf();
+        if (layer == 1) {
+            baseTilt.rotateX((float) (Math.PI / 4.0)).rotateY((float) (Math.PI / 4.0));
+        } else if (layer == 2) {
+            baseTilt.rotateZ((float) (Math.PI / 4.0)).rotateX((float) (Math.PI / 6.0));
+        }
+        org.joml.Quaternionf rot = new org.joml.Quaternionf()
+                .fromAxisAngleRad(rollAxis.x, rollAxis.y, rollAxis.z, rollAngle)
+                .mul(baseTilt);
+        Vector3f half = new Vector3f(-scale * 0.5f, -scale * 0.5f, -scale * 0.5f);
+        rot.transform(half);
+        return new Transformation(half, rot, new Vector3f(scale, scale, scale), new org.joml.Quaternionf());
     }
 
     private void handleFrostPortals(Snowball source, Block hitBlock, Entity shooter, Location impactLoc) {
