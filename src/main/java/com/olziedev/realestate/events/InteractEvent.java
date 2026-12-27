@@ -18,6 +18,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.block.SignChangeEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 
 public class InteractEvent implements Listener {
@@ -40,6 +41,9 @@ public class InteractEvent implements Listener {
 
         EState eState = RealEstate.getDatabaseManager().getEState(location, EState.class);
         if (eState == null) return;
+
+        // Prevent vanilla 1.20+ sign editing when right-clicking a RealEstate sign
+        event.setCancelled(true);
 
         Player player = event.getPlayer();
         if (!eState.ready) return;
@@ -90,6 +94,14 @@ public class InteractEvent implements Listener {
 
         eState.ready = false;
         menuManager.getMenu(RentEstateMenu.class).open(player);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onSignEdit(SignChangeEvent event) {
+        Location location = event.getBlock().getLocation();
+        if (RealEstate.getDatabaseManager().getEState(location, EState.class) != null) {
+            event.setCancelled(true);
+        }
     }
 
 }
