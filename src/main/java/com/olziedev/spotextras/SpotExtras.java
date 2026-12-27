@@ -18,6 +18,7 @@ import com.olziedev.openirondoorsbyhand.Openirondoorsbyhand;
 import com.olziedev.parkour.Parkour;
 import com.olziedev.cauldronmud.CauldronMud;
 import com.olziedev.copperunwaxing.CopperUnwaxing;
+import com.olziedev.logunstripping.LogUnstripping;
 import com.olziedev.coralsmelting.CoralSmelting;
 import com.olziedev.invisibleitemframes.Invisibleitemframes;
 import com.olziedev.openblockedcontainers.Openblockedcontainers;
@@ -75,6 +76,7 @@ public class SpotExtras extends JavaPlugin {
                 new CauldronMud(),
                 new CoralSmelting(),
                 new CopperUnwaxing(),
+                new LogUnstripping(),
                 new Openblockedcontainers(),
                 new Preventplayersfromgrabbingtoomanyelytras(),
                 new Preventplayersfromdestroyingtheirseeb(),
