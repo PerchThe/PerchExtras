@@ -17,6 +17,7 @@ import com.olziedev.hatchturtleeggsfaster.Hatchturtleeggsfaster;
 import com.olziedev.openirondoorsbyhand.Openirondoorsbyhand;
 import com.olziedev.parkour.Parkour;
 import com.olziedev.invisibleitemframes.Invisibleitemframes;
+import com.olziedev.qoltweaks.QoLTweaks;
 import com.olziedev.openblockedcontainers.Openblockedcontainers;
 import com.olziedev.preventplayersfromgrabbingtoomanyelytras.Preventplayersfromgrabbingtoomanyelytras;
 import com.olziedev.preventplayersfromdestroyingtheirseeb.Preventplayersfromdestroyingtheirseeb;
@@ -69,6 +70,7 @@ public class SpotExtras extends JavaPlugin {
                 new BulkMapart(),
                 new Hatchturtleeggsfaster(),
                 new Invisibleitemframes(),
+                new QoLTweaks(),
                 new Openblockedcontainers(),
                 new Preventplayersfromgrabbingtoomanyelytras(),
                 new Preventplayersfromdestroyingtheirseeb(),

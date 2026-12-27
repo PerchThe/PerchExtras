@@ -34,11 +34,12 @@ public class PotionListener implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onConsume(PlayerItemConsumeEvent event) {
         if (event.getItem().getType() == Material.MILK_BUCKET) {
-            PersistentDataContainer pdc = event.getPlayer().getPersistentDataContainer();
-
-            if (pdc.has(Potion.POTION_KEY, PersistentDataType.STRING)) {
-                pdc.remove(Potion.POTION_KEY);
-            }
+            Player player = event.getPlayer();
+            Bukkit.getScheduler().runTaskLater(Potion.getInstance().getPlugin(), () -> {
+                if (player.isOnline()) {
+                    restorePotions(player);
+                }
+            }, 1L);
         }
     }
 
