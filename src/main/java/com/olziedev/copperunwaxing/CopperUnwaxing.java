@@ -34,14 +34,14 @@ public class CopperUnwaxing extends SpotPlugin {
 
             String suffix = unwaxedName.toLowerCase(Locale.ROOT);
 
-            NamespacedKey smeltKey = new NamespacedKey(this.plugin, "copper_unwax_smelt_" + suffix);
+            NamespacedKey smeltKey = new NamespacedKey("evergreen", "copper_unwax_smelt_" + suffix);
             if (Bukkit.getRecipe(smeltKey) == null) {
                 if (Bukkit.addRecipe(new FurnaceRecipe(smeltKey, new ItemStack(unwaxedMat), mat, 0.1f, 200), false)) {
                     registeredRecipes.add(smeltKey);
                 }
             }
 
-            NamespacedKey blastKey = new NamespacedKey(this.plugin, "copper_unwax_blast_" + suffix);
+            NamespacedKey blastKey = new NamespacedKey("evergreen", "copper_unwax_blast_" + suffix);
             if (Bukkit.getRecipe(blastKey) == null) {
                 if (Bukkit.addRecipe(new BlastingRecipe(blastKey, new ItemStack(unwaxedMat), mat, 0.1f, 100), false)) {
                     registeredRecipes.add(blastKey);

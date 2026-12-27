@@ -31,7 +31,7 @@ public class CoralSmelting extends SpotPlugin {
             Material deadMat = Material.getMaterial("DEAD_" + name);
             if (deadMat == null || !deadMat.isItem()) continue;
 
-            NamespacedKey key = new NamespacedKey(this.plugin, "coral_dead_" + name.toLowerCase(Locale.ROOT));
+            NamespacedKey key = new NamespacedKey("evergreen", "coral_dead_" + name.toLowerCase(Locale.ROOT));
             if (Bukkit.getRecipe(key) == null) {
                 FurnaceRecipe recipe = new FurnaceRecipe(key, new ItemStack(deadMat), mat, 0.1f, 200);
                 if (Bukkit.addRecipe(recipe, false)) {

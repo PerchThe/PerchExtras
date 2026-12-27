@@ -33,7 +33,7 @@ public class LogUnstripping extends SpotPlugin {
             Material unstrippedMat = Material.getMaterial(unstrippedName);
             if (unstrippedMat == null || !unstrippedMat.isItem()) continue;
 
-            NamespacedKey key = new NamespacedKey(this.plugin, "log_unstrip_" + unstrippedName.toLowerCase(Locale.ROOT));
+            NamespacedKey key = new NamespacedKey("evergreen", "log_unstrip_" + unstrippedName.toLowerCase(Locale.ROOT));
             if (Bukkit.getRecipe(key) == null) {
                 StonecuttingRecipe recipe = new StonecuttingRecipe(key, new ItemStack(unstrippedMat, 1), mat);
                 if (Bukkit.addRecipe(recipe, false)) {
