@@ -14,11 +14,15 @@ import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Registry;
 import org.bukkit.block.Block;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -42,6 +46,8 @@ public class ParkourManager {
     private final Map<UUID, PlayerProgress> progress = new HashMap<>();
     private final Set<String> blockedCommands = new HashSet<>();
     private final Set<Material> resetBlocks = new HashSet<>();
+    private final Set<PotionEffectType> disabledPotionEffects = new HashSet<>();
+    private final Set<UUID> restoringEffects = new HashSet<>();
     private final Map<UUID, String> suppressedPlate = new HashMap<>();
     private final Map<UUID, PendingDeletion> pendingDeletions = new ConcurrentHashMap<>();
     private final Map<UUID, BossBar> bossBars = new HashMap<>();
@@ -60,6 +66,7 @@ public class ParkourManager {
         loadCourses();
         loadBlockedCommands();
         loadResetBlocks();
+        loadDisabledPotionEffects();
         loadPlayers();
     }
 
@@ -67,6 +74,7 @@ public class ParkourManager {
         new Configuration(plugin).load();
         loadBlockedCommands();
         loadResetBlocks();
+        loadDisabledPotionEffects();
         loadCourses();
     }
 
@@ -108,6 +116,75 @@ public class ParkourManager {
             }
             resetBlocks.add(material);
         }
+    }
+
+    private void loadDisabledPotionEffects() {
+        disabledPotionEffects.clear();
+        List<String> configured = Configuration.getConfig().getStringList("settings.disabled-potion-effects");
+        if (configured.isEmpty()) {
+            // Sensible defaults when older config.yml doesn't yet declare disabled-potion-effects
+            configured = List.of("SPEED", "JUMP_BOOST", "LEVITATION", "SLOW_FALLING", "DOLPHINS_GRACE", "WIND_CHARGED");
+        }
+        for (String raw : configured) {
+            if (raw == null || raw.isBlank()) continue;
+            String trimmed = raw.trim();
+            if (trimmed.equalsIgnoreCase("ALL")) {
+                for (PotionEffectType t : Registry.EFFECT) {
+                    disabledPotionEffects.add(t);
+                }
+                return;
+            }
+            PotionEffectType type = resolveEffectType(trimmed);
+            if (type == null) {
+                plugin.getLogger().warn("Unknown disabled-potion-effects entry: " + trimmed);
+                continue;
+            }
+            disabledPotionEffects.add(type);
+        }
+    }
+
+    private static PotionEffectType resolveEffectType(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        String lower = raw.trim().toLowerCase(Locale.ROOT);
+        NamespacedKey key = lower.contains(":")
+                ? NamespacedKey.fromString(lower)
+                : NamespacedKey.minecraft(lower);
+        if (key != null) {
+            PotionEffectType byKey = Registry.EFFECT.get(key);
+            if (byKey != null) return byKey;
+        }
+        return PotionEffectType.getByName(raw.trim().toUpperCase(Locale.ROOT));
+    }
+
+    private static List<String> serializeEffects(List<PotionEffect> effects) {
+        List<String> out = new ArrayList<>();
+        for (PotionEffect e : effects) {
+            out.add(e.getType().getKey().getKey() + ":" + e.getDuration() + ":" + e.getAmplifier()
+                    + ":" + e.isAmbient() + ":" + e.hasParticles() + ":" + e.hasIcon());
+        }
+        return out;
+    }
+
+    private static List<PotionEffect> deserializeEffects(List<String> rawList) {
+        List<PotionEffect> out = new ArrayList<>();
+        if (rawList == null) return out;
+        for (String entry : rawList) {
+            if (entry == null || entry.isBlank()) continue;
+            String[] parts = entry.split(":");
+            if (parts.length < 3) continue;
+            PotionEffectType type = resolveEffectType(parts[0]);
+            if (type == null) continue;
+            try {
+                int duration = Integer.parseInt(parts[1]);
+                int amplifier = Integer.parseInt(parts[2]);
+                boolean ambient = parts.length > 3 && Boolean.parseBoolean(parts[3]);
+                boolean particles = parts.length <= 4 || Boolean.parseBoolean(parts[4]);
+                boolean icon = parts.length <= 5 || Boolean.parseBoolean(parts[5]);
+                out.add(new PotionEffect(type, duration, amplifier, ambient, particles, icon));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return out;
     }
 
     private void rebuildIndex() {
@@ -153,12 +230,13 @@ public class ParkourManager {
             int checkpoint = section.getInt(uuid + ".checkpoint", PlayerProgress.START);
             boolean flight = section.getBoolean(uuid + ".flight", false);
             long elapsed = section.getLong(uuid + ".elapsed", 0L);
+            List<PotionEffect> savedEffects = deserializeEffects(section.getStringList(uuid + ".saved-effects"));
             if (parkour == null) continue;
             // Drop progress for courses that no longer exist.
             if (!courses.containsKey(parkour.toLowerCase(Locale.ROOT))) continue;
             try {
                 // Loaded paused; timing resumes when the player rejoins (reapplyRestrictions).
-                progress.put(UUID.fromString(uuid), new PlayerProgress(parkour, checkpoint, flight, elapsed));
+                progress.put(UUID.fromString(uuid), new PlayerProgress(parkour, checkpoint, flight, elapsed, savedEffects));
             } catch (IllegalArgumentException ignored) {
             }
         }
@@ -178,6 +256,7 @@ public class ParkourManager {
             playersConfig.set("players." + uuid + ".checkpoint", p.getCheckpointIndex());
             playersConfig.set("players." + uuid + ".flight", p.hadFlight());
             playersConfig.set("players." + uuid + ".elapsed", p.getElapsedMillis());
+            playersConfig.set("players." + uuid + ".saved-effects", serializeEffects(p.getSavedEffects()));
         }
     }
 
@@ -224,7 +303,8 @@ public class ParkourManager {
         if (current != null && current.getParkourName().equalsIgnoreCase(course.getName())) return;
 
         boolean hadFlight = player.getAllowFlight();
-        PlayerProgress fresh = new PlayerProgress(course.getName(), PlayerProgress.START, hadFlight, 0L);
+        List<PotionEffect> capturedEffects = captureDisabledEffects(player);
+        PlayerProgress fresh = new PlayerProgress(course.getName(), PlayerProgress.START, hadFlight, 0L, capturedEffects);
         fresh.startSession(System.currentTimeMillis());
         progress.put(player.getUniqueId(), fresh);
         applyRestrictions(player);
@@ -257,7 +337,7 @@ public class ParkourManager {
         long time = current.getElapsed(System.currentTimeMillis());
         progress.remove(player.getUniqueId());
         persist(player.getUniqueId());
-        restoreAbilities(player, current.hadFlight());
+        restoreAbilities(player, current);
         completeBossBar(player, course, time);
         recordTime(course, player, time);
         Messages.send(player, "completed", "parkour", course.getName(), "time", formatTime(time));
@@ -425,7 +505,7 @@ public class ParkourManager {
             return;
         }
         persist(player.getUniqueId());
-        restoreAbilities(player, current.hadFlight());
+        restoreAbilities(player, current);
         removeBossBar(player);
         Messages.send(player, "stopped");
     }
@@ -433,7 +513,11 @@ public class ParkourManager {
     public void reapplyRestrictions(Player player) {
         PlayerProgress current = progress.get(player.getUniqueId());
         if (current == null) return;
+        for (PotionEffect effect : captureDisabledEffects(player)) {
+            current.addSavedEffectIfAbsent(effect);
+        }
         applyRestrictions(player);
+        persist(player.getUniqueId());
         current.startSession(System.currentTimeMillis());
         ParkourCourse course = courses.get(current.getParkourName().toLowerCase(Locale.ROOT));
         if (course != null) showBossBar(player, course, current);
@@ -480,17 +564,52 @@ public class ParkourManager {
         return sorted.size() > limit ? sorted.subList(0, limit) : sorted;
     }
 
+    private List<PotionEffect> captureDisabledEffects(Player player) {
+        List<PotionEffect> captured = new ArrayList<>();
+        for (PotionEffect effect : player.getActivePotionEffects()) {
+            if (disabledPotionEffects.contains(effect.getType())) {
+                captured.add(effect);
+            }
+        }
+        return captured;
+    }
+
     private void applyRestrictions(Player player) {
         player.setFlying(false);
         player.setAllowFlight(false);
         player.setGliding(false);
+        for (PotionEffectType type : disabledPotionEffects) {
+            if (player.hasPotionEffect(type)) {
+                player.removePotionEffect(type);
+            }
+        }
     }
 
-    private void restoreAbilities(Player player, boolean hadFlight) {
+    private void restoreAbilities(Player player, PlayerProgress finished) {
         GameMode mode = player.getGameMode();
-        if (hadFlight || mode == GameMode.CREATIVE || mode == GameMode.SPECTATOR) {
+        if (finished.hadFlight() || mode == GameMode.CREATIVE || mode == GameMode.SPECTATOR) {
             player.setAllowFlight(true);
         }
+        List<PotionEffect> toRestore = finished.getSavedEffects();
+        if (!toRestore.isEmpty()) {
+            UUID id = player.getUniqueId();
+            restoringEffects.add(id);
+            try {
+                for (PotionEffect effect : toRestore) {
+                    player.addPotionEffect(effect);
+                }
+            } finally {
+                restoringEffects.remove(id);
+            }
+        }
+    }
+
+    public boolean isDisabledPotionEffect(PotionEffectType type) {
+        return type != null && disabledPotionEffects.contains(type);
+    }
+
+    public boolean isRestoringEffects(UUID uuid) {
+        return restoringEffects.contains(uuid);
     }
 
     public void suppressPlate(UUID uuid, String plateKey) {
@@ -579,7 +698,7 @@ public class ParkourManager {
             persist(uuid);
             Player online = Bukkit.getPlayer(uuid);
             if (online != null) {
-                restoreAbilities(online, p.hadFlight());
+                restoreAbilities(online, p);
                 removeBossBar(online);
             }
         }

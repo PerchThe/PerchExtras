@@ -3,6 +3,13 @@ settings:
   delete-confirm-seconds: 30
   reset-blocks:
     - WATER
+  disabled-potion-effects:
+    - SPEED
+    - JUMP_BOOST
+    - LEVITATION
+    - SLOW_FALLING
+    - DOLPHINS_GRACE
+    - WIND_CHARGED
   bossbar:
     enabled: true
     color: GREEN
@@ -30,7 +37,7 @@ settings:
     - spawn
   messages:
     prefix: "&8[<gradient:#48ab76:#7db597>Parkour</gradient>&8] &7"
-    started: "&#48ab76Started parkour &#7db597%parkour%&#48ab76! &7Flight, jump commands and elytra are disabled until you finish or &#7db597/parkour stop&7. Use &#7db597/parkour restart&7 to go back to your previous checkpoint."
+    started: "&#48ab76Started parkour &#7db597%parkour%&#48ab76! &7Flight, jump commands, elytra and movement potion effects are disabled until you finish or &#7db597/parkour stop&7. Use &#7db597/parkour restart&7 to go back to your previous checkpoint."
     checkpoint: "&#48ab76Checkpoint &#7db597%stage%&#48ab76 reached!"
     bossbar: "&#48ab76%parkour% &8» &#7db597%time%"
     completed: "<gradient:#48ab76:#7db597>You completed the parkour</gradient> &#7db597%parkour%&#48ab76 in &#7db597%time%&#48ab76!"
@@ -39,6 +46,7 @@ settings:
     reset-start: "&7Teleported back to the &#7db597start&7."
     blocked-command: "&cYou can't use that command while doing parkour. &7Use &#7db597/parkour stop&7 first."
     blocked-elytra: "&cYou can't use your elytra during parkour."
+    blocked-potion: "&cMovement potion effects are disabled during parkour."
     not-in-parkour: "&cYou aren't currently doing a parkour."
     delete-confirm: "&7To confirm deletion of course &#7db597\"%parkour%\"&7, enter &c%word%&7 in chat."
     delete-success: "&#48ab76Deleted course &#7db597%parkour%&#48ab76."
