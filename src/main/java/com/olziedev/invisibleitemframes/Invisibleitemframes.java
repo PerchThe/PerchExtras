@@ -109,11 +109,6 @@ public class Invisibleitemframes extends SpotPlugin implements Listener {
         }
         else if (attachedBlock.getState() instanceof Container) {
             player.openInventory(((Container) attachedBlock.getState()).getInventory());
-
-            // Just a little polish: Added the barrel open sound to match your Ender Chest logic!
-            if (attachedBlock.getType().name().contains("BARREL")) {
-                player.playSound(attachedBlock.getLocation(), Sound.BLOCK_BARREL_OPEN, 1.0f, 1.0f);
-            }
         }
     }
 
