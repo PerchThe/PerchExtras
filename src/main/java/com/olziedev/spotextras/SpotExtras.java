@@ -36,6 +36,9 @@ import com.olziedev.locatorbartweaks.LocatorBarTweaks;
 import com.olziedev.claimflight.PerchClaimFlight;
 import com.olziedev.togglepvp.TogglePvpModule;
 import com.olziedev.purpurextras.PurpurExtras;
+import com.olziedev.perchvouchers.PerchVouchers;
+import com.olziedev.perchmapgrid.PerchMapGrid;
+import com.olziedev.perchboosters.PerchBoosters;
 
 import org.bukkit.NamespacedKey;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -56,6 +59,8 @@ public class SpotExtras extends JavaPlugin {
     @Override
     public void onLoad() {
         TogglePvpModule.registerWorldGuardFlagOnLoad();
+        PerchVouchers.registerCommandsOnLoad(this);
+        PerchBoosters.registerCommandsOnLoad(this);
     }
 
     @Override
@@ -109,7 +114,10 @@ public class SpotExtras extends JavaPlugin {
                 new LocatorBarTweaks(),
                 new PerchClaimFlight(),
                 new TogglePvpModule(),
-                new PurpurExtras()
+                new PurpurExtras(),
+                new PerchVouchers(),
+                new PerchMapGrid(),
+                new PerchBoosters()
         ));
 
         for (SpotPlugin plugin : plugins) {

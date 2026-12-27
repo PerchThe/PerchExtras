@@ -48,6 +48,18 @@ public class ParkourPoint {
         return world;
     }
 
+    public int getX() {
+        return x;
+    }
+
+    public int getY() {
+        return y;
+    }
+
+    public int getZ() {
+        return z;
+    }
+
     public String describe() {
         return String.format("%s %d, %d, %d", world, x, y, z);
     }

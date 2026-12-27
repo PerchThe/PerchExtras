@@ -43,12 +43,14 @@ public class ParkourManager {
 
     private final Map<String, ParkourCourse> courses = new LinkedHashMap<>();
     private final Map<String, PlateMatch> plateIndex = new HashMap<>();
+    private final Map<String, Set<Long>> plateCoordsByWorld = new HashMap<>();
     private final Map<UUID, PlayerProgress> progress = new HashMap<>();
     private final Set<String> blockedCommands = new HashSet<>();
     private final Set<Material> resetBlocks = new HashSet<>();
     private final Set<PotionEffectType> disabledPotionEffects = new HashSet<>();
     private final Set<UUID> restoringEffects = new HashSet<>();
     private final Map<UUID, String> suppressedPlate = new HashMap<>();
+    private final Map<UUID, Long> lastMissingCheckpointNotice = new HashMap<>();
     private final Map<UUID, PendingDeletion> pendingDeletions = new ConcurrentHashMap<>();
     private final Map<UUID, BossBar> bossBars = new HashMap<>();
 
@@ -187,18 +189,43 @@ public class ParkourManager {
         return out;
     }
 
+    public static long packBlockCoords(int x, int y, int z) {
+        return (((long) x & 0x3FFFFFFL) << 38) | (((long) z & 0x3FFFFFFL) << 12) | ((long) y & 0xFFFL);
+    }
+
+    public boolean hasPlatesInWorld(String worldName) {
+        Set<Long> set = plateCoordsByWorld.get(worldName);
+        return set != null && !set.isEmpty();
+    }
+
+    public boolean isRegisteredPlateCoord(String worldName, long packedCoord) {
+        Set<Long> set = plateCoordsByWorld.get(worldName);
+        return set != null && set.contains(packedCoord);
+    }
+
+    private void indexPointCoord(ParkourPoint point) {
+        if (point == null || point.getWorld() == null) return;
+        plateCoordsByWorld
+                .computeIfAbsent(point.getWorld(), k -> new HashSet<>())
+                .add(packBlockCoords(point.getX(), point.getY(), point.getZ()));
+    }
+
     private void rebuildIndex() {
         plateIndex.clear();
+        plateCoordsByWorld.clear();
         for (ParkourCourse course : courses.values()) {
             if (course.getStart() != null) {
                 plateIndex.put(course.getStart().key(), new PlateMatch(course.getName(), ParkourType.START, -1));
+                indexPointCoord(course.getStart());
             }
             if (course.getEnd() != null) {
                 plateIndex.put(course.getEnd().key(), new PlateMatch(course.getName(), ParkourType.END, -1));
+                indexPointCoord(course.getEnd());
             }
             List<ParkourPoint> checkpoints = course.getCheckpoints();
             for (int i = 0; i < checkpoints.size(); i++) {
                 plateIndex.put(checkpoints.get(i).key(), new PlateMatch(course.getName(), ParkourType.CHECKPOINT, i));
+                indexPointCoord(checkpoints.get(i));
             }
         }
     }
@@ -329,8 +356,13 @@ public class ParkourManager {
         if (current == null || !current.getParkourName().equalsIgnoreCase(course.getName())) return;
         int totalCheckpoints = course.getCheckpoints().size();
         if (totalCheckpoints > 0 && current.getCheckpointIndex() < totalCheckpoints - 1) {
-            int reached = Math.max(0, current.getCheckpointIndex() + 1);
-            player.sendMessage(org.bukkit.ChatColor.RED + "You must reach all checkpoints before finishing! (" + reached + "/" + totalCheckpoints + ")");
+            long now = System.currentTimeMillis();
+            Long last = lastMissingCheckpointNotice.get(player.getUniqueId());
+            if (last == null || now - last >= 2000L) {
+                lastMissingCheckpointNotice.put(player.getUniqueId(), now);
+                int reached = Math.max(0, current.getCheckpointIndex() + 1);
+                player.sendMessage(org.bukkit.ChatColor.RED + "You must reach all checkpoints before finishing! (" + reached + "/" + totalCheckpoints + ")");
+            }
             return;
         }
 
@@ -524,6 +556,7 @@ public class ParkourManager {
     }
 
     public void handleQuit(Player player) {
+        lastMissingCheckpointNotice.remove(player.getUniqueId());
         PlayerProgress current = progress.get(player.getUniqueId());
         if (current == null) return;
         current.pauseSession(System.currentTimeMillis());

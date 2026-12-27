@@ -1,0 +1,26 @@
+map-scale: 0
+
+line-color: "#ffffff"
+line-opacity: 0.45
+line-weight: 2
+
+layer:
+  label: "Map Grid"
+  default-hidden: true
+  priority: 20
+  z-index: 250
+
+max-lines-per-axis: 200
+
+default-bounds:
+  min-x: -2500
+  max-x: 2500
+  min-z: -2500
+  max-z: 2500
+
+worlds:
+  world:
+    min-x: -2500
+    max-x: 2500
+    min-z: -2500
+    max-z: 2500

@@ -1,0 +1,45 @@
+armor:
+  name: "<gradient:#48ab76:#7db597>Modifier</gradient> <dark_grey>|</dark_grey> <gradient:#48ab76:#7db597>Unbreakable</gradient> <white>armor piece"
+  lore:
+    - "<white>Use on any armor piece to"
+    - "<white>make it unbreakable!"
+  itemlist:
+    - NETHERITE_HELMET
+    - NETHERITE_CHESTPLATE
+    - NETHERITE_LEGGINGS
+    - NETHERITE_BOOTS
+    - DIAMOND_HELMET
+    - DIAMOND_CHESTPLATE
+    - DIAMOND_LEGGINGS
+    - DIAMOND_BOOTS
+    - GOLD_HELMET
+    - GOLD_CHESTPLATE
+    - GOLD_LEGGINGS
+    - GOLD_BOOTS
+    - IRON_HELMET
+    - IRON_CHESTPLATE
+    - IRON_LEGGINGS
+    - IRON_BOOTS
+    - LEATHER_HELMET
+    - LEATHER_CHESTPLATE
+    - LEATHER_LEGGINGS
+    - LEATHER_BOOTS
+    - ELYTRA
+    - WOLF_ARMOR
+tools:
+  name: "<gradient:#48ab76:#7db597>Modifier</gradient> <dark_grey>|</dark_grey> <gradient:#48ab76:#7db597>Unbreakable</gradient> <white>tools"
+  lore:
+    - "<white>Use on any tool to"
+    - "<white>make it unbreakable!"
+  itemlist:
+    - FLINT_AND_STEEL
+    - MACE
+    - SHEARS
+    - CROSSBOW
+    - BOW
+    - TRIDENT
+    - BRUSH
+    - SPEAR
+guidebook:
+  commands:
+    - "sudo {PLAYER} guide starters"

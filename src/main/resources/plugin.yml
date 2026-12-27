@@ -74,6 +74,30 @@ permissions:
   purpurextras.reload:
     description: Reload PurpurExtras configuration
     default: op
+  perchvouchers.use:
+    description: Allows using PerchVouchers commands
+    default: op
+  evergreenvouchers.use:
+    description: Allows using EvergreenVouchers commands
+    default: op
+    children:
+      perchvouchers.use: true
+  perchmapgrid.reload:
+    description: Allows reloading MapGrid configuration
+    default: op
+  evergreenmapgrid.reload:
+    description: Allows reloading MapGrid configuration
+    default: op
+    children:
+      perchmapgrid.reload: true
+  perchboosters.use:
+    description: Allows using PerchBoosters admin commands
+    default: op
+  evergreenboosters.use:
+    description: Allows using EvergreenBoosters admin commands
+    default: op
+    children:
+      perchboosters.use: true
 depend:
   - WorldGuard
   - Essentials
@@ -81,6 +105,10 @@ depend:
   - GriefPrevention
   - PlaceholderAPI
   - JetsAntiAFKPro
+softdepend:
+  - squaremap
+  - LuckPerms
+  - DiscordSRV
 commands:
   bulkmapart:
     description: Duplicate the map-art container held in your main hand.
@@ -154,3 +182,8 @@ commands:
   purpurextras:
     description: Reload or check version of PurpurExtras module.
     usage: /purpurextras <reload|version>
+  mapgrid:
+    description: Reload the squaremap Map Grid overlay.
+    usage: /mapgrid reload
+    permission: perchmapgrid.reload
+    aliases: [evergreenmapgrid]
