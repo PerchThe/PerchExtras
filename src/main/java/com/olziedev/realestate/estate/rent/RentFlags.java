@@ -20,6 +20,10 @@ public enum RentFlags {
     EXCLUSIVE(
             Configuration.getString(Configuration.getConfig(), "settings.lines-rent-flags.exclusive", "-e"),
             Configuration.getString(Configuration.getConfig(), "settings.lines-rent-flags.exclusive-display", "&6Exclusive Group")
+    ),
+    MAXTIME(
+            Configuration.getString(Configuration.getConfig(), "settings.lines-rent-flags.maxtime", "max"),
+            Configuration.getString(Configuration.getConfig(), "settings.lines-rent-flags.maxtime-display", "&bMax")
     );
 
     final String tag;

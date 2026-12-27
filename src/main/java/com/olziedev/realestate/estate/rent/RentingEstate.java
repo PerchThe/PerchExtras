@@ -37,6 +37,7 @@ public class RentingEstate extends EState {
     private int noExtendDays;
     private Integer offlineDays;
     private String exclusiveGroup;
+    private long maxTime;
 
     public RentingEstate(long claimID, long childClaimID) {
         super(claimID, childClaimID);
@@ -60,6 +61,8 @@ public class RentingEstate extends EState {
                 this.exclusiveGroup = result.getString("exclusive_group");
                 int loadedOfflineDays = result.getInt("offline_days");
                 this.offlineDays = result.wasNull() ? null : loadedOfflineDays;
+                long loadedMaxTime = result.getLong("max_time");
+                this.maxTime = result.wasNull() ? 0L : loadedMaxTime;
             }
             this.trustPlayer();
         } catch (Exception ex) {
@@ -162,6 +165,14 @@ public class RentingEstate extends EState {
     }
 
     public boolean setPaidPrice(int timesPaid, UUID renter) {
+        if (timesPaid > 0 && this.wouldExceedMaxTime(timesPaid)) {
+            manager.getPlayer(renter).manageMessage(Configuration.getString(
+                    Configuration.getConfig(),
+                    "lang.max-rent-time-exceeded",
+                    "&cYou cannot rent this for more than %max% at a time."
+            ).replace("%max%", Utils.formatTime(this.maxTime / 1000).trim()), true);
+            return false;
+        }
         VaultAddon vaultAddon = RealEstate.getAddonManager().getAddon(VaultAddon.class);
         if (timesPaid > 0 && vaultAddon.economyEnabled()) {
             double price = this.price * timesPaid;
@@ -258,12 +269,18 @@ public class RentingEstate extends EState {
 
             if (this.renter == null) {
                 List<String> finishedLines = Configuration.getConfig().getStringList("settings.lines-rent-finished").stream().map(Utils::color).collect(Collectors.toList());
+                String formattedFlags = this.rentFlags.stream().map(flag -> {
+                    if (flag == RentFlags.MAXTIME && this.hasMaxTime()) {
+                        return flag.getDisplay() + " " + Utils.formatTime(this.maxTime / 1000).trim();
+                    }
+                    return flag.getDisplay();
+                }).collect(Collectors.joining(", "));
                 for (int i = 0; i < finishedLines.size(); i++) {
                     sign.setLine(i, finishedLines.get(i)
                             .replace("%player%", Bukkit.getOfflinePlayer(this.owner).getName())
                             .replace("%price%", Utils.formatNumber(this.price))
                             .replace("%size%", Utils.formatNumber(width) + "x" + Utils.formatNumber(width))
-                            .replace("%flags%", this.rentFlags.stream().map(RentFlags::getDisplay).collect(Collectors.joining(", ")))
+                            .replace("%flags%", formattedFlags)
                             .replace("%time%", Utils.formatTime(this.time / 1000)));
                 }
             }
@@ -349,6 +366,26 @@ public class RentingEstate extends EState {
 
     public String getExclusiveGroup() {
         return this.exclusiveGroup;
+    }
+
+    public boolean hasMaxTime() {
+        return this.maxTime > 0L;
+    }
+
+    public long getMaxTime() {
+        return this.maxTime;
+    }
+
+    public boolean wouldExceedMaxTime(int timesPaid) {
+        if (!this.hasMaxTime() || timesPaid <= 0) return false;
+        long now = System.currentTimeMillis();
+        long projectedEnd;
+        if (this.renter == null || this.paidPrice <= now) {
+            projectedEnd = safeAdd(now, this.time * (long) timesPaid);
+        } else {
+            projectedEnd = safeAdd(this.nextTime, this.time * (this.getTimesPaid() + (timesPaid - 1)));
+        }
+        return (projectedEnd - now) > this.maxTime;
     }
 
     public boolean isInRentGroup(String group) {

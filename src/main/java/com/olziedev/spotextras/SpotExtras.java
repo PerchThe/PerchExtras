@@ -16,9 +16,10 @@ import com.olziedev.runcommandall.RunAllCommand;
 import com.olziedev.hatchturtleeggsfaster.Hatchturtleeggsfaster;
 import com.olziedev.openirondoorsbyhand.Openirondoorsbyhand;
 import com.olziedev.parkour.Parkour;
+import com.olziedev.beehivenormalizer.BeehiveNormalizer;
 import com.olziedev.cauldronmud.CauldronMud;
 import com.olziedev.copperunwaxing.CopperUnwaxing;
-import com.olziedev.logunstripping.LogUnstripping;
+import com.olziedev.stonecutterextras.StonecutterExtras;
 import com.olziedev.coralsmelting.CoralSmelting;
 import com.olziedev.invisibleitemframes.Invisibleitemframes;
 import com.olziedev.openblockedcontainers.Openblockedcontainers;
@@ -76,7 +77,8 @@ public class SpotExtras extends JavaPlugin {
                 new CauldronMud(),
                 new CoralSmelting(),
                 new CopperUnwaxing(),
-                new LogUnstripping(),
+                new StonecutterExtras(),
+                new BeehiveNormalizer(),
                 new Openblockedcontainers(),
                 new Preventplayersfromgrabbingtoomanyelytras(),
                 new Preventplayersfromdestroyingtheirseeb(),

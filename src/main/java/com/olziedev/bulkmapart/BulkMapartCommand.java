@@ -110,6 +110,7 @@ final class BulkMapartCommand implements CommandExecutor, TabCompleter {
         long requiredMaps = (long) template.mapsPerCopy() * amount;
         long requiredItemFrames = (long) template.itemFramesPerCopy() * amount;
         long requiredGlowItemFrames = (long) template.glowItemFramesPerCopy() * amount;
+        long requiredGlowInkSacs = (long) template.glowInkSacsPerCopy() * amount;
         long availableContainers = countItems(
                 inventory.getStorageContents(),
                 item -> isUsableEmptyContainer(item, template.kind(), template.material())
@@ -126,8 +127,12 @@ final class BulkMapartCommand implements CommandExecutor, TabCompleter {
                 inventory.getStorageContents(),
                 item -> item.getType() == Material.GLOW_ITEM_FRAME
         );
+        long availableGlowInkSacs = countItems(
+                inventory.getStorageContents(),
+                item -> item.getType() == Material.GLOW_INK_SAC
+        );
 
-        List<String> missing = new ArrayList<>(4);
+        List<String> missing = new ArrayList<>(5);
         if (availableContainers < amount) {
             long missingContainers = amount - availableContainers;
             missing.add(formatCount(missingContainers, materialName(template.material())));
@@ -140,6 +145,9 @@ final class BulkMapartCommand implements CommandExecutor, TabCompleter {
         }
         if (availableGlowItemFrames < requiredGlowItemFrames) {
             missing.add(formatCount(requiredGlowItemFrames - availableGlowItemFrames, "glow item frame"));
+        }
+        if (availableGlowInkSacs < requiredGlowInkSacs) {
+            missing.add(formatCount(requiredGlowInkSacs - availableGlowInkSacs, "glow ink sac"));
         }
 
         if (!missing.isEmpty()) {
@@ -161,6 +169,7 @@ final class BulkMapartCommand implements CommandExecutor, TabCompleter {
         takeItems(working, BulkMapartCommand::isUsableEmptyMap, requiredMaps);
         takeItems(working, item -> item.getType() == Material.ITEM_FRAME, requiredItemFrames);
         takeItems(working, item -> item.getType() == Material.GLOW_ITEM_FRAME, requiredGlowItemFrames);
+        takeItems(working, item -> item.getType() == Material.GLOW_INK_SAC, requiredGlowInkSacs);
 
         try {
             inventory.setStorageContents(working);
@@ -184,7 +193,7 @@ final class BulkMapartCommand implements CommandExecutor, TabCompleter {
             throw exception;
         }
 
-        if (requiredItemFrames == 0 && requiredGlowItemFrames == 0) {
+        if (requiredItemFrames == 0 && requiredGlowItemFrames == 0 && requiredGlowInkSacs == 0) {
             messages.send(
                     player,
                     "success",
@@ -194,7 +203,7 @@ final class BulkMapartCommand implements CommandExecutor, TabCompleter {
                     Messages.value("maps", formatCount(requiredMaps, "empty map"))
             );
         } else {
-            List<String> materials = new ArrayList<>(4);
+            List<String> materials = new ArrayList<>(5);
             materials.add(formatCount(amount, materialName(template.material())));
             materials.add(formatCount(requiredMaps, "empty map"));
             if (requiredItemFrames > 0) {
@@ -202,6 +211,9 @@ final class BulkMapartCommand implements CommandExecutor, TabCompleter {
             }
             if (requiredGlowItemFrames > 0) {
                 materials.add(formatCount(requiredGlowItemFrames, "glow item frame"));
+            }
+            if (requiredGlowInkSacs > 0) {
+                materials.add(formatCount(requiredGlowInkSacs, "glow ink sac"));
             }
             messages.send(
                     player,
@@ -254,6 +266,7 @@ final class BulkMapartCommand implements CommandExecutor, TabCompleter {
         long mapCount = 0;
         long itemFrameCount = 0;
         long glowItemFrameCount = 0;
+        long glowInkSacCount = 0;
         for (ItemStack item : contents) {
             if (item == null || item.getType().isAir()) {
                 continue;
@@ -267,6 +280,8 @@ final class BulkMapartCommand implements CommandExecutor, TabCompleter {
                 itemFrameCount += item.getAmount();
             } else if (item.getType() == Material.GLOW_ITEM_FRAME) {
                 glowItemFrameCount += item.getAmount();
+            } else if (item.getType() == Material.GLOW_INK_SAC) {
+                glowInkSacCount += item.getAmount();
             } else {
                 return TemplateResult.error("only-mapart-items", materialName(held.getType()));
             }
@@ -277,7 +292,8 @@ final class BulkMapartCommand implements CommandExecutor, TabCompleter {
         }
         if (mapCount > Integer.MAX_VALUE
                 || itemFrameCount > Integer.MAX_VALUE
-                || glowItemFrameCount > Integer.MAX_VALUE) {
+                || glowItemFrameCount > Integer.MAX_VALUE
+                || glowInkSacCount > Integer.MAX_VALUE) {
             return TemplateResult.error("too-many-items");
         }
 
@@ -289,6 +305,7 @@ final class BulkMapartCommand implements CommandExecutor, TabCompleter {
                 (int) mapCount,
                 (int) itemFrameCount,
                 (int) glowItemFrameCount,
+                (int) glowInkSacCount,
                 templateItem
         ));
     }
@@ -483,6 +500,7 @@ final class BulkMapartCommand implements CommandExecutor, TabCompleter {
             int mapsPerCopy,
             int itemFramesPerCopy,
             int glowItemFramesPerCopy,
+            int glowInkSacsPerCopy,
             ItemStack item
     ) {
     }

@@ -37,7 +37,7 @@ public class DatabaseManager extends Manager {
             }
             Connection con = this.connect();
             con.prepareStatement("CREATE TABLE IF NOT EXISTS estate_selling(id VARCHAR(255), parent_id INT, owner LONGTEXT, price DOUBLE, sign_world LONGTEXT, sign_x INT, sign_y INT, sign_z INT, PRIMARY KEY(id))").execute();
-            con.prepareStatement("CREATE TABLE IF NOT EXISTS estate_renting(id VARCHAR(255), parent_id INT, owner LONGTEXT, price DOUBLE, paid_price LONG, next_time LONG, time LONG, cancelled BOOLEAN, renter LONGTEXT, sign_world LONGTEXT, sign_x INT, sign_y INT, sign_z INT, flags LONGTEXT, activated_flags LONGTEXT, no_extend_group LONGTEXT, no_extend_days INT, exclusive_group LONGTEXT, offline_days INT, PRIMARY KEY(id))").execute();
+            con.prepareStatement("CREATE TABLE IF NOT EXISTS estate_renting(id VARCHAR(255), parent_id INT, owner LONGTEXT, price DOUBLE, paid_price LONG, next_time LONG, time LONG, cancelled BOOLEAN, renter LONGTEXT, sign_world LONGTEXT, sign_x INT, sign_y INT, sign_z INT, flags LONGTEXT, activated_flags LONGTEXT, no_extend_group LONGTEXT, no_extend_days INT, exclusive_group LONGTEXT, offline_days INT, max_time LONG, PRIMARY KEY(id))").execute();
             con.prepareStatement("CREATE TABLE IF NOT EXISTS estate_players(uuid VARCHAR(255), messages LONGTEXT, reminders LONGTEXT, PRIMARY KEY(uuid))").execute();
             con.prepareStatement("CREATE TABLE IF NOT EXISTS estate_rent_group_locks(uuid VARCHAR(255), group_name VARCHAR(255), estate_id VARCHAR(255), blocked_until LONG, PRIMARY KEY(uuid, group_name, estate_id))").execute();
 
@@ -61,6 +61,9 @@ public class DatabaseManager extends Manager {
             } catch (Throwable ignored) {}
             try {
                 con.prepareStatement("ALTER TABLE estate_renting ADD COLUMN exclusive_group LONGTEXT").execute();
+            } catch (Throwable ignored) {}
+            try {
+                con.prepareStatement("ALTER TABLE estate_renting ADD COLUMN max_time LONG").execute();
             } catch (Throwable ignored) {}
         } catch (Exception ex) {
             ex.printStackTrace();

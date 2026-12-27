@@ -70,7 +70,8 @@ public class Openblockedcontainers extends SpotPlugin implements Listener {
 
         Material type = block.getType();
         boolean isShulker = type.name().endsWith("SHULKER_BOX");
-        boolean isChest = type == Material.CHEST || type == Material.TRAPPED_CHEST;
+        boolean isCopperChest = type.name().endsWith("COPPER_CHEST");
+        boolean isChest = type == Material.CHEST || type == Material.TRAPPED_CHEST || isCopperChest;
         boolean isEnderChest = type == Material.ENDER_CHEST;
 
         if (!isChest && !isShulker && !isEnderChest) return;
@@ -117,6 +118,18 @@ public class Openblockedcontainers extends SpotPlugin implements Listener {
             } else {
                 return block.getRelative(BlockFace.UP).getType().isSolid();
             }
+        }
+
+        if (type.name().endsWith("COPPER_CHEST")) {
+            BlockState state = block.getState();
+            if (state instanceof InventoryHolder holder && holder.getInventory().getHolder() instanceof DoubleChest doubleChest) {
+                InventoryHolder left = doubleChest.getLeftSide();
+                InventoryHolder right = doubleChest.getRightSide();
+                if (left instanceof BlockState && ((BlockState) left).getBlock().getRelative(BlockFace.UP).getType().isSolid()) return true;
+                if (right instanceof BlockState && ((BlockState) right).getBlock().getRelative(BlockFace.UP).getType().isSolid()) return true;
+                return false;
+            }
+            return block.getRelative(BlockFace.UP).getType().isSolid();
         }
         return false;
     }

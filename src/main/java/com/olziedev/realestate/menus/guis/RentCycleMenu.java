@@ -85,6 +85,17 @@ public class RentCycleMenu extends Menu {
         guiPlayer.setAmount(null);
         addon.openAmountSign(Configuration.getConfig().getConfigurationSection("settings.select-sign"), guiPlayer, amount -> {
             if (amount.get() <= 0) amount.set(1);
+            if (eState.wouldExceedMaxTime(amount.get())) {
+                Utils.sendMessage(guiPlayer.getPlayer(), Configuration.getString(
+                        Configuration.getConfig(),
+                        "lang.max-rent-time-exceeded",
+                        "&cYou cannot rent this for more than %max% at a time."
+                ).replace("%max%", Utils.formatTime(eState.getMaxTime() / 1000).trim()));
+                if (!eState.wouldExceedMaxTime(1)) {
+                    Bukkit.getScheduler().runTaskLater(manager.plugin.plugin, () -> handleSign(eState, guiPlayer, newRenter), 1L);
+                }
+                return false;
+            }
             if (amount.get() * eState.getPrice() > vault.economy.getBalance(guiPlayer.getPlayer())) {
                 Bukkit.getScheduler().runTaskLater(manager.plugin.plugin, () -> handleSign(eState, guiPlayer, newRenter), 1L);
                 Utils.sendMessage(guiPlayer.getPlayer(), Configuration.getConfig().getString("lang.not-enough-rent").replace("%price%", Utils.formatNumber(amount.get() * eState.getPrice())));

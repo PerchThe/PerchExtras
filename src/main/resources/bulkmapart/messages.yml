@@ -20,7 +20,7 @@ hold-container: '<prefix><gray>Hold a shulker box or bundle containing map art i
 unreadable-shulker: '<prefix><red>The held shulker box could not be read.</red>'
 unreadable-bundle: '<prefix><red>The held bundle could not be read.</red>'
 only-filled-maps: '<prefix><gray>The held <container> must contain only filled maps.</gray>'
-only-mapart-items: '<prefix><gray>The held <container> may contain only filled maps, item frames, and glow item frames.</gray>'
+only-mapart-items: '<prefix><gray>The held <container> may contain only filled maps, item frames, glow item frames, and glow ink sacs.</gray>'
 no-filled-maps: '<prefix><gray>The held <container> does not contain any filled maps.</gray>'
 too-many-maps: '<prefix><red>The held container contains too many maps to duplicate.</red>'
 too-many-items: '<prefix><red>The held container contains too many items to duplicate.</red>'

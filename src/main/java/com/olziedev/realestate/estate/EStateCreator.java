@@ -2,6 +2,7 @@ package com.olziedev.realestate.estate;
 
 import com.olziedev.realestate.RealEstate;
 import com.olziedev.realestate.estate.rent.ExclusiveRule;
+import com.olziedev.realestate.estate.rent.MaxTimeRule;
 import com.olziedev.realestate.estate.rent.OfflineRule;
 import com.olziedev.realestate.estate.rent.RentFlags;
 import com.olziedev.realestate.estate.rent.NoExtendRule;
@@ -29,6 +30,7 @@ public class EStateCreator {
     private NoExtendRule noExtendRule;
     private OfflineRule offlineRule;
     private ExclusiveRule exclusiveRule;
+    private MaxTimeRule maxTimeRule;
     private String rentFlagError;
     private final Player player;
 
@@ -57,6 +59,20 @@ public class EStateCreator {
 
     public void setRentFlags(String rentFlags) {
         this.rentFlags = RentFlags.getByTag(rentFlags);
+        this.rentFlags.remove(RentFlags.MAXTIME);
+
+        if (MaxTimeRule.isRequested(rentFlags, RentFlags.MAXTIME.getTag())) {
+            this.maxTimeRule = MaxTimeRule.parse(rentFlags, RentFlags.MAXTIME.getTag());
+            if (this.maxTimeRule == null) {
+                this.rentFlagError = "lang.invalid-maxtime";
+                return;
+            }
+            if (this.time > 0 && this.maxTimeRule.millis() < this.time) {
+                this.rentFlagError = "lang.maxtime-shorter-than-cycle";
+                return;
+            }
+            this.rentFlags.add(RentFlags.MAXTIME);
+        }
 
         if (ExclusiveRule.isRequested(rentFlags, RentFlags.EXCLUSIVE.getTag())) {
             if (!this.player.hasPermission("realestate.create.exclusive")) {
@@ -113,6 +129,10 @@ public class EStateCreator {
                 fallback = "&cInvalid offline flag. Use -offline <days>.";
             } else if (this.rentFlagError.equals("lang.invalid-exclusive")) {
                 fallback = "&cInvalid exclusive flag. Use -e <group>.";
+            } else if (this.rentFlagError.equals("lang.invalid-maxtime")) {
+                fallback = "&cInvalid max time flag. Use max <duration> (e.g. max 4w, max 5d).";
+            } else if (this.rentFlagError.equals("lang.maxtime-shorter-than-cycle")) {
+                fallback = "&cMax rent time must be at least one rent cycle.";
             } else if (this.rentFlagError.equals("lang.exclusive-create-denied")) {
                 fallback = "&cYou need realestate.create.exclusive to create exclusive-group rents.";
             } else if (this.rentFlagError.equals("lang.offline-create-denied")) {
@@ -137,8 +157,8 @@ public class EStateCreator {
             Connection con = manager.getConnection();
             if (isRent) {
                 PreparedStatement ps = con.prepareStatement(
-                        "INSERT INTO estate_renting(id, parent_id, owner, time, flags, no_extend_group, no_extend_days, exclusive_group, offline_days, price, sign_world, sign_x, sign_y, sign_z) "
-                                + "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                        "INSERT INTO estate_renting(id, parent_id, owner, time, flags, no_extend_group, no_extend_days, exclusive_group, offline_days, max_time, price, sign_world, sign_x, sign_y, sign_z) "
+                                + "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
                 );
                 ps.setLong(1, claimID);
                 ps.setLong(2, parentID);
@@ -150,11 +170,13 @@ public class EStateCreator {
                 ps.setString(8, this.exclusiveRule == null ? null : this.exclusiveRule.group());
                 if (this.offlineRule == null) ps.setNull(9, java.sql.Types.INTEGER);
                 else ps.setInt(9, this.offlineRule.days());
-                ps.setLong(10, this.price);
-                ps.setString(11, location.getWorld().getName());
-                ps.setInt(12, location.getBlockX());
-                ps.setInt(13, location.getBlockY());
-                ps.setInt(14, location.getBlockZ());
+                if (this.maxTimeRule == null) ps.setNull(10, java.sql.Types.BIGINT);
+                else ps.setLong(10, this.maxTimeRule.millis());
+                ps.setLong(11, this.price);
+                ps.setString(12, location.getWorld().getName());
+                ps.setInt(13, location.getBlockX());
+                ps.setInt(14, location.getBlockY());
+                ps.setInt(15, location.getBlockZ());
                 ps.executeUpdate();
             } else {
                 PreparedStatement ps = con.prepareStatement(
@@ -188,12 +210,18 @@ public class EStateCreator {
 
         Sign sign = (Sign) blockState;
         int width = eState.getClaim().getWidth();
+        String formattedFlags = this.rentFlags == null ? "" : this.rentFlags.stream().map(flag -> {
+            if (flag == RentFlags.MAXTIME && this.maxTimeRule != null) {
+                return flag.getDisplay() + " " + Utils.formatTime(this.maxTimeRule.millis() / 1000).trim();
+            }
+            return flag.getDisplay();
+        }).collect(Collectors.joining(", "));
         for (int i = 0; i < finishedLines.size(); i++) {
             sign.setLine(i, finishedLines.get(i)
                     .replace("%player%", this.player.getName())
                     .replace("%price%", Utils.formatNumber(this.price))
                     .replace("%size%", Utils.formatNumber(width) + "x" + Utils.formatNumber(width))
-                    .replace("%flags%", this.rentFlags == null ? "" : this.rentFlags.stream().map(RentFlags::getDisplay).collect(Collectors.joining(", ")))
+                    .replace("%flags%", formattedFlags)
                     .replace("%time%", Utils.formatTime(this.time / 1000)));
         }
         sign.update();
