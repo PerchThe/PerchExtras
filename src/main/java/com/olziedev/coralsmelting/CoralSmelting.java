@@ -32,22 +32,21 @@ public class CoralSmelting extends SpotPlugin {
             if (deadMat == null || !deadMat.isItem()) continue;
 
             NamespacedKey key = new NamespacedKey(this.plugin, "coral_dead_" + name.toLowerCase(Locale.ROOT));
-            Bukkit.removeRecipe(key, false);
-            FurnaceRecipe recipe = new FurnaceRecipe(key, new ItemStack(deadMat), mat, 0.1f, 200);
-            if (Bukkit.addRecipe(recipe, false)) {
-                registeredRecipes.add(key);
+            if (Bukkit.getRecipe(key) == null) {
+                FurnaceRecipe recipe = new FurnaceRecipe(key, new ItemStack(deadMat), mat, 0.1f, 200);
+                if (Bukkit.addRecipe(recipe, false)) {
+                    registeredRecipes.add(key);
+                }
             }
         }
-        Bukkit.updateRecipes();
+        if (!registeredRecipes.isEmpty()) {
+            Bukkit.updateRecipes();
+        }
         this.plugin.getLogger().info("[CoralSmelting] Registered " + registeredRecipes.size() + " coral -> dead coral furnace recipes.");
     }
 
     @Override
     public void onDisable() {
-        for (NamespacedKey key : registeredRecipes) {
-            Bukkit.removeRecipe(key, false);
-        }
         registeredRecipes.clear();
-        Bukkit.updateRecipes();
     }
 }
