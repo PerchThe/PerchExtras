@@ -46,6 +46,34 @@ permissions:
   evergreen.specialsnowballs:
     description: Allows giving special event snowballs
     default: op
+  SlimeChunkChecker.reload:
+    description: Access to reload SlimeChunkChecker config.
+    default: op
+  evergreen.links.reload:
+    description: Reload server links
+    default: op
+  evergreen.admin:
+    description: Allows use of admin utility commands.
+    default: op
+  perchlocator.admin:
+    description: Set global locator bar range.
+    default: op
+  ClaimFlight.admin:
+    description: ClaimFlight admin command
+    default: op
+  ClaimFlight.bypass:
+    description: Bypass flight restrictions
+    default: op
+  ClaimFlight.fly:
+    description: Allows flight in claims if permission is required
+    default: op
+  gpfly.admin:
+    children: [ClaimFlight.admin]
+  gpfly.bypass:
+    children: [ClaimFlight.bypass]
+  purpurextras.reload:
+    description: Reload PurpurExtras configuration
+    default: op
 depend:
   - WorldGuard
   - Essentials
@@ -82,3 +110,47 @@ commands:
     usage: /<command> <player> <type|all> [amount]
     aliases: [ssb]
     permission: evergreen.specialsnowballs
+  slime:
+    description: Check whether the chunk you are in is a slime chunk.
+    aliases: [slm]
+    usage: /<command>
+  slimereload:
+    description: Reload SlimeChunkChecker config.
+    permission: SlimeChunkChecker.reload
+    permission-message: You don't have permission to do this.
+    usage: /<command>
+  evergreenlinks:
+    description: Reload server links
+    permission: evergreen.links.reload
+    aliases: [elinks]
+  removeeggfromtheresourceend:
+    description: Tricks the Resource End into thinking the dragon has already been killed.
+    usage: /removeeggfromtheresourceend
+    permission: evergreen.admin
+  pronouns:
+    description: View or set player pronouns.
+    usage: /<command> <player> <pronouns>
+  timezone:
+    description: View or set player timezone.
+    usage: /<command> <player> <timezone>
+  locatorrange:
+    description: Set the global Locator Bar range.
+    usage: /<command> <blocks>
+    permission: perchlocator.admin
+  locatorbar:
+    description: Toggle your own locator bar.
+    usage: /<command> <on|off|toggle|status>
+  locatorcolor:
+    description: Save a preferred locator bar color.
+    usage: /<command> <color>
+  claimflight:
+    description: ClaimFlight admin config commands.
+    usage: /claimflight rl
+    permission: ClaimFlight.admin
+  togglepvp:
+    description: Toggle PvP on or off.
+    aliases: [pvp, pvptoggle, pvpt, tpvp]
+    usage: /togglepvp <on|off|toggle|about|reload>
+  purpurextras:
+    description: Reload or check version of PurpurExtras module.
+    usage: /purpurextras <reload|version>

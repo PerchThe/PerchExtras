@@ -25,6 +25,17 @@ import com.olziedev.invisibleitemframes.Invisibleitemframes;
 import com.olziedev.openblockedcontainers.Openblockedcontainers;
 import com.olziedev.preventplayersfromgrabbingtoomanyelytras.Preventplayersfromgrabbingtoomanyelytras;
 import com.olziedev.preventplayersfromdestroyingtheirseeb.Preventplayersfromdestroyingtheirseeb;
+import com.olziedev.slimechunkchecker.SlimeChunkChecker;
+import com.olziedev.evergreenconcrete.EvergreenConcrete;
+import com.olziedev.evergreenlinks.EvergreenLinks;
+import com.olziedev.evergreensponges.EvergreenSponges;
+import com.olziedev.eventutilities.EvergreenEventUtilities;
+import com.olziedev.perchpatches.PerchPatches;
+import com.olziedev.perchdescriptions.PerchDescriptions;
+import com.olziedev.locatorbartweaks.LocatorBarTweaks;
+import com.olziedev.claimflight.PerchClaimFlight;
+import com.olziedev.togglepvp.TogglePvpModule;
+import com.olziedev.purpurextras.PurpurExtras;
 
 import org.bukkit.NamespacedKey;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -41,6 +52,11 @@ public class SpotExtras extends JavaPlugin {
     private NamespacedKey lapisKey;
     private LapisListener lapisListener; // Replaced TableManager with LapisListener
     private specialsnowballs specialSnowballs;
+
+    @Override
+    public void onLoad() {
+        TogglePvpModule.registerWorldGuardFlagOnLoad();
+    }
 
     @Override
     public void onEnable() {
@@ -82,7 +98,18 @@ public class SpotExtras extends JavaPlugin {
                 new Openblockedcontainers(),
                 new Preventplayersfromgrabbingtoomanyelytras(),
                 new Preventplayersfromdestroyingtheirseeb(),
-                new letsseeifplaytimeiscountingproperly()
+                new letsseeifplaytimeiscountingproperly(),
+                new SlimeChunkChecker(),
+                new EvergreenConcrete(),
+                new EvergreenLinks(),
+                new EvergreenSponges(),
+                new EvergreenEventUtilities(),
+                new PerchPatches(),
+                new PerchDescriptions(),
+                new LocatorBarTweaks(),
+                new PerchClaimFlight(),
+                new TogglePvpModule(),
+                new PurpurExtras()
         ));
 
         for (SpotPlugin plugin : plugins) {
