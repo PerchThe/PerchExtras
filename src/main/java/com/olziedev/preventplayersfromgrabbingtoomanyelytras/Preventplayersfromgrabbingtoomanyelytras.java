@@ -2,14 +2,17 @@ package com.olziedev.preventplayersfromgrabbingtoomanyelytras;
 
 import com.olziedev.spotextras.SpotExtras;
 import com.olziedev.spotextras.api.SpotPlugin;
+import io.papermc.paper.event.player.PlayerItemFrameChangeEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.ItemFrame;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -23,7 +26,9 @@ import org.bukkit.event.block.BlockPistonExtendEvent;
 import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.hanging.HangingBreakByEntityEvent;
 import org.bukkit.event.hanging.HangingBreakEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 
@@ -162,8 +167,45 @@ public class Preventplayersfromgrabbingtoomanyelytras extends SpotPlugin impleme
         }
     }
 
+    private boolean hasElytraQuota(Player player) {
+        return getRecord(player.getUniqueId()).elytrasTaken < this.elytraLimit;
+    }
+
     private boolean isWorldEnabled(World world) {
-        return world != null && world.getName().equals(this.enabledWorld);
+        return world != null && world.getName().equalsIgnoreCase(this.enabledWorld);
+    }
+
+    private boolean hasAttachedElytraFrame(Block block) {
+        if (block == null) return false;
+        for (Entity entity : block.getWorld().getNearbyEntities(block.getLocation().add(0.5, 0.5, 0.5), 1.5, 1.5, 1.5)) {
+            if (entity instanceof ItemFrame frame && frame.getItem().getType() == Material.ELYTRA) {
+                Block attached = frame.getLocation().getBlock().getRelative(frame.getAttachedFace());
+                if (attached.getX() == block.getX() && attached.getY() == block.getY() && attached.getZ() == block.getZ()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onFrameChange(PlayerItemFrameChangeEvent event) {
+        if (!isWorldEnabled(event.getItemFrame().getWorld())) return;
+        ItemFrame frame = event.getItemFrame();
+        if (frame.getItem().getType() != Material.ELYTRA) return;
+
+        if (event.getAction() == PlayerItemFrameChangeEvent.ItemFrameChangeAction.ROTATE) {
+            event.setCancelled(true);
+            return;
+        }
+
+        if (event.getAction() == PlayerItemFrameChangeEvent.ItemFrameChangeAction.REMOVE) {
+            Player player = event.getPlayer();
+            if (!tryTakeElytra(player)) {
+                event.setCancelled(true);
+                player.sendMessage(this.elytraMsg);
+            }
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -172,13 +214,24 @@ public class Preventplayersfromgrabbingtoomanyelytras extends SpotPlugin impleme
 
         if (event.getEntity() instanceof ItemFrame frame && frame.getItem().getType() == Material.ELYTRA) {
             if (event.getDamager() instanceof Player player) {
-                if (!tryTakeElytra(player)) {
+                // Only pre-check quota here; actual deduction happens in PlayerItemFrameChangeEvent (REMOVE)
+                if (!hasElytraQuota(player)) {
                     event.setCancelled(true);
                     player.sendMessage(this.elytraMsg);
                 }
             } else {
+                // Block arrows, tridents, wind charges, explosions, mobs, etc. from knocking the Elytra out
                 event.setCancelled(true);
             }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onFrameEnvironmentalDamage(EntityDamageEvent event) {
+        if (event instanceof EntityDamageByEntityEvent) return;
+        if (!isWorldEnabled(event.getEntity().getWorld())) return;
+        if (event.getEntity() instanceof ItemFrame frame && frame.getItem().getType() == Material.ELYTRA) {
+            event.setCancelled(true);
         }
     }
 
@@ -196,7 +249,14 @@ public class Preventplayersfromgrabbingtoomanyelytras extends SpotPlugin impleme
         if (!isWorldEnabled(event.getEntity().getWorld())) return;
 
         if (event.getEntity() instanceof ItemFrame frame && frame.getItem().getType() == Material.ELYTRA) {
-            if (event.getCause() != HangingBreakEvent.RemoveCause.ENTITY) {
+            if (event instanceof HangingBreakByEntityEvent byEntity) {
+                if (!(byEntity.getRemover() instanceof Player player) || !hasElytraQuota(player)) {
+                    event.setCancelled(true);
+                    if (byEntity.getRemover() instanceof Player player) {
+                        player.sendMessage(this.elytraMsg);
+                    }
+                }
+            } else {
                 event.setCancelled(true);
             }
         }
@@ -205,6 +265,19 @@ public class Preventplayersfromgrabbingtoomanyelytras extends SpotPlugin impleme
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onHeadMine(BlockBreakEvent event) {
         if (!isWorldEnabled(event.getBlock().getWorld())) return;
+
+        if (hasAttachedElytraFrame(event.getBlock())) {
+            Player player = event.getPlayer();
+            if (!hasElytraQuota(player)) {
+                event.setCancelled(true);
+                player.sendMessage(this.elytraMsg);
+                return;
+            }
+            // Prevent bypassing the quota by mining the wall behind the item frame
+            event.setCancelled(true);
+            player.sendMessage(ChatColor.YELLOW + "Punch the item frame directly to claim your Elytra!");
+            return;
+        }
 
         if (isDragonHead(event.getBlock())) {
             Player player = event.getPlayer();
@@ -227,13 +300,13 @@ public class Preventplayersfromgrabbingtoomanyelytras extends SpotPlugin impleme
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onEntityExplode(EntityExplodeEvent event) {
         if (!isWorldEnabled(event.getLocation().getWorld())) return;
-        event.blockList().removeIf(this::isDragonHead);
+        event.blockList().removeIf(b -> isDragonHead(b) || hasAttachedElytraFrame(b));
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBlockExplode(BlockExplodeEvent event) {
         if (!isWorldEnabled(event.getBlock().getWorld())) return;
-        event.blockList().removeIf(this::isDragonHead);
+        event.blockList().removeIf(b -> isDragonHead(b) || hasAttachedElytraFrame(b));
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -241,14 +314,14 @@ public class Preventplayersfromgrabbingtoomanyelytras extends SpotPlugin impleme
         if (!isWorldEnabled(event.getBlock().getWorld())) return;
 
         for (Block block : event.getBlocks()) {
-            if (isDragonHead(block)) {
+            if (isDragonHead(block) || hasAttachedElytraFrame(block)) {
                 event.setCancelled(true);
                 return;
             }
         }
 
         Block targetBlock = event.getBlock().getRelative(event.getDirection(), event.getBlocks().size() + 1);
-        if (isDragonHead(targetBlock)) {
+        if (isDragonHead(targetBlock) || hasAttachedElytraFrame(targetBlock)) {
             event.setCancelled(true);
         }
     }
@@ -257,7 +330,7 @@ public class Preventplayersfromgrabbingtoomanyelytras extends SpotPlugin impleme
     public void onPistonRetract(BlockPistonRetractEvent event) {
         if (!isWorldEnabled(event.getBlock().getWorld())) return;
         for (Block block : event.getBlocks()) {
-            if (isDragonHead(block)) {
+            if (isDragonHead(block) || hasAttachedElytraFrame(block)) {
                 event.setCancelled(true);
                 return;
             }
@@ -276,7 +349,7 @@ public class Preventplayersfromgrabbingtoomanyelytras extends SpotPlugin impleme
     public void onEntityChangeBlock(EntityChangeBlockEvent event) {
         if (!isWorldEnabled(event.getBlock().getWorld())) return;
 
-        if (isDragonHead(event.getBlock())) {
+        if (isDragonHead(event.getBlock()) || hasAttachedElytraFrame(event.getBlock())) {
             event.setCancelled(true);
         }
     }
