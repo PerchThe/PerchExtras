@@ -273,7 +273,7 @@ public class PerchClaimFlight extends SpotPlugin implements Listener, CommandExe
         } else if (autoResumeFlight && autoPausedFlight.remove(id)) {
             if (!isBlockedByNoFlightFlag(event.getTo())) {
                 player.setAllowFlight(true);
-                if (!player.isOnGround()) {
+                if (!player.isOnGround() && !player.isGliding()) {
                     player.setFlying(true);
                 }
             }
@@ -324,7 +324,7 @@ public class PerchClaimFlight extends SpotPlugin implements Listener, CommandExe
             if (autoResumeFlight && autoPausedFlight.remove(id)) {
                 if (!isBlockedByNoFlightFlag(event.getTo())) {
                     player.setAllowFlight(true);
-                    if (!player.isOnGround()) {
+                    if (!player.isOnGround() && !player.isGliding()) {
                         player.setFlying(true);
                     }
                 }
