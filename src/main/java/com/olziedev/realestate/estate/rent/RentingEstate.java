@@ -495,11 +495,13 @@ public class RentingEstate extends EState {
 
         OfflinePlayer player = Bukkit.getOfflinePlayer(this.renter);
         if (player.isOnline()) return false;
-        if (RealEstate.getAddonManager().getAddon(VaultAddon.class).hasPermission(player, "realestate.bypass.offline")) return false;
 
         long lastSeen = player.getLastSeen();
         if (lastSeen <= 0L || now < lastSeen) return false;
-        return now - lastSeen >= this.getOfflineDays() * 86_400_000L;
+        if (now - lastSeen < this.getOfflineDays() * 86_400_000L) return false;
+
+        if (RealEstate.getAddonManager().getAddon(VaultAddon.class).hasPermission(player, "realestate.bypass.offline")) return false;
+        return true;
     }
 
     public long getNoExtendBlockedUntil(UUID player) {
