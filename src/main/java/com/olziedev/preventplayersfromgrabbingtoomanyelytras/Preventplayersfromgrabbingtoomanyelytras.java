@@ -9,6 +9,7 @@ import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
+import org.bukkit.block.data.Directional;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -19,6 +20,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockDispenseEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockFromToEvent;
 import org.bukkit.event.block.BlockPhysicsEvent;
@@ -30,6 +32,7 @@ import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.hanging.HangingBreakByEntityEvent;
 import org.bukkit.event.hanging.HangingBreakEvent;
+import org.bukkit.event.player.PlayerBucketEmptyEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 
 import java.io.File;
@@ -138,13 +141,21 @@ public class Preventplayersfromgrabbingtoomanyelytras extends SpotPlugin impleme
         ConfigurationSection usersSection = dataConfig.getConfigurationSection("users");
         if (usersSection != null) {
             for (String uuidStr : usersSection.getKeys(false)) {
-                UUID uuid = UUID.fromString(uuidStr);
-                String monthStr = usersSection.getString(uuidStr + ".month");
-                int elytras = usersSection.getInt(uuidStr + ".elytras", 0);
-                int heads = usersSection.getInt(uuidStr + ".heads", 0);
+                try {
+                    UUID uuid = UUID.fromString(uuidStr);
+                    String monthStr = usersSection.getString(uuidStr + ".month");
+                    if (monthStr == null || monthStr.isBlank()) {
+                        SpotExtras.getInstance().getLogger().warning("Skipping elytra limit record with missing month for " + uuidStr);
+                        continue;
+                    }
+                    int elytras = usersSection.getInt(uuidStr + ".elytras", 0);
+                    int heads = usersSection.getInt(uuidStr + ".heads", 0);
 
-                YearMonth month = YearMonth.parse(monthStr);
-                userRecords.put(uuid, new UserRecord(month, elytras, heads));
+                    YearMonth month = YearMonth.parse(monthStr);
+                    userRecords.put(uuid, new UserRecord(month, elytras, heads));
+                } catch (Exception ex) {
+                    SpotExtras.getInstance().getLogger().log(Level.WARNING, "Skipping corrupt elytra limit record for key: " + uuidStr, ex);
+                }
             }
         }
     }
@@ -341,6 +352,27 @@ public class Preventplayersfromgrabbingtoomanyelytras extends SpotPlugin impleme
     public void onFluidFlow(BlockFromToEvent event) {
         if (!isWorldEnabled(event.getBlock().getWorld())) return;
         if (isDragonHead(event.getToBlock())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onBucketEmpty(PlayerBucketEmptyEvent event) {
+        if (!isWorldEnabled(event.getBlock().getWorld())) return;
+        Block target = event.getBlock();
+        Block clicked = event.getBlockClicked();
+        Block relative = clicked.getRelative(event.getBlockFace());
+        if (isDragonHead(target) || isDragonHead(clicked) || isDragonHead(relative)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onBlockDispense(BlockDispenseEvent event) {
+        if (!isWorldEnabled(event.getBlock().getWorld())) return;
+        if (!(event.getBlock().getBlockData() instanceof Directional directional)) return;
+        Block target = event.getBlock().getRelative(directional.getFacing());
+        if (isDragonHead(target)) {
             event.setCancelled(true);
         }
     }

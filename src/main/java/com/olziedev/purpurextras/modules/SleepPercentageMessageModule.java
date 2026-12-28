@@ -1,5 +1,7 @@
 package com.olziedev.purpurextras.modules;
 
+import com.olziedev.purpurextras.PurpurConfig;
+import com.olziedev.purpurextras.PurpurExtras;
 import io.papermc.paper.event.player.PlayerDeepSleepEvent;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
@@ -12,8 +14,6 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.world.TimeSkipEvent;
 import org.bukkit.permissions.Permission;
 import org.bukkit.permissions.PermissionDefault;
-import com.olziedev.purpurextras.PurpurConfig;
-import com.olziedev.purpurextras.PurpurExtras;
 
 import java.util.List;
 
@@ -33,7 +33,6 @@ public class SleepPercentageMessageModule implements PurpurExtrasModule, Listene
 
     @Override
     public void enable() {
-        PurpurExtras plugin = PurpurExtras.getInstance();
         PurpurExtras.registerListener(this);
     }
 
@@ -55,11 +54,12 @@ public class SleepPercentageMessageModule implements PurpurExtrasModule, Listene
         String worldName = world.getName();
         int currentSleepCount = 0;
         long worldOnlineTotal = playerList.stream().filter(player -> !player.isSleepingIgnored()).count();
-        Integer worldSleepPercent = world.getGameRuleValue(GameRules.PLAYERS_SLEEPING_PERCENTAGE);
-        Integer neededSleepers = (int) Math.ceil((worldSleepPercent / 100.0) * worldOnlineTotal);
+        Integer rawPercent = world.getGameRuleValue(GameRules.PLAYERS_SLEEPING_PERCENTAGE);
+        int worldSleepPercent = rawPercent != null ? rawPercent : 100;
+        int neededSleepers = Math.max(1, (int) Math.ceil((worldSleepPercent / 100.0) * worldOnlineTotal));
         for (Player player : playerList) {
             if (player.isSleepingIgnored()) continue;
-            if (player.isDeeplySleeping()) currentSleepCount += 1;
+            if (player.isDeeplySleeping() || player.equals(event.getPlayer())) currentSleepCount += 1;
         }
         world.sendMessage(miniMsg.deserialize(playerSleepMessage,
                 Placeholder.unparsed("playername", playerName),
@@ -70,7 +70,8 @@ public class SleepPercentageMessageModule implements PurpurExtrasModule, Listene
 
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void nightSkip(TimeSkipEvent event) {
-        if (!event.getSkipReason().equals(TimeSkipEvent.SkipReason.NIGHT_SKIP)) return;
+        if (event.getSkipReason() != TimeSkipEvent.SkipReason.NIGHT_SKIP) return;
+        if (event.getSkipAmount() <= 0) return;
         if (nightSkipMessage == null || nightSkipMessage.isBlank()) return;
         String worldName = event.getWorld().getName();
         event.getWorld().sendMessage(miniMsg.deserialize(nightSkipMessage, Placeholder.unparsed("worldname", worldName)));

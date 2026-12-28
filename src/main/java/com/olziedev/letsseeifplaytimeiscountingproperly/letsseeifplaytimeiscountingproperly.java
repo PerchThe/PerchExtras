@@ -86,6 +86,7 @@ public class letsseeifplaytimeiscountingproperly extends SpotPlugin
 
     private String bootId;
     private volatile boolean shuttingDown = false;
+    private final Object dbLock = new Object();
     private File dbFile;
     private Connection connection;
     private ExecutorService dbExecutor;
@@ -148,8 +149,6 @@ public class letsseeifplaytimeiscountingproperly extends SpotPlugin
 
     @Override
     public void onDisable() {
-        this.shuttingDown = true;
-
         if (periodicTask != null) {
             periodicTask.cancel();
             periodicTask = null;
@@ -164,25 +163,31 @@ public class letsseeifplaytimeiscountingproperly extends SpotPlugin
                 }
             }
 
+            this.shuttingDown = true;
             dbExecutor.shutdown();
             try {
-                if (!dbExecutor.awaitTermination(5, TimeUnit.SECONDS)) {
+                if (!dbExecutor.awaitTermination(10, TimeUnit.SECONDS)) {
                     this.plugin.getLogger().warning("[PlaytimeAudit] Timed out waiting for SQL writes to finish.");
+                    dbExecutor.shutdownNow();
                 }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
+        } else {
+            this.shuttingDown = true;
         }
 
         readyPlayers.clear();
 
-        if (connection != null) {
-            try {
-                connection.close();
-            } catch (SQLException e) {
-                this.plugin.getLogger().log(Level.WARNING, "[PlaytimeAudit] Error closing SQLite connection", e);
+        synchronized (dbLock) {
+            if (connection != null) {
+                try {
+                    connection.close();
+                } catch (SQLException e) {
+                    this.plugin.getLogger().log(Level.WARNING, "[PlaytimeAudit] Error closing SQLite connection", e);
+                }
+                connection = null;
             }
-            connection = null;
         }
     }
 
@@ -943,7 +948,17 @@ public class letsseeifplaytimeiscountingproperly extends SpotPlugin
                 vanillaSeconds, world, markInSession, scheduleVerifyIfAnomaly
         );
 
-        dbExecutor.submit(() -> processAndPersist(capture));
+        if (dbExecutor == null || dbExecutor.isShutdown()) {
+            return;
+        }
+        try {
+            dbExecutor.submit(() -> {
+                synchronized (dbLock) {
+                    processAndPersist(capture);
+                }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+        }
     }
 
     private Long readSessionSeconds(Player player) {

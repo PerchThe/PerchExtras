@@ -154,6 +154,8 @@ public class CombatHandler {
         PvpState forced = getForcedPvpState(dmgr.getLocation(), vic.getLocation());
 
         if (forced.orElseAs(dmgrData.canPvp(vicData))) {
+            dmgrData.setLastAttackerName(vicPlayer.getName());
+            vicData.setLastAttackerName(dmgrPlayer.getName());
             enforceFlight(dmgrData, false, true);
             enforceFlight(vicData, false, true);
             startCombatCooldown(dmgrData, module.combatCooldown, true);

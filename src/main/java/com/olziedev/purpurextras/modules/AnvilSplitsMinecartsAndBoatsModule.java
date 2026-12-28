@@ -1,6 +1,7 @@
 package com.olziedev.purpurextras.modules;
 
 import com.destroystokyo.paper.MaterialSetTag;
+import com.olziedev.purpurextras.PurpurExtras;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.FallingBlock;
@@ -10,12 +11,10 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.inventory.ItemStack;
-import com.olziedev.purpurextras.PurpurExtras;
 
 /**
- * If enabled, dropping an anvil from significant height onto minecart with content
- * (chest minecart, furnace minecart, etc.) in its item form, it will not destroy the item,
- * but split the minecart and the content and drop them both. Does the same to chest boats
+ * If enabled, dropping an anvil onto a minecart with content or chest boat item
+ * removes the original item and splits it into its component items.
  */
 public class AnvilSplitsMinecartsAndBoatsModule implements PurpurExtrasModule, Listener {
 
@@ -25,9 +24,9 @@ public class AnvilSplitsMinecartsAndBoatsModule implements PurpurExtrasModule, L
         this.splitMinecarts = PurpurExtras.getPurpurConfig().getBoolean("settings.anvil-splits-minecarts", false);
         this.splitBoats = PurpurExtras.getPurpurConfig().getBoolean("settings.anvil-splits-boats", false);
     }
+
     @Override
     public void enable() {
-        PurpurExtras plugin = PurpurExtras.getInstance();
         PurpurExtras.registerListener(this);
     }
 
@@ -39,43 +38,41 @@ public class AnvilSplitsMinecartsAndBoatsModule implements PurpurExtrasModule, L
 
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onAnvilDrop(EntityDamageByEntityEvent event) {
-
         if (!(event.getEntity() instanceof Item item)) return;
+        if (!item.isValid() || item.isDead()) return;
         if (!(event.getDamager() instanceof FallingBlock fallingBlock)) return;
-
         if (!MaterialSetTag.ANVIL.isTagged(fallingBlock.getBlockData().getMaterial())) return;
 
-        Material itemMaterial = item.getItemStack().getType();
-        Location location = event.getEntity().getLocation();
+        ItemStack stack = item.getItemStack();
+        Material itemMaterial = stack.getType();
+        int count = Math.max(1, stack.getAmount());
+        Location location = item.getLocation();
 
         if (splitBoats && MaterialSetTag.ITEMS_CHEST_BOATS.isTagged(itemMaterial)) {
-            String boatMaterialString = item.getItemStack().getType().toString().replace("_CHEST", "");
+            String boatMaterialString = itemMaterial.toString().replace("_CHEST", "");
             Material boatMaterial = Material.matchMaterial(boatMaterialString);
             if (boatMaterial == null) return;
-            location.getWorld().dropItemNaturally(location, new ItemStack(Material.CHEST));
-            location.getWorld().dropItemNaturally(location, new ItemStack(boatMaterial));
+            event.setCancelled(true);
+            item.remove();
+            location.getWorld().dropItemNaturally(location, new ItemStack(Material.CHEST, count));
+            location.getWorld().dropItemNaturally(location, new ItemStack(boatMaterial, count));
             return;
         }
 
         if (!splitMinecarts) return;
 
-        switch (itemMaterial) {
-            case CHEST_MINECART -> {
-                location.getWorld().dropItemNaturally(location, new ItemStack(Material.CHEST));
-                location.getWorld().dropItemNaturally(location, new ItemStack(Material.MINECART));
-            }
-            case FURNACE_MINECART -> {
-                location.getWorld().dropItemNaturally(location, new ItemStack(Material.FURNACE));
-                location.getWorld().dropItemNaturally(location, new ItemStack(Material.MINECART));
-            }
-            case TNT_MINECART -> {
-                location.getWorld().dropItemNaturally(location, new ItemStack(Material.TNT));
-                location.getWorld().dropItemNaturally(location, new ItemStack(Material.MINECART));
-            }
-            case HOPPER_MINECART -> {
-                location.getWorld().dropItemNaturally(location, new ItemStack(Material.HOPPER));
-                location.getWorld().dropItemNaturally(location, new ItemStack(Material.MINECART));
-            }
-        }
+        Material contentMaterial = switch (itemMaterial) {
+            case CHEST_MINECART -> Material.CHEST;
+            case FURNACE_MINECART -> Material.FURNACE;
+            case TNT_MINECART -> Material.TNT;
+            case HOPPER_MINECART -> Material.HOPPER;
+            default -> null;
+        };
+        if (contentMaterial == null) return;
+
+        event.setCancelled(true);
+        item.remove();
+        location.getWorld().dropItemNaturally(location, new ItemStack(contentMaterial, count));
+        location.getWorld().dropItemNaturally(location, new ItemStack(Material.MINECART, count));
     }
 }

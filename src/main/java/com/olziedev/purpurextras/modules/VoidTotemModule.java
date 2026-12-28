@@ -1,6 +1,7 @@
 package com.olziedev.purpurextras.modules;
 
 import com.olziedev.purpurextras.PurpurExtras;
+import org.bukkit.Bukkit;
 import org.bukkit.EntityEffect;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -18,27 +19,28 @@ import org.bukkit.potion.PotionEffectType;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
 /**
- * If enabled, totem of undying will save players from death in the void and will
- * teleport them to the last place their feet touched the ground.
- * If for any reason that position is not found, they will be teleported to world spawn.
+ * If enabled, totem of undying will save players from death in the void and teleport them
+ * to their last grounded location (consuming the totem synchronously and preventing double-triggers).
  */
 public class VoidTotemModule implements PurpurExtrasModule, Listener {
 
     private final Collection<PotionEffect> totemEffects = new ArrayList<>();
     private final HashMap<UUID, Location> lastGroundedLocations = new HashMap<>();
+    private final Set<UUID> rescuing = new HashSet<>();
 
     protected VoidTotemModule() {
-        totemEffects.add(new PotionEffect(PotionEffectType.REGENERATION, 20*45, 1));
-        totemEffects.add(new PotionEffect(PotionEffectType.FIRE_RESISTANCE, 20*40, 0));
-        totemEffects.add(new PotionEffect(PotionEffectType.ABSORPTION, 20*5, 1));
+        totemEffects.add(new PotionEffect(PotionEffectType.REGENERATION, 20 * 45, 1));
+        totemEffects.add(new PotionEffect(PotionEffectType.FIRE_RESISTANCE, 20 * 40, 0));
+        totemEffects.add(new PotionEffect(PotionEffectType.ABSORPTION, 20 * 5, 1));
     }
 
     @Override
     public void enable() {
-        PurpurExtras plugin = PurpurExtras.getInstance();
         PurpurExtras.registerListener(this);
     }
 
@@ -49,49 +51,61 @@ public class VoidTotemModule implements PurpurExtrasModule, Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlayerMove(PlayerMoveEvent event) {
-        if (!event.hasChangedPosition()) return;
+        if (!event.hasChangedPosition() || event.getTo() == null) return;
         Location location = event.getTo().clone();
         if (location.subtract(0, 0.05, 0).getBlock().getType().isAir()) return;
         lastGroundedLocations.put(event.getPlayer().getUniqueId(), event.getTo().toCenterLocation());
     }
 
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerQuit(PlayerQuitEvent event) {
-        lastGroundedLocations.remove(event.getPlayer().getUniqueId());
+        UUID id = event.getPlayer().getUniqueId();
+        lastGroundedLocations.remove(id);
+        rescuing.remove(id);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlayerDeathInVoid(EntityDamageEvent event) {
         if (!(event.getEntity() instanceof Player player)) return;
         if (!event.getCause().equals(EntityDamageEvent.DamageCause.VOID)) return;
+        UUID id = player.getUniqueId();
+        if (rescuing.contains(id)) {
+            event.setCancelled(true);
+            return;
+        }
         Location location = player.getLocation();
-        if (location.getY() > location.getWorld().getMinHeight()) return;
-
+        if (location.getWorld() == null || location.getY() > location.getWorld().getMinHeight()) return;
         if (player.getHealth() - event.getFinalDamage() > 0) return;
 
-        if (!player.getInventory().getItemInMainHand().getType().equals(Material.TOTEM_OF_UNDYING)
-                && !player.getInventory().getItemInOffHand().getType().equals(Material.TOTEM_OF_UNDYING)
-        ) return;
-
-        event.setCancelled(true);
-
-        Location safeLocation = lastGroundedLocations.getOrDefault(player.getUniqueId(), location.getWorld().getSpawnLocation());
-        player.teleportAsync(safeLocation).thenRun(() -> useTotem(player));
-    }
-
-    private void useTotem(Player player) {
+        // Consume the totem synchronously before teleporting so it cannot be swapped out or double-drained.
         ItemStack totem = null;
-        if (player.getInventory().getItemInMainHand().getType().equals(Material.TOTEM_OF_UNDYING)) {
+        if (player.getInventory().getItemInMainHand().getType() == Material.TOTEM_OF_UNDYING) {
             totem = player.getInventory().getItemInMainHand();
-        } else if (player.getInventory().getItemInOffHand().getType().equals(Material.TOTEM_OF_UNDYING)) {
+        } else if (player.getInventory().getItemInOffHand().getType() == Material.TOTEM_OF_UNDYING) {
             totem = player.getInventory().getItemInOffHand();
         }
         if (totem == null) return;
-        totem.subtract();
+
+        totem.subtract(1);
+        rescuing.add(id);
+        event.setCancelled(true);
         player.setFallDistance(0);
         player.setHealth(1);
         player.playEffect(EntityEffect.PROTECTED_FROM_DEATH);
         player.getActivePotionEffects().forEach(potionEffect -> player.removePotionEffect(potionEffect.getType()));
         player.addPotionEffects(this.totemEffects);
+
+        Location safeLocation = lastGroundedLocations.get(id);
+        if (safeLocation == null || safeLocation.getWorld() == null) {
+            safeLocation = location.getWorld().getSpawnLocation();
+        }
+        player.teleportAsync(safeLocation).whenComplete((ok, err) ->
+                Bukkit.getScheduler().runTask(PurpurExtras.getPlugin(), () -> {
+                    rescuing.remove(id);
+                    if (player.isOnline()) {
+                        player.setFallDistance(0);
+                    }
+                })
+        );
     }
 }

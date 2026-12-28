@@ -1,24 +1,35 @@
 package com.olziedev.evergreenconcrete;
 
 import com.olziedev.spotextras.api.SpotPlugin;
+import com.sk89q.worldedit.bukkit.BukkitAdapter;
+import com.sk89q.worldguard.WorldGuard;
+import com.sk89q.worldguard.bukkit.WorldGuardPlugin;
+import com.sk89q.worldguard.protection.flags.Flags;
+import com.sk89q.worldguard.protection.regions.RegionQuery;
+import me.ryanhamshire.GriefPrevention.Claim;
+import me.ryanhamshire.GriefPrevention.GriefPrevention;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.Levelled;
 import org.bukkit.entity.Item;
+import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.ItemSpawnEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Set;
+import java.util.UUID;
 
 /**
- * 1:1 consolidation of EvergreenConcrete: converts dropped concrete powder into concrete inside water cauldrons.
+ * 1:1 consolidation of EvergreenConcrete: converts dropped plain concrete powder into concrete inside water cauldrons,
+ * respecting GriefPrevention & WorldGuard cauldron protection.
  */
 public class EvergreenConcrete extends SpotPlugin implements Listener {
 
@@ -44,10 +55,11 @@ public class EvergreenConcrete extends SpotPlugin implements Listener {
         trackedPowders.clear();
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void onItemSpawn(ItemSpawnEvent event) {
         Item item = event.getEntity();
-        if (!item.getItemStack().getType().name().endsWith("_CONCRETE_POWDER")) {
+        ItemStack stack = item.getItemStack();
+        if (!stack.getType().name().endsWith("_CONCRETE_POWDER") || !isPlainVanillaPowder(stack)) {
             return;
         }
         trackedPowders.add(item);
@@ -87,6 +99,9 @@ public class EvergreenConcrete extends SpotPlugin implements Listener {
         if (waterLevel <= 0) return;
 
         ItemStack powderStack = item.getItemStack();
+        if (!isPlainVanillaPowder(powderStack)) return;
+        if (!canUseCauldron(item, cauldron)) return;
+
         String concreteName = powderStack.getType().name().replace("_POWDER", "");
         Material concreteMaterial = Material.getMaterial(concreteName);
         if (concreteMaterial != null) {
@@ -99,5 +114,44 @@ public class EvergreenConcrete extends SpotPlugin implements Listener {
                 cauldron.setBlockData(cauldronData);
             }
         }
+    }
+
+    private boolean canUseCauldron(Item item, Block cauldron) {
+        UUID throwerId = item.getThrower();
+        Player thrower = throwerId != null ? Bukkit.getPlayer(throwerId) : null;
+
+        try {
+            if (GriefPrevention.instance != null && GriefPrevention.instance.dataStore != null) {
+                Claim claim = GriefPrevention.instance.dataStore.getClaimAt(cauldron.getLocation(), false, null);
+                if (claim != null) {
+                    if (thrower == null || claim.allowAccess(thrower) != null) {
+                        return false;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {}
+
+        try {
+            RegionQuery query = WorldGuard.getInstance().getPlatform().getRegionContainer().createQuery();
+            com.sk89q.worldguard.LocalPlayer localPlayer = thrower != null ? WorldGuardPlugin.inst().wrapPlayer(thrower) : null;
+            if (!query.testState(BukkitAdapter.adapt(cauldron.getLocation()), localPlayer, Flags.USE, Flags.INTERACT)) {
+                return false;
+            }
+        } catch (Throwable ignored) {}
+
+        return true;
+    }
+
+    private static boolean isPlainVanillaPowder(ItemStack stack) {
+        if (stack == null || !stack.hasItemMeta()) return true;
+        ItemMeta meta = stack.getItemMeta();
+        if (meta == null) return true;
+        return !meta.hasDisplayName()
+                && !meta.hasCustomName()
+                && !meta.hasItemName()
+                && !meta.hasLore()
+                && !meta.hasEnchants()
+                && !meta.hasCustomModelData()
+                && meta.getPersistentDataContainer().isEmpty();
     }
 }

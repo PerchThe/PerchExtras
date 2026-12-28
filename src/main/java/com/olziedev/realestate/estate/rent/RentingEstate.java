@@ -13,7 +13,10 @@ import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.block.BlockState;
 import org.bukkit.block.Sign;
+import org.bukkit.block.sign.Side;
+import org.bukkit.block.sign.SignSide;
 
+import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -79,7 +82,9 @@ public class RentingEstate extends EState {
     }
 
     public String getRenterName() {
-        return Bukkit.getOfflinePlayer(this.renter).getName();
+        if (this.renter == null) return "N/A";
+        String name = Bukkit.getOfflinePlayer(this.renter).getName();
+        return name == null ? "Unknown" : name;
     }
 
     public void setRenter(int timesPaid, UUID renter, List<RentFlags> activatedFlags) {
@@ -109,7 +114,7 @@ public class RentingEstate extends EState {
         }
 
         this.renter = renter;
-        this.activatedFlags = activatedFlags == null ? new ArrayList<>() : activatedFlags;
+        this.activatedFlags = activatedFlags == null ? new ArrayList<>() : new ArrayList<>(activatedFlags);
         if (renter != null) {
             if (this.hasNoExtend()) {
                 manager.setGroupLock(
@@ -121,14 +126,15 @@ public class RentingEstate extends EState {
             }
             this.trustPlayer();
             Utils.sendMessage(Bukkit.getPlayer(renter), Configuration.getConfig().getString("lang.successfully-rented"));
-            manager.getPlayer(this.owner).manageMessage(Configuration.getConfig().getString("lang.successfully-rented-other").replace("%price%", Utils.formatNumber(this.price * timesPaid)).replace("%player%", this.getRenterName()).replace("%location%", Utils.locationString(this.signLocation)), true);
+            BigDecimal totalCost = BigDecimal.valueOf(this.price).multiply(BigDecimal.valueOf(Math.max(0, timesPaid)));
+            manager.getPlayer(this.owner).manageMessage(Configuration.getConfig().getString("lang.successfully-rented-other").replace("%price%", Utils.formatNumber(totalCost.doubleValue())).replace("%player%", this.getRenterName()).replace("%location%", Utils.locationString(this.signLocation)), true);
             this.updateSign();
         }
         try {
             Connection con = manager.getConnection();
             PreparedStatement ps = con.prepareStatement("UPDATE estate_renting SET renter = ?, activated_flags = ? WHERE id = ?");
             ps.setString(1, renter == null ? null : String.valueOf(renter));
-            ps.setString(2, activatedFlags == null ? null : activatedFlags.stream().map(RentFlags::name).collect(Collectors.joining(",")));
+            ps.setString(2, this.activatedFlags.isEmpty() ? null : this.activatedFlags.stream().map(RentFlags::name).collect(Collectors.joining(",")));
             ps.setLong(3, this.claimID);
             ps.executeUpdate();
         } catch (Exception ex) {
@@ -152,7 +158,7 @@ public class RentingEstate extends EState {
             claim.setPermission(renter.toString(), ClaimPermission.Inventory);
         }
 
-        List<RentFlags> flags = this.getActivatedFlags();
+        List<RentFlags> flags = new ArrayList<>(this.getActivatedFlags());
         flags.add(RentFlags.NICEMODE);
         this.setActivatedFlags(flags);
         this.updateSign();
@@ -166,12 +172,39 @@ public class RentingEstate extends EState {
             claim.dropPermission(renter.toString());
         }
         this.setRenter(-1, null, null, remove);
-        List<RentFlags> flags = this.getActivatedFlags();
+        List<RentFlags> flags = new ArrayList<>(this.getActivatedFlags());
         flags.remove(RentFlags.NICEMODE);
         this.setActivatedFlags(flags);
     }
 
+    public void clearHoldFlag() {
+        if (!this.activatedFlags.contains(RentFlags.NICEMODE)) return;
+        List<RentFlags> flags = new ArrayList<>(this.getActivatedFlags());
+        flags.remove(RentFlags.NICEMODE);
+        this.setActivatedFlags(flags);
+    }
+
+    public boolean renewOneCycle(VaultAddon vaultAddon) {
+        if (this.renter == null || this.isCancelled()) return false;
+        if (this.wouldExceedMaxTime(1)) return false;
+        if (vaultAddon != null && vaultAddon.economyEnabled()) {
+            OfflinePlayer offlinePlayer = Bukkit.getOfflinePlayer(this.renter);
+            if (!vaultAddon.economy.has(offlinePlayer, this.price)) {
+                return false;
+            }
+            if (!vaultAddon.economy.withdrawPlayer(offlinePlayer, this.price).transactionSuccess()) {
+                return false;
+            }
+        }
+        this.setNextTime();
+        this.paidPrice = this.nextTime;
+        this.updateSign();
+        this.savePaidPrice();
+        return true;
+    }
+
     public boolean setPaidPrice(int timesPaid, UUID renter) {
+        if (timesPaid < -1) return false;
         if (timesPaid > 0 && this.wouldExceedMaxTime(timesPaid)) {
             manager.getPlayer(renter).manageMessage(Configuration.getString(
                     Configuration.getConfig(),
@@ -180,20 +213,66 @@ public class RentingEstate extends EState {
             ).replace("%max%", Utils.formatTime(this.maxTime / 1000).trim()), true);
             return false;
         }
-        VaultAddon vaultAddon = RealEstate.getAddonManager().getAddon(VaultAddon.class);
-        if (timesPaid > 0 && vaultAddon.economyEnabled()) {
-            double price = this.price * timesPaid;
-            OfflinePlayer offlinePlayer = Bukkit.getOfflinePlayer(renter);
-            if (vaultAddon.economy.getBalance(offlinePlayer) < price) {
-                manager.getPlayer(renter).manageMessage(Configuration.getConfig().getString("lang.not-enough-rent").replace("%price%", Utils.formatNumber(price)), true);
+        long newPaidPrice;
+        if (timesPaid == 0) {
+            newPaidPrice = 0L;
+        } else if (timesPaid == -1) {
+            newPaidPrice = this.nextTime;
+        } else {
+            boolean freshCycle = this.renter == null || this.activatedFlags.contains(RentFlags.NICEMODE);
+            long baseTimesPaid = freshCycle ? 0L : this.getTimesPaid();
+            long totalCycles;
+            long addedMillis;
+            long candidateEnd;
+            try {
+                totalCycles = Math.addExact(baseTimesPaid, (long) timesPaid - 1L);
+                if (totalCycles < 0L || totalCycles > 1_000_000L) return false;
+                addedMillis = Math.multiplyExact(this.time, totalCycles);
+                long baseNext = freshCycle ? (System.currentTimeMillis() + this.time) : this.nextTime;
+                candidateEnd = Math.addExact(baseNext, addedMillis);
+            } catch (ArithmeticException ex) {
                 return false;
             }
-            vaultAddon.economy.withdrawPlayer(offlinePlayer, price);
-        }
-        if (this.renter == null) this.setNextTime();
+            long totalCostLong;
+            try {
+                totalCostLong = Math.multiplyExact(this.price, (long) timesPaid);
+            } catch (ArithmeticException ex) {
+                manager.getPlayer(renter).manageMessage(Configuration.getConfig().getString("lang.not-enough-rent").replace("%price%", "∞"), true);
+                return false;
+            }
+            if (totalCostLong < 0L) return false;
 
-        this.paidPrice = timesPaid == 0 ? 0 : timesPaid == -1 ? this.nextTime : this.nextTime + (this.time * (this.getTimesPaid() + (timesPaid - 1)));
+            VaultAddon vaultAddon = RealEstate.getAddonManager().getAddon(VaultAddon.class);
+            if (vaultAddon != null && vaultAddon.economyEnabled()) {
+                double cost = (double) totalCostLong;
+                OfflinePlayer offlinePlayer = Bukkit.getOfflinePlayer(renter);
+                if (!vaultAddon.economy.has(offlinePlayer, cost)) {
+                    manager.getPlayer(renter).manageMessage(Configuration.getConfig().getString("lang.not-enough-rent").replace("%price%", Utils.formatNumber(cost)), true);
+                    return false;
+                }
+                if (!vaultAddon.economy.withdrawPlayer(offlinePlayer, cost).transactionSuccess()) {
+                    manager.getPlayer(renter).manageMessage(Configuration.getConfig().getString("lang.not-enough-rent").replace("%price%", Utils.formatNumber(cost)), true);
+                    return false;
+                }
+            }
+            if (freshCycle) {
+                this.setNextTime();
+                try {
+                    candidateEnd = Math.addExact(this.nextTime, Math.multiplyExact(this.time, (long) timesPaid - 1L));
+                } catch (ArithmeticException ex) {
+                    candidateEnd = Long.MAX_VALUE;
+                }
+            }
+            newPaidPrice = candidateEnd;
+        }
+
+        this.paidPrice = newPaidPrice;
         this.updateSign();
+        this.savePaidPrice();
+        return true;
+    }
+
+    private void savePaidPrice() {
         try {
             Connection con = manager.getConnection();
             PreparedStatement ps = con.prepareStatement("UPDATE estate_renting SET paid_price = ? WHERE id = ?");
@@ -203,7 +282,6 @@ public class RentingEstate extends EState {
         } catch (Exception ex) {
             ex.printStackTrace();
         }
-        return true;
     }
 
     public long getPaidPrice() {
@@ -268,11 +346,13 @@ public class RentingEstate extends EState {
 
     private void updateSign() {
         Bukkit.getScheduler().runTask(manager.plugin.plugin, () -> {
+            if (this.signLocation == null || this.signLocation.getWorld() == null) return;
             BlockState blockState = this.signLocation.getBlock().getState();
-            if (!(blockState instanceof Sign)) return;
+            if (!(blockState instanceof Sign sign)) return;
 
-            Sign sign = (Sign) blockState;
-            int width = this.getClaim().getWidth();
+            Claim claim = this.getClaim();
+            int width = claim != null ? claim.getWidth() : 0;
+            SignSide front = sign.getSide(Side.FRONT);
 
             if (this.renter == null) {
                 List<String> finishedLines = Configuration.getConfig().getStringList("settings.lines-rent-finished").stream().map(Utils::color).collect(Collectors.toList());
@@ -282,9 +362,11 @@ public class RentingEstate extends EState {
                     }
                     return flag.getDisplay();
                 }).collect(Collectors.joining(", "));
-                for (int i = 0; i < finishedLines.size(); i++) {
-                    sign.setLine(i, finishedLines.get(i)
-                            .replace("%player%", Bukkit.getOfflinePlayer(this.owner).getName())
+                String ownerName = this.getOwnerName();
+                if (ownerName == null) ownerName = "Unknown";
+                for (int i = 0; i < Math.min(4, finishedLines.size()); i++) {
+                    front.setLine(i, finishedLines.get(i)
+                            .replace("%player%", ownerName)
                             .replace("%price%", Utils.formatNumber(this.price))
                             .replace("%size%", Utils.formatNumber(width) + "x" + Utils.formatNumber(width))
                             .replace("%flags%", formattedFlags)
@@ -294,9 +376,10 @@ public class RentingEstate extends EState {
             if (this.renter != null && this.activatedFlags.contains(RentFlags.NICEMODE)) {
                 List<String> finishedLines = Configuration.getConfig().getStringList("settings.lines-hold-renting").stream().map(Utils::color).collect(Collectors.toList());
                 SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yy HH:mm");
-                for (int i = 0; i < finishedLines.size(); i++) {
-                    sign.setLine(i, finishedLines.get(i)
-                            .replace("%player%", Bukkit.getOfflinePlayer(this.renter).getName())
+                String renterName = this.getRenterName();
+                for (int i = 0; i < Math.min(4, finishedLines.size()); i++) {
+                    front.setLine(i, finishedLines.get(i)
+                            .replace("%player%", renterName)
                             .replace("%price%", Utils.formatNumber(this.price))
                             .replace("%size%", Utils.formatNumber(width) + "x" + Utils.formatNumber(width))
                             .replace("%time%", Utils.formatTime(this.time / 1000))
@@ -307,9 +390,10 @@ public class RentingEstate extends EState {
             if (this.renter != null && !this.activatedFlags.contains(RentFlags.NICEMODE)) {
                 List<String> finishedLines = Configuration.getConfig().getStringList("settings.lines-rent-renting").stream().map(Utils::color).collect(Collectors.toList());
                 SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yy HH:mm");
-                for (int i = 0; i < finishedLines.size(); i++) {
-                    sign.setLine(i, finishedLines.get(i)
-                            .replace("%player%", Bukkit.getOfflinePlayer(this.renter).getName())
+                String renterName = this.getRenterName();
+                for (int i = 0; i < Math.min(4, finishedLines.size()); i++) {
+                    front.setLine(i, finishedLines.get(i)
+                            .replace("%player%", renterName)
                             .replace("%price%", Utils.formatNumber(this.price))
                             .replace("%size%", Utils.formatNumber(width) + "x" + Utils.formatNumber(width))
                             .replace("%time%", Utils.formatTime(this.time / 1000))
@@ -317,6 +401,7 @@ public class RentingEstate extends EState {
                             .replace("%end%", sdf.format(new Date(this.paidPrice))));
                 }
             }
+            sign.setWaxed(true);
             sign.update();
         });
     }
@@ -330,12 +415,12 @@ public class RentingEstate extends EState {
     }
 
     public void setActivatedFlags(List<RentFlags> activatedFlags) {
-        this.activatedFlags = activatedFlags;
+        this.activatedFlags = activatedFlags == null ? new ArrayList<>() : new ArrayList<>(activatedFlags);
 
         try {
             Connection con = manager.getConnection();
             PreparedStatement ps = con.prepareStatement("UPDATE estate_renting SET activated_flags = ? WHERE id = ?");
-            ps.setString(1, activatedFlags.stream().map(RentFlags::name).collect(Collectors.joining(",")));
+            ps.setString(1, this.activatedFlags.stream().map(RentFlags::name).collect(Collectors.joining(",")));
             ps.setLong(2, this.claimID);
             ps.executeUpdate();
         } catch (Exception ex) {
@@ -386,13 +471,18 @@ public class RentingEstate extends EState {
     public boolean wouldExceedMaxTime(int timesPaid) {
         if (!this.hasMaxTime() || timesPaid <= 0) return false;
         long now = System.currentTimeMillis();
-        long projectedEnd;
-        if (this.renter == null || this.paidPrice <= now) {
-            projectedEnd = safeAdd(now, this.time * (long) timesPaid);
-        } else {
-            projectedEnd = safeAdd(this.nextTime, this.time * (this.getTimesPaid() + (timesPaid - 1)));
+        try {
+            long projectedEnd;
+            if (this.renter == null || this.paidPrice <= now || this.activatedFlags.contains(RentFlags.NICEMODE)) {
+                projectedEnd = Math.addExact(now, Math.multiplyExact(this.time, (long) timesPaid));
+            } else {
+                long totalCycles = Math.addExact(this.getTimesPaid(), (long) timesPaid - 1L);
+                projectedEnd = Math.addExact(this.nextTime, Math.multiplyExact(this.time, totalCycles));
+            }
+            return (projectedEnd - now) > this.maxTime;
+        } catch (ArithmeticException ex) {
+            return true;
         }
-        return (projectedEnd - now) > this.maxTime;
     }
 
     public boolean isInRentGroup(String group) {

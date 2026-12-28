@@ -26,6 +26,7 @@ public class PerchMapGrid extends SpotPlugin implements CommandExecutor, TabComp
     private File configFile;
     private YamlConfiguration config;
     private SquaremapGridBridge bridge;
+    private org.bukkit.scheduler.BukkitTask initialRegisterTask;
 
     @Override
     public String getName() {
@@ -46,7 +47,8 @@ public class PerchMapGrid extends SpotPlugin implements CommandExecutor, TabComp
 
         if (isSquaremapAvailable()) {
             this.bridge = new SquaremapGridBridge(this);
-            Bukkit.getScheduler().runTaskLater(this.plugin, () -> {
+            this.initialRegisterTask = Bukkit.getScheduler().runTaskLater(this.plugin, () -> {
+                this.initialRegisterTask = null;
                 if (this.bridge != null && isSquaremapAvailable()) {
                     this.bridge.registerGridLayers(this.config);
                 }
@@ -58,6 +60,10 @@ public class PerchMapGrid extends SpotPlugin implements CommandExecutor, TabComp
 
     @Override
     public void onDisable() {
+        if (this.initialRegisterTask != null) {
+            this.initialRegisterTask.cancel();
+            this.initialRegisterTask = null;
+        }
         if (this.bridge != null && isSquaremapAvailable()) {
             try {
                 this.bridge.removeGridLayers();
@@ -106,6 +112,10 @@ public class PerchMapGrid extends SpotPlugin implements CommandExecutor, TabComp
             if (!sender.hasPermission("perchmapgrid.reload") && !sender.hasPermission("evergreenmapgrid.reload")) {
                 sender.sendMessage("§cYou do not have permission to use this command.");
                 return true;
+            }
+            if (this.initialRegisterTask != null) {
+                this.initialRegisterTask.cancel();
+                this.initialRegisterTask = null;
             }
             if (!isSquaremapAvailable()) {
                 loadConfig();

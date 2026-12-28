@@ -7,9 +7,13 @@ import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.event.inventory.PrepareAnvilEvent;
+import org.bukkit.inventory.AnvilInventory;
 import org.bukkit.inventory.ItemStack;
 
 import java.io.File;
@@ -62,17 +66,45 @@ public class PerchPatches extends SpotPlugin implements Listener {
     public void onDisable() {
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onRename(InventoryClickEvent event) {
-        ItemStack current = event.getCurrentItem();
-        if (current == null || !current.hasItemMeta()) return;
         if (event.getInventory().getType() != InventoryType.ANVIL) return;
-        if (!MaterialTags.SPAWN_EGGS.isTagged(current.getType())) return;
-        Component display = current.getItemMeta().displayName();
-        if (display == null) return;
-        String plain = PlainTextComponentSerializer.plainText().serialize(display);
-        if (plain.contains("Safari Net") || plain.contains("SafariNet")) {
+
+        if (isSafariNet(event.getCurrentItem()) || isSafariNet(event.getCursor())) {
             event.setCancelled(true);
+            return;
         }
+        if (event.getClick() == ClickType.NUMBER_KEY) {
+            int hotbar = event.getHotbarButton();
+            if (hotbar >= 0 && hotbar < 9) {
+                ItemStack swapped = event.getWhoClicked().getInventory().getItem(hotbar);
+                if (isSafariNet(swapped)) {
+                    event.setCancelled(true);
+                    return;
+                }
+            }
+        }
+        if (event.getClick() == ClickType.SWAP_OFFHAND) {
+            if (isSafariNet(event.getWhoClicked().getInventory().getItemInOffHand())) {
+                event.setCancelled(true);
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onPrepareAnvil(PrepareAnvilEvent event) {
+        AnvilInventory inv = event.getInventory();
+        if (isSafariNet(inv.getFirstItem()) || isSafariNet(inv.getSecondItem())) {
+            event.setResult(null);
+        }
+    }
+
+    private static boolean isSafariNet(ItemStack item) {
+        if (item == null || !item.hasItemMeta()) return false;
+        if (!MaterialTags.SPAWN_EGGS.isTagged(item.getType())) return false;
+        Component display = item.getItemMeta().displayName();
+        if (display == null) return false;
+        String plain = PlainTextComponentSerializer.plainText().serialize(display);
+        return plain.contains("Safari Net") || plain.contains("SafariNet");
     }
 }

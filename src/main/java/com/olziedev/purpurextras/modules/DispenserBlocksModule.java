@@ -2,17 +2,13 @@ package com.olziedev.purpurextras.modules;
 
 import com.destroystokyo.paper.MaterialSetTag;
 import com.destroystokyo.paper.MaterialTags;
-import io.papermc.paper.datacomponent.DataComponentTypes;
-import io.papermc.paper.datacomponent.item.Tool;
+import com.olziedev.purpurextras.PurpurConfig;
+import com.olziedev.purpurextras.PurpurExtras;
+import com.olziedev.purpurextras.util.ItemStackUtil;
+import com.olziedev.purpurextras.util.PurpurClaimUtil;
 import io.papermc.paper.event.block.BlockPreDispenseEvent;
-import io.papermc.paper.registry.RegistryKey;
-import io.papermc.paper.registry.TypedKey;
-import io.papermc.paper.registry.keys.BlockTypeKeys;
-import io.papermc.paper.registry.keys.tags.ItemTypeTagKeys;
-import net.kyori.adventure.util.TriState;
 import org.bukkit.*;
 import org.bukkit.block.Block;
-import org.bukkit.block.BlockType;
 import org.bukkit.block.Jukebox;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.Levelled;
@@ -24,28 +20,11 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.inventory.meta.ItemMeta;
-import com.olziedev.purpurextras.PurpurConfig;
-import com.olziedev.purpurextras.PurpurExtras;
-import com.olziedev.purpurextras.util.ItemStackUtil;
 
 import java.util.Map;
 
 /**
- * Dispenser modifications
- *
- * **break-blocks**
- * If a tool category is enabled, that tool dispensed from dispenser will destroy the block in front of it.
- * It will only destroy blocks that tool can destroy and it will destroy them like that tool was used on it,
- * so wooden pickaxe will destroy diamond ore, but will not drop any items.
- *
- * **shears-shear-pumpkin**
- * If enabled, when shears are dispensed and there's a pumpkin in front of a dispenser, shears will be used, making carved pumpkin.
- *
- * **interact-with-cauldron**
- * If enabled, will allow dispensers fill and empty cauldrons.
- *
- * **put-discs-in-jukebox**
- * If enabled, dispensers will be able to insert into or swap music discs in jukeboxes.
+ * Dispenser modifications (with Paper 26.x safe ItemStack handling & claim-border checks).
  */
 public class DispenserBlocksModule implements PurpurExtrasModule, Listener {
 
@@ -78,12 +57,10 @@ public class DispenserBlocksModule implements PurpurExtrasModule, Listener {
         shearPumpkin = config.getBoolean("settings.dispenser.shears-shear-pumpkin", false);
         activateJukebox = config.getBoolean("settings.dispenser.puts-discs-in-jukebox", false);
         interactWithCauldron = config.getBoolean("settings.dispenser.interact-with-cauldron", false);
-
     }
 
     @Override
     public void enable() {
-        PurpurExtras plugin = PurpurExtras.getInstance();
         PurpurExtras.registerListener(this);
     }
 
@@ -106,8 +83,15 @@ public class DispenserBlocksModule implements PurpurExtrasModule, Listener {
         if (!event.getBlock().getType().equals(Material.DISPENSER)) return;
         Dispenser dispenser = (Dispenser) event.getBlock().getBlockData();
         Block block = event.getBlock().getRelative(dispenser.getFacing());
+
+        // Never allow dispenser actions across GriefPrevention / WorldGuard protection borders.
+        if (!PurpurClaimUtil.isSameProtectionZone(event.getBlock(), block)) {
+            return;
+        }
+
         org.bukkit.block.Dispenser blockDispenser = (org.bukkit.block.Dispenser) event.getBlock().getState(false);
         ItemStack item = event.getItemStack();
+        int slot = event.getSlot();
 
         if (breakBlockPickaxe && MaterialTags.PICKAXES.isTagged(item)) {
             event.setCancelled(true);
@@ -132,7 +116,6 @@ public class DispenserBlocksModule implements PurpurExtrasModule, Listener {
             }
         }
 
-        // Shear pumpkin
         if (shearPumpkin
                 && item.getType().equals(Material.SHEARS)
                 && block.getType().equals(Material.PUMPKIN)
@@ -144,7 +127,6 @@ public class DispenserBlocksModule implements PurpurExtrasModule, Listener {
             return;
         }
 
-        // Swap records in jukebox
         if (activateJukebox
                 && MaterialTags.MUSIC_DISCS.isTagged(item)
                 && block.getType().equals(Material.JUKEBOX)
@@ -152,52 +134,51 @@ public class DispenserBlocksModule implements PurpurExtrasModule, Listener {
             event.setCancelled(true);
             Jukebox jukebox = (Jukebox) block.getState(false);
             jukebox.eject();
-            ItemStack record = consumeItem(item);
+            ItemStack record = consumeItem(blockDispenser.getInventory(), slot, item);
             jukebox.setRecord(record);
             jukebox.update();
             return;
         }
 
-        //Dispense liquid in and from cauldrons
-        if (interactWithCauldron && Tag.CAULDRONS.isTagged(block.getType()) && CAULDRON_BUCKETS.isTagged(item)){
+        if (interactWithCauldron && Tag.CAULDRONS.isTagged(block.getType()) && CAULDRON_BUCKETS.isTagged(item)) {
             Material dispensedItemType = item.getType();
             Levelled cauldronLevel;
-            if(block.getType().equals(Material.CAULDRON)){
-                switch(dispensedItemType){
+            if (block.getType().equals(Material.CAULDRON)) {
+                switch (dispensedItemType) {
                     case BUCKET -> { return; }
                     case LAVA_BUCKET -> {
-                        emptyCauldronHandler(block, lavaCauldron, item, blockDispenser.getLocation(), Sound.ITEM_BUCKET_EMPTY_LAVA);
+                        emptyCauldronHandler(block, lavaCauldron, blockDispenser, slot, item, Sound.ITEM_BUCKET_EMPTY_LAVA);
                         event.setCancelled(true);
                         return;
                     }
                     case WATER_BUCKET -> {
-                        emptyCauldronHandler(block, waterCauldron, item, blockDispenser.getLocation(), Sound.ITEM_BUCKET_EMPTY);
+                        emptyCauldronHandler(block, waterCauldron, blockDispenser, slot, item, Sound.ITEM_BUCKET_EMPTY);
                         event.setCancelled(true);
                         return;
                     }
                     case POWDER_SNOW_BUCKET -> {
-                        emptyCauldronHandler(block, powderSnowCauldron, item, blockDispenser.getLocation(), Sound.ITEM_BUCKET_EMPTY_POWDER_SNOW);
+                        emptyCauldronHandler(block, powderSnowCauldron, blockDispenser, slot, item, Sound.ITEM_BUCKET_EMPTY_POWDER_SNOW);
                         event.setCancelled(true);
                         return;
                     }
                 }
             }
-            if(!dispensedItemType.equals(Material.BUCKET)) return;
+            if (!dispensedItemType.equals(Material.BUCKET)) return;
             switch (block.getType()) {
                 case LAVA_CAULDRON -> {
-                    fullCauldronHandler(block, item, blockDispenser, Material.LAVA_BUCKET, Sound.ITEM_BUCKET_FILL_LAVA);
+                    fullCauldronHandler(block, blockDispenser, slot, item, Material.LAVA_BUCKET, Sound.ITEM_BUCKET_FILL_LAVA);
                     event.setCancelled(true);
                 }
                 case WATER_CAULDRON -> {
                     cauldronLevel = (Levelled) block.getBlockData();
                     if (cauldronLevel.getLevel() < 3) return;
-                    fullCauldronHandler(block, item, blockDispenser, Material.WATER_BUCKET, Sound.ITEM_BUCKET_FILL);
+                    fullCauldronHandler(block, blockDispenser, slot, item, Material.WATER_BUCKET, Sound.ITEM_BUCKET_FILL);
                     event.setCancelled(true);
                 }
                 case POWDER_SNOW_CAULDRON -> {
                     cauldronLevel = (Levelled) block.getBlockData();
                     if (cauldronLevel.getLevel() < 3) return;
-                    fullCauldronHandler(block, item, blockDispenser, Material.POWDER_SNOW_BUCKET, Sound.ITEM_BUCKET_FILL_POWDER_SNOW);
+                    fullCauldronHandler(block, blockDispenser, slot, item, Material.POWDER_SNOW_BUCKET, Sound.ITEM_BUCKET_FILL_POWDER_SNOW);
                     event.setCancelled(true);
                 }
             }
@@ -214,10 +195,17 @@ public class DispenserBlocksModule implements PurpurExtrasModule, Listener {
         ItemStackUtil.damage(item, 1, false);
     }
 
-    private ItemStack consumeItem(ItemStack itemStack) {
+    private ItemStack consumeItem(Inventory inv, int slot, ItemStack itemStack) {
         ItemStack consumed = itemStack.clone();
         consumed.setAmount(1);
-        itemStack.setAmount(itemStack.getAmount()-1);
+        ItemStack inSlot = inv.getItem(slot);
+        if (inSlot != null) {
+            if (inSlot.getAmount() <= 1) {
+                inv.setItem(slot, null);
+            } else {
+                inSlot.setAmount(inSlot.getAmount() - 1);
+            }
+        }
         return consumed;
     }
 
@@ -235,32 +223,45 @@ public class DispenserBlocksModule implements PurpurExtrasModule, Listener {
         return false;
     }
 
-    private void emptyCauldronHandler(Block cauldron, BlockData cauldronType, ItemStack dispensingItem,
-                                      Location dispLocation, Sound uniqueSound){
+    private void emptyCauldronHandler(Block cauldron, BlockData cauldronType, org.bukkit.block.Dispenser dispenserBlock,
+                                      int slot, ItemStack dispensingItem, Sound uniqueSound) {
         cauldron.setBlockData(cauldronType);
-        dispensingItem.setType(Material.BUCKET);
+        Inventory inv = dispenserBlock.getInventory();
+        ItemStack inSlot = inv.getItem(slot);
+        if (inSlot != null && inSlot.getAmount() > 1) {
+            inSlot.setAmount(inSlot.getAmount() - 1);
+            ItemStack emptyBucket = new ItemStack(Material.BUCKET);
+            Map<Integer, ItemStack> overflow = inv.addItem(emptyBucket);
+            if (!overflow.isEmpty()) {
+                cauldron.getWorld().dropItemNaturally(cauldron.getLocation(), emptyBucket);
+            }
+        } else {
+            inv.setItem(slot, new ItemStack(Material.BUCKET));
+        }
+        Location dispLocation = dispenserBlock.getLocation();
         dispLocation.getWorld().playSound(dispLocation, Sound.BLOCK_DISPENSER_DISPENSE, SoundCategory.BLOCKS, 1, 1);
         dispLocation.getWorld().playSound(dispLocation, uniqueSound, SoundCategory.BLOCKS, 1, 1);
     }
 
     private void fullCauldronHandler(Block cauldron,
-                                    ItemStack items,
-                                    org.bukkit.block.Dispenser dispenserBlock,
-                                    Material newItem,
-                                    Sound uniqueSound){
+                                     org.bukkit.block.Dispenser dispenserBlock,
+                                     int slot,
+                                     ItemStack items,
+                                     Material newItem,
+                                     Sound uniqueSound) {
         cauldron.setType(Material.CAULDRON);
         Inventory inv = dispenserBlock.getInventory();
         ItemStack newItemDrop = new ItemStack(newItem);
+        ItemStack inSlot = inv.getItem(slot);
 
-        //handling for stacked buckets
-        if(items.getAmount() > 1){
-            items.setAmount(items.getAmount() - 1);
-            Map<Integer, ItemStack> map = inv.addItem(newItemDrop);
-            if(!map.isEmpty()) {
-                cauldron.getWorld().dropItem(cauldron.getLocation(), newItemDrop);
+        if (inSlot != null && inSlot.getAmount() > 1) {
+            inSlot.setAmount(inSlot.getAmount() - 1);
+            Map<Integer, ItemStack> overflow = inv.addItem(newItemDrop);
+            if (!overflow.isEmpty()) {
+                cauldron.getWorld().dropItemNaturally(cauldron.getLocation(), newItemDrop);
             }
         } else {
-            items.setType(newItem);
+            inv.setItem(slot, newItemDrop);
         }
         dispenserBlock.getWorld().playSound(dispenserBlock.getLocation(), Sound.BLOCK_DISPENSER_DISPENSE, SoundCategory.BLOCKS, 1, 1);
         dispenserBlock.getWorld().playSound(dispenserBlock.getLocation(), uniqueSound, SoundCategory.BLOCKS, 1, 1);

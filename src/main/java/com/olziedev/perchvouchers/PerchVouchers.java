@@ -25,11 +25,15 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
@@ -182,13 +186,13 @@ public class PerchVouchers extends SpotPlugin implements Listener {
                 .then(Commands.literal("give")
                         .then(Commands.argument("player", ArgumentTypes.player())
                                 .then(Commands.literal("tool")
-                                        .then(Commands.argument("amount", IntegerArgumentType.integer(1))
+                                        .then(Commands.argument("amount", IntegerArgumentType.integer(1, 64))
                                                 .suggests(AMOUNT_SUGGESTIONS_PROVIDER)
                                                 .executes(PerchVouchers::giveTool)
                                         )
                                 )
                                 .then(Commands.literal("armor")
-                                        .then(Commands.argument("amount", IntegerArgumentType.integer(1))
+                                        .then(Commands.argument("amount", IntegerArgumentType.integer(1, 64))
                                                 .suggests(AMOUNT_SUGGESTIONS_PROVIDER)
                                                 .executes(PerchVouchers::giveArmor)
                                         )
@@ -226,11 +230,17 @@ public class PerchVouchers extends SpotPlugin implements Listener {
         if (!(ctx.getSource().getExecutor() instanceof Player player)) {
             return Command.SINGLE_SUCCESS;
         }
-        boolean success = player.getInventory().getItemInMainHand().editPersistentDataContainer(container -> {
+        ItemStack held = player.getInventory().getItemInMainHand();
+        if (held.getType() != Material.BOOK) {
+            final Message message = MessageComponentSerializer.message().serialize(Component.text("You must be holding a Book to set a guidebook!"));
+            throw new CommandSyntaxException(new SimpleCommandExceptionType(message), message);
+        }
+        boolean success = held.editPersistentDataContainer(container -> {
             if (container.has(KEY_GUIDE_BOOK, PersistentDataType.BOOLEAN)) {
                 sender.sendMessage(formatMM("<red>This item is already a guide!"));
             } else {
                 container.set(KEY_GUIDE_BOOK, PersistentDataType.BOOLEAN, true);
+                sender.sendMessage(formatMM("<green>Successfully set this book as a guidebook!"));
             }
         });
         if (!success) {
@@ -326,21 +336,29 @@ public class PerchVouchers extends SpotPlugin implements Listener {
     // Listeners (InventoryClick + PlayerInteract)
     // -------------------------------------------------------------------------
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onInventoryClick(InventoryClickEvent event) {
+        if (!(event.getClickedInventory() instanceof PlayerInventory)) {
+            return;
+        }
+        if (event.getSlotType() == InventoryType.SlotType.RESULT || event.getSlotType() == InventoryType.SlotType.OUTSIDE) {
+            return;
+        }
+
         ItemStack cursorItem = event.getCursor();
         ItemStack currentItem = event.getCurrentItem();
 
         stripLegacyUuid(cursorItem);
         stripLegacyUuid(currentItem);
 
-        if (!isCustomItem(cursorItem)) {
+        if (!isCustomItem(cursorItem) || currentItem == null || currentItem.getType().isAir() || currentItem.getAmount() != 1) {
             return;
         }
 
         if (isArmor(currentItem) && isArmorVoucher(cursorItem)) {
             handleUnbreakable(event);
             event.setCancelled(true);
+            return;
         }
 
         if (isTool(currentItem) && isToolVoucher(cursorItem)) {
@@ -414,6 +432,8 @@ public class PerchVouchers extends SpotPlugin implements Listener {
     @EventHandler
     public void onPlayerInteract(PlayerInteractEvent event) {
         if (event.getHand() != EquipmentSlot.HAND) return;
+        Action action = event.getAction();
+        if (action != Action.RIGHT_CLICK_AIR && action != Action.RIGHT_CLICK_BLOCK) return;
 
         Player player = event.getPlayer();
         ItemStack item = event.getItem();

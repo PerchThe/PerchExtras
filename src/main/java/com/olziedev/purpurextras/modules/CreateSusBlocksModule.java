@@ -15,8 +15,9 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import com.olziedev.purpurextras.PurpurExtras;
-import net.kyori.adventure.text.minimessage.MiniMessage;
 import com.olziedev.purpurextras.util.MessageType;
+import com.olziedev.purpurextras.util.PurpurClaimUtil;
+import net.kyori.adventure.text.minimessage.MiniMessage;
 
 import java.util.HashSet;
 import java.util.List;
@@ -68,6 +69,7 @@ public class CreateSusBlocksModule implements PurpurExtrasModule, Listener {
         Block block = event.getClickedBlock();
         if (block == null) return;
         if (block.getType() != Material.SAND && block.getType() != Material.GRAVEL) return;
+        if (!PurpurClaimUtil.canPlayerBuild(player, block)) return;
         ItemStack itemStack = event.getItem();
         if (itemStack == null) return;
         if (this.exclusionListStatus && this.exclusions.contains(itemStack.getType().name().toLowerCase(Locale.ENGLISH))) {

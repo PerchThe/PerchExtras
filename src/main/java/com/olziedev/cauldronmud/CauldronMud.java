@@ -45,7 +45,7 @@ public class CauldronMud extends SpotPlugin implements Listener {
     public void onDirtItemSpawn(ItemSpawnEvent event) {
         Item itemEntity = event.getEntity();
         ItemStack stack = itemEntity.getItemStack();
-        if (!MUD_SOURCES.contains(stack.getType())) return;
+        if (!MUD_SOURCES.contains(stack.getType()) || !isPlainVanilla(stack)) return;
 
         new BukkitRunnable() {
             private int checks = 0;
@@ -58,7 +58,7 @@ public class CauldronMud extends SpotPlugin implements Listener {
                 }
 
                 ItemStack current = itemEntity.getItemStack();
-                if (!MUD_SOURCES.contains(current.getType())) {
+                if (!MUD_SOURCES.contains(current.getType()) || !isPlainVanilla(current)) {
                     cancel();
                     return;
                 }
@@ -77,5 +77,18 @@ public class CauldronMud extends SpotPlugin implements Listener {
                 }
             }
         }.runTaskTimer(this.plugin, 2L, 3L);
+    }
+
+    private static boolean isPlainVanilla(ItemStack stack) {
+        if (stack == null || !stack.hasItemMeta()) return true;
+        org.bukkit.inventory.meta.ItemMeta meta = stack.getItemMeta();
+        if (meta == null) return true;
+        return !meta.hasDisplayName()
+                && !meta.hasCustomName()
+                && !meta.hasItemName()
+                && !meta.hasLore()
+                && !meta.hasEnchants()
+                && !meta.hasCustomModelData()
+                && meta.getPersistentDataContainer().isEmpty();
     }
 }

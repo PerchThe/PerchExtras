@@ -39,6 +39,7 @@ import com.olziedev.purpurextras.PurpurExtras;
 import com.olziedev.perchvouchers.PerchVouchers;
 import com.olziedev.perchmapgrid.PerchMapGrid;
 import com.olziedev.perchboosters.PerchBoosters;
+import com.olziedev.questutils.QuestUtils;
 
 import org.bukkit.NamespacedKey;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -117,7 +118,8 @@ public class SpotExtras extends JavaPlugin {
                 new PurpurExtras(),
                 new PerchVouchers(),
                 new PerchMapGrid(),
-                new PerchBoosters()
+                new PerchBoosters(),
+                new QuestUtils()
         ));
 
         for (SpotPlugin plugin : plugins) {

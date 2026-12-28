@@ -5,24 +5,35 @@ import com.olziedev.parkour.ParkourManager;
 import com.olziedev.parkour.utils.Messages;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.command.PluginCommand;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.WindCharge;
+import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityMountEvent;
 import org.bukkit.event.entity.EntityPotionEffectEvent;
 import org.bukkit.event.entity.EntityToggleGlideEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRiptideEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.player.PlayerToggleFlightEvent;
+import org.bukkit.event.vehicle.VehicleEnterEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
+import org.bukkit.util.Vector;
 
 import java.util.HashMap;
 import java.util.Locale;
@@ -44,11 +55,20 @@ public class RestrictionListener implements Listener {
         Player player = event.getPlayer();
         if (!manager.isDoingParkour(player.getUniqueId())) return;
 
-        String label = event.getMessage().substring(1).split("\\s+")[0].toLowerCase(Locale.ROOT);
+        String raw = event.getMessage();
+        if (raw == null || raw.length() <= 1) return;
+        String label = raw.substring(1).split("\\s+")[0].toLowerCase(Locale.ROOT);
         int colon = label.indexOf(':');
         if (colon >= 0) label = label.substring(colon + 1);
 
-        if (manager.isBlockedCommand(label)) {
+        boolean blocked = manager.isBlockedCommand(label);
+        if (!blocked) {
+            PluginCommand pc = Bukkit.getPluginCommand(label);
+            if (pc != null && manager.isBlockedCommand(pc.getName().toLowerCase(Locale.ROOT))) {
+                blocked = true;
+            }
+        }
+        if (blocked) {
             event.setCancelled(true);
             Messages.send(player, "blocked-command");
         }
@@ -67,7 +87,7 @@ public class RestrictionListener implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onGlide(EntityToggleGlideEvent event) {
         if (!(event.getEntity() instanceof Player player)) return;
-        if (!event.isGliding()) return; // only care about starting to glide
+        if (!event.isGliding()) return;
         if (!manager.isDoingParkour(player.getUniqueId())) return;
 
         event.setCancelled(true);
@@ -78,11 +98,13 @@ public class RestrictionListener implements Listener {
     public void onTeleport(PlayerTeleportEvent event) {
         Player player = event.getPlayer();
         if (!manager.isDoingParkour(player.getUniqueId())) return;
+        if (manager.isInternalTeleport(player.getUniqueId())) return;
 
         PlayerTeleportEvent.TeleportCause cause = event.getCause();
         if (cause == PlayerTeleportEvent.TeleportCause.ENDER_PEARL
                 || cause == PlayerTeleportEvent.TeleportCause.CHORUS_FRUIT
                 || cause == PlayerTeleportEvent.TeleportCause.COMMAND
+                || cause == PlayerTeleportEvent.TeleportCause.PLUGIN
                 || cause == PlayerTeleportEvent.TeleportCause.SPECTATE) {
             event.setCancelled(true);
             Messages.send(player, "blocked-command");
@@ -92,11 +114,41 @@ public class RestrictionListener implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onToggleFlight(PlayerToggleFlightEvent event) {
         Player player = event.getPlayer();
-        if (!event.isFlying()) return; // only block starting to fly
+        if (!event.isFlying()) return;
         if (!manager.isDoingParkour(player.getUniqueId())) return;
 
         event.setCancelled(true);
         player.setAllowFlight(false);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onMount(EntityMountEvent event) {
+        if (!(event.getEntity() instanceof Player player)) return;
+        if (!manager.isDoingParkour(player.getUniqueId())) return;
+        event.setCancelled(true);
+        Messages.send(player, "blocked-command");
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onVehicleEnter(VehicleEnterEvent event) {
+        if (!(event.getEntered() instanceof Player player)) return;
+        if (!manager.isDoingParkour(player.getUniqueId())) return;
+        event.setCancelled(true);
+        Messages.send(player, "blocked-command");
+    }
+
+    @EventHandler
+    public void onRiptide(PlayerRiptideEvent event) {
+        Player player = event.getPlayer();
+        if (!manager.isDoingParkour(player.getUniqueId())) return;
+        player.setVelocity(new Vector(0, 0, 0));
+        manager.resetToCheckpointSilently(player);
+        Messages.send(player, "blocked-command");
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onDeath(PlayerDeathEvent event) {
+        manager.handleDeath(event.getEntity());
     }
 
     @EventHandler
@@ -122,7 +174,6 @@ public class RestrictionListener implements Listener {
 
         event.setCancelled(true);
 
-        // Notify on direct player-initiated sources (avoid beacon/join spam)
         EntityPotionEffectEvent.Cause cause = event.getCause();
         if (cause == EntityPotionEffectEvent.Cause.POTION_DRINK
                 || cause == EntityPotionEffectEvent.Cause.POTION_SPLASH
@@ -138,13 +189,33 @@ public class RestrictionListener implements Listener {
         }
     }
 
-    @EventHandler(ignoreCancelled = true)
-    public void onWindChargeUse(PlayerInteractEvent event) {
+    // Intentionally NOT ignoreCancelled=true because RIGHT_CLICK_AIR arrives pre-cancelled in Paper.
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onWindChargeOrRiptideUse(PlayerInteractEvent event) {
         Action action = event.getAction();
         if (action != Action.RIGHT_CLICK_AIR && action != Action.RIGHT_CLICK_BLOCK) return;
         ItemStack item = event.getItem();
-        if (item == null || item.getType() != Material.WIND_CHARGE) return;
+        if (item == null) return;
         Player player = event.getPlayer();
+        if (!manager.isDoingParkour(player.getUniqueId())) return;
+
+        if (item.getType() == Material.WIND_CHARGE) {
+            event.setCancelled(true);
+            event.setUseItemInHand(Event.Result.DENY);
+            Messages.send(player, "blocked-command");
+            return;
+        }
+        if (item.getType() == Material.TRIDENT && item.containsEnchantment(Enchantment.RIPTIDE)) {
+            event.setCancelled(true);
+            event.setUseItemInHand(Event.Result.DENY);
+            Messages.send(player, "blocked-command");
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onWindChargeLaunch(ProjectileLaunchEvent event) {
+        if (!(event.getEntity() instanceof WindCharge)) return;
+        if (!(event.getEntity().getShooter() instanceof Player player)) return;
         if (!manager.isDoingParkour(player.getUniqueId())) return;
 
         event.setCancelled(true);
@@ -165,10 +236,8 @@ public class RestrictionListener implements Listener {
 
     @EventHandler
     public void onMove(PlayerMoveEvent event) {
-        // Cheap early-out: only relevant while an admin is standing on a just-added plate
         if (!manager.hasSuppressions()) return;
         if (event.getTo() == null) return;
-        // Only act on a block change, not every sub-block movement
         if (event.getFrom().getBlockX() == event.getTo().getBlockX()
                 && event.getFrom().getBlockY() == event.getTo().getBlockY()
                 && event.getFrom().getBlockZ() == event.getTo().getBlockZ()) return;

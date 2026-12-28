@@ -121,15 +121,15 @@ final class BulkMapartCommand implements CommandExecutor, TabCompleter {
         );
         long availableItemFrames = countItems(
                 inventory.getStorageContents(),
-                item -> item.getType() == Material.ITEM_FRAME
+                item -> item.getType() == Material.ITEM_FRAME && isPlainVanillaItem(item)
         );
         long availableGlowItemFrames = countItems(
                 inventory.getStorageContents(),
-                item -> item.getType() == Material.GLOW_ITEM_FRAME
+                item -> item.getType() == Material.GLOW_ITEM_FRAME && isPlainVanillaItem(item)
         );
         long availableGlowInkSacs = countItems(
                 inventory.getStorageContents(),
-                item -> item.getType() == Material.GLOW_INK_SAC
+                item -> item.getType() == Material.GLOW_INK_SAC && isPlainVanillaItem(item)
         );
 
         List<String> missing = new ArrayList<>(5);
@@ -167,9 +167,9 @@ final class BulkMapartCommand implements CommandExecutor, TabCompleter {
                 amount
         );
         takeItems(working, BulkMapartCommand::isUsableEmptyMap, requiredMaps);
-        takeItems(working, item -> item.getType() == Material.ITEM_FRAME, requiredItemFrames);
-        takeItems(working, item -> item.getType() == Material.GLOW_ITEM_FRAME, requiredGlowItemFrames);
-        takeItems(working, item -> item.getType() == Material.GLOW_INK_SAC, requiredGlowInkSacs);
+        takeItems(working, item -> item.getType() == Material.ITEM_FRAME && isPlainVanillaItem(item), requiredItemFrames);
+        takeItems(working, item -> item.getType() == Material.GLOW_ITEM_FRAME && isPlainVanillaItem(item), requiredGlowItemFrames);
+        takeItems(working, item -> item.getType() == Material.GLOW_INK_SAC && isPlainVanillaItem(item), requiredGlowInkSacs);
 
         try {
             inventory.setStorageContents(working);
@@ -246,9 +246,18 @@ final class BulkMapartCommand implements CommandExecutor, TabCompleter {
             return TemplateResult.error("hold-container");
         }
 
+        ItemMeta containerMeta = held.getItemMeta();
+        if (containerMeta == null
+                || containerMeta.hasEnchants()
+                || containerMeta.hasLore()
+                || containerMeta.hasCustomModelData()
+                || !containerMeta.getPersistentDataContainer().isEmpty()) {
+            return TemplateResult.error("only-mapart-items", materialName(held.getType()));
+        }
+
         List<ItemStack> contents;
         if (kind == ContainerKind.SHULKER_BOX) {
-            if (!(held.getItemMeta() instanceof BlockStateMeta meta)) {
+            if (!(containerMeta instanceof BlockStateMeta meta)) {
                 return TemplateResult.error("unreadable-shulker");
             }
             BlockState state = meta.getBlockState();
@@ -257,7 +266,7 @@ final class BulkMapartCommand implements CommandExecutor, TabCompleter {
             }
             contents = Arrays.asList(shulkerBox.getInventory().getContents());
         } else {
-            if (!(held.getItemMeta() instanceof BundleMeta meta)) {
+            if (!(containerMeta instanceof BundleMeta meta)) {
                 return TemplateResult.error("unreadable-bundle");
             }
             contents = meta.getItems();
@@ -275,12 +284,24 @@ final class BulkMapartCommand implements CommandExecutor, TabCompleter {
                 if (!isOwnedByOrUnclaimed(item, playerId)) {
                     return TemplateResult.error("not-map-owner");
                 }
+                if (!isSafeFilledMap(item)) {
+                    return TemplateResult.error("only-mapart-items", materialName(held.getType()));
+                }
                 mapCount += item.getAmount();
             } else if (item.getType() == Material.ITEM_FRAME) {
+                if (!isPlainVanillaItem(item)) {
+                    return TemplateResult.error("only-mapart-items", materialName(held.getType()));
+                }
                 itemFrameCount += item.getAmount();
             } else if (item.getType() == Material.GLOW_ITEM_FRAME) {
+                if (!isPlainVanillaItem(item)) {
+                    return TemplateResult.error("only-mapart-items", materialName(held.getType()));
+                }
                 glowItemFrameCount += item.getAmount();
             } else if (item.getType() == Material.GLOW_INK_SAC) {
+                if (!isPlainVanillaItem(item)) {
+                    return TemplateResult.error("only-mapart-items", materialName(held.getType()));
+                }
                 glowInkSacCount += item.getAmount();
             } else {
                 return TemplateResult.error("only-mapart-items", materialName(held.getType()));
@@ -325,12 +346,47 @@ final class BulkMapartCommand implements CommandExecutor, TabCompleter {
         }
     }
 
+    private static boolean isPlainVanillaItem(ItemStack item) {
+        if (!item.hasItemMeta()) {
+            return true;
+        }
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) {
+            return true;
+        }
+        return !meta.hasCustomName()
+                && !meta.hasDisplayName()
+                && !meta.hasItemName()
+                && !meta.hasLore()
+                && !meta.hasEnchants()
+                && !meta.hasCustomModelData()
+                && meta.getPersistentDataContainer().isEmpty();
+    }
+
+    private static boolean isSafeFilledMap(ItemStack map) {
+        if (!map.hasItemMeta()) {
+            return true;
+        }
+        ItemMeta meta = map.getItemMeta();
+        if (meta == null) {
+            return true;
+        }
+        if (meta.hasEnchants() || meta.hasCustomModelData()) {
+            return false;
+        }
+        for (NamespacedKey key : meta.getPersistentDataContainer().getKeys()) {
+            if (!key.equals(COPYRIGHT_OWNER_KEY)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private static boolean isUsableEmptyMap(ItemStack item) {
         if (item.getType() != Material.MAP) {
             return false;
         }
-        ItemMeta meta = item.getItemMeta();
-        return !meta.hasCustomName() && !meta.hasDisplayName() && !meta.hasItemName();
+        return isPlainVanillaItem(item);
     }
 
     private static boolean isUsableEmptyContainer(
@@ -342,11 +398,20 @@ final class BulkMapartCommand implements CommandExecutor, TabCompleter {
             return false;
         }
 
-        if (expectedKind == ContainerKind.BUNDLE) {
-            return item.getItemMeta() instanceof BundleMeta meta && meta.getItems().isEmpty();
+        ItemMeta baseMeta = item.getItemMeta();
+        if (baseMeta == null
+                || baseMeta.hasEnchants()
+                || baseMeta.hasLore()
+                || baseMeta.hasCustomModelData()
+                || !baseMeta.getPersistentDataContainer().isEmpty()) {
+            return false;
         }
 
-        if (!(item.getItemMeta() instanceof BlockStateMeta meta)) {
+        if (expectedKind == ContainerKind.BUNDLE) {
+            return baseMeta instanceof BundleMeta meta && meta.getItems().isEmpty();
+        }
+
+        if (!(baseMeta instanceof BlockStateMeta meta)) {
             return false;
         }
         return meta.getBlockState() instanceof ShulkerBox shulkerBox

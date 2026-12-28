@@ -1,5 +1,6 @@
 package com.olziedev.purpurextras.modules;
 
+import com.olziedev.purpurextras.PurpurExtras;
 import com.olziedev.purpurextras.entiddy.Entiddy;
 import org.bukkit.Material;
 import org.bukkit.entity.LivingEntity;
@@ -9,40 +10,28 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockShearEntityEvent;
 import org.bukkit.event.player.PlayerShearEntityEvent;
 import org.bukkit.inventory.ItemStack;
-import com.olziedev.purpurextras.PurpurExtras;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * If enabled causes sheep named jeb_ to drop random colors of wool
+ * If enabled causes sheep named jeb_ to drop random colors of wool.
  */
 public class RandomColorJebSheepShearModule implements PurpurExtrasModule, Listener {
 
-    private final List<Material> coloredWool = new ArrayList<>();
+    private final List<Material> coloredWool = List.of(
+            Material.BLACK_WOOL, Material.BLUE_WOOL, Material.BROWN_WOOL, Material.CYAN_WOOL,
+            Material.GRAY_WOOL, Material.GREEN_WOOL, Material.LIGHT_BLUE_WOOL, Material.LIGHT_GRAY_WOOL,
+            Material.LIME_WOOL, Material.MAGENTA_WOOL, Material.ORANGE_WOOL, Material.PINK_WOOL,
+            Material.PURPLE_WOOL, Material.RED_WOOL, Material.WHITE_WOOL, Material.YELLOW_WOOL
+    );
 
     protected RandomColorJebSheepShearModule() {
-        this.coloredWool.add(Material.BLACK_WOOL);
-        this.coloredWool.add(Material.BLUE_WOOL);
-        this.coloredWool.add(Material.BROWN_WOOL);
-        this.coloredWool.add(Material.CYAN_WOOL);
-        this.coloredWool.add(Material.GRAY_WOOL);
-        this.coloredWool.add(Material.GREEN_WOOL);
-        this.coloredWool.add(Material.LIGHT_BLUE_WOOL);
-        this.coloredWool.add(Material.LIGHT_GRAY_WOOL);
-        this.coloredWool.add(Material.LIME_WOOL);
-        this.coloredWool.add(Material.MAGENTA_WOOL);
-        this.coloredWool.add(Material.ORANGE_WOOL);
-        this.coloredWool.add(Material.PINK_WOOL);
-        this.coloredWool.add(Material.PURPLE_WOOL);
-        this.coloredWool.add(Material.RED_WOOL);
-        this.coloredWool.add(Material.WHITE_WOOL);
-        this.coloredWool.add(Material.YELLOW_WOOL);
     }
 
     @Override
     public void enable() {
-        PurpurExtras plugin = PurpurExtras.getInstance();
         PurpurExtras.registerListener(this);
     }
 
@@ -51,28 +40,30 @@ public class RandomColorJebSheepShearModule implements PurpurExtrasModule, Liste
         return PurpurExtras.getPurpurConfig().getBoolean("settings.mobs.sheep.jeb-shear-random-color", false);
     }
 
+    private List<ItemStack> randomizeWoolDrops(List<ItemStack> drops) {
+        List<ItemStack> updated = new ArrayList<>(drops.size());
+        for (ItemStack item : drops) {
+            if (item != null && item.getType().getKey().getKey().contains("_wool")) {
+                Material wool = coloredWool.get(ThreadLocalRandom.current().nextInt(coloredWool.size()));
+                updated.add(new ItemStack(wool, item.getAmount()));
+            } else {
+                updated.add(item);
+            }
+        }
+        return updated;
+    }
+
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onJebSheepShear(PlayerShearEntityEvent event) {
         if (!(event.getEntity() instanceof LivingEntity livingEntity)) return;
         if (!Entiddy.JEB_SHEEP.entiddy().isInstance(livingEntity)) return;
-        List<ItemStack> loot = event.getDrops();
-        for (ItemStack item : loot) {
-            if (!item.getType().getKey().getKey().contains("_wool")) continue;
-            item.setType(coloredWool.get((int) (Math.random() * coloredWool.size())));
-        }
-        event.setDrops(loot);
+        event.setDrops(randomizeWoolDrops(event.getDrops()));
     }
 
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onJebSheepShear(BlockShearEntityEvent event) {
         if (!(event.getEntity() instanceof LivingEntity livingEntity)) return;
         if (!Entiddy.JEB_SHEEP.entiddy().isInstance(livingEntity)) return;
-        List<ItemStack> loot = event.getDrops();
-        for (ItemStack item : loot) {
-            if (!item.getType().getKey().getKey().contains("_wool")) continue;
-            item.setType(coloredWool.get((int) (Math.random() * coloredWool.size())));
-        }
-        event.setDrops(loot);
+        event.setDrops(randomizeWoolDrops(event.getDrops()));
     }
-
 }

@@ -36,11 +36,12 @@ public class RentAdminMenu extends Menu {
                 Utils.sortInventory(eState.getRenter());
                 Utils.sortInventory(eState.getOwner());
                 Location location = eState.getSignLocation();
-                Material material = location.getBlock().getType();
-                location.getBlock().setType(Material.AIR);
-                location.getWorld().dropItem(location, new ItemStack(material));
+                if (location != null && location.getWorld() != null) {
+                    location.getBlock().breakNaturally();
+                }
 
                 eState.remove();
+                player.closeInventory();
                 return true;
             }
             if (event.getSlot() == section.getInt("remove.slot", -1) && !eState.isCancelled()) {

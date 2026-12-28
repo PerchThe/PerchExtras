@@ -247,15 +247,41 @@ public class LocatorBarTweaks extends SpotPlugin implements Listener, CommandExe
         Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "waypoint modify " + p.getName() + " color " + arg.toLowerCase(Locale.ROOT));
     }
 
+    private static final Pattern VALID_HEX = Pattern.compile("(?i)^#?[0-9A-F]{6}$");
+    private static final Set<String> VALID_NAMED_COLORS = Set.of(
+            "black", "dark_blue", "dark_green", "dark_aqua", "dark_red", "dark_purple",
+            "gold", "gray", "dark_gray", "blue", "green", "aqua", "red", "light_purple",
+            "yellow", "white"
+    );
+
+    private boolean isValidColorInput(String raw) {
+        if (raw == null || raw.isBlank()) return false;
+        String trimmed = raw.trim();
+        if (trimmed.indexOf('§') >= 0 || trimmed.indexOf('&') >= 0) return false;
+        if (trimmed.equalsIgnoreCase("reset")) return true;
+        if (VALID_HEX.matcher(trimmed).matches()) return true;
+        return VALID_NAMED_COLORS.contains(trimmed.toLowerCase(Locale.ROOT));
+    }
+
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
+        UUID id = p.getUniqueId();
         if (!p.hasPlayedBefore()) {
-            UUID id = p.getUniqueId();
             lastReceiveWhenEnabled.put(id, globalRange);
             setReceiveRange(p, globalRange);
             setTransmitRange(p, globalRange);
             saveData();
+            return;
+        }
+        if (!receiveDisabled.contains(id)) {
+            int remembered = lastReceiveWhenEnabled.getOrDefault(id, -1);
+            if (remembered != globalRange) {
+                lastReceiveWhenEnabled.put(id, globalRange);
+                setReceiveRange(p, globalRange);
+                setTransmitRange(p, globalRange);
+                saveData();
+            }
         }
     }
 
@@ -357,11 +383,11 @@ public class LocatorBarTweaks extends SpotPlugin implements Listener, CommandExe
                 send(sender, "players-only");
                 return true;
             }
-            if (args.length != 1) {
+            if (args.length != 1 || !isValidColorInput(args[0])) {
                 send(sender, "color-usage", Map.of("label", label));
                 return true;
             }
-            String input = args[0];
+            String input = args[0].trim();
             preferredColor.put(p.getUniqueId(), input);
             saveData();
             setWaypointColor(p, input);

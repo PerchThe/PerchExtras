@@ -1,10 +1,9 @@
 package com.olziedev.purpurextras.modules;
 
-import org.bukkit.Bukkit;
+import com.olziedev.purpurextras.PurpurExtras;
 import org.bukkit.Material;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
-import org.bukkit.entity.Raider;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -12,23 +11,20 @@ import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.raid.RaidSpawnWaveEvent;
 import org.bukkit.event.raid.RaidStopEvent;
 import org.bukkit.inventory.ItemStack;
-import com.olziedev.purpurextras.PurpurExtras;
 
-import java.util.HashMap;
-import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.SplittableRandom;
 import java.util.UUID;
 
 /**
- * Modifies the drop rate of totems from Evokers spawned in a raid
+ * Modifies the drop rate of totems from Evokers spawned in a raid.
  */
 public class RaidTotemDropsModule implements PurpurExtrasModule, Listener {
 
     private final SplittableRandom random;
     private final double dropChance;
-    private final Map<UUID, Raider> raiders = new HashMap<>();
-
-    private final ItemStack totem = new ItemStack(Material.TOTEM_OF_UNDYING);
+    private final Set<UUID> raiders = new HashSet<>();
 
     protected RaidTotemDropsModule() {
         dropChance = PurpurExtras.getPurpurConfig().getDouble("settings.raid-totem-drops.chance", 0);
@@ -37,19 +33,18 @@ public class RaidTotemDropsModule implements PurpurExtrasModule, Listener {
 
     @EventHandler(ignoreCancelled = true, priority = EventPriority.NORMAL)
     public void onRaidSpawn(RaidSpawnWaveEvent event) {
-        event.getRaiders().forEach(r -> raiders.put(r.getUniqueId(), r));
+        event.getRaiders().forEach(r -> raiders.add(r.getUniqueId()));
     }
 
     @EventHandler(ignoreCancelled = true, priority = EventPriority.NORMAL)
     public void onRaidDeath(EntityDeathEvent event) {
-        if (raiders.get(event.getEntity().getUniqueId()) == null) return;
-        raiders.remove(event.getEntity().getUniqueId());
+        if (!raiders.remove(event.getEntity().getUniqueId())) return;
         if (event.getEntityType() != EntityType.EVOKER) return;
         boolean totemShouldDrop = random.nextFloat() < dropChance;
         event.getDrops().stream().filter(i -> i.getType() == Material.TOTEM_OF_UNDYING).findFirst().ifPresentOrElse(i -> {
             if (!totemShouldDrop) event.getDrops().remove(i);
         }, () -> {
-            if (totemShouldDrop) event.getDrops().add(totem);
+            if (totemShouldDrop) event.getDrops().add(new ItemStack(Material.TOTEM_OF_UNDYING));
         });
     }
 
@@ -60,7 +55,7 @@ public class RaidTotemDropsModule implements PurpurExtrasModule, Listener {
 
     @Override
     public void enable() {
-        Bukkit.getServer().getPluginManager().registerEvents(this, PurpurExtras.getPlugin());
+        PurpurExtras.registerListener(this);
     }
 
     @Override

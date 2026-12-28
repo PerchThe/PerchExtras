@@ -4,6 +4,7 @@ import com.destroystokyo.paper.event.entity.EntityAddToWorldEvent;
 import com.olziedev.purpurextras.PurpurExtras;
 import org.bukkit.NamespacedKey;
 import org.bukkit.boss.BarColor;
+import org.bukkit.boss.BossBar;
 import org.bukkit.entity.Boss;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
@@ -23,9 +24,9 @@ public class ColoredBossBarsModule implements PurpurExtrasModule, Listener {
     private final NamespacedKey dyeColor = PurpurExtras.key("dyedColor");
 
     protected ColoredBossBarsModule() {}
+
     @Override
     public void enable() {
-        PurpurExtras plugin = PurpurExtras.getInstance();
         PurpurExtras.registerListener(this);
     }
 
@@ -34,33 +35,42 @@ public class ColoredBossBarsModule implements PurpurExtrasModule, Listener {
         return PurpurExtras.getPurpurConfig().getBoolean("settings.dye-boss-bars", false);
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST,ignoreCancelled = true)
-    public void onBossBarDye(PlayerInteractEntityEvent event){
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onBossBarDye(PlayerInteractEntityEvent event) {
         if (event.getHand().equals(EquipmentSlot.OFF_HAND)) return;
-        if(!(event.getRightClicked() instanceof Boss bossClicked)) return;
+        if (!(event.getRightClicked() instanceof Boss bossClicked)) return;
+        BossBar bossBar = bossClicked.getBossBar();
+        if (bossBar == null) return;
         Player player = event.getPlayer();
         String materialName = player.getInventory().getItemInMainHand().getType().toString();
         if (!materialName.contains("_DYE")) return;
         int index = materialName.indexOf("_DYE");
         String bossBarColor = materialName.substring(0, index);
+        BarColor parsed;
         try {
-            BarColor.valueOf(bossBarColor);
+            parsed = BarColor.valueOf(bossBarColor);
         } catch (IllegalArgumentException e) {
             return;
         }
-        bossClicked.getBossBar().setColor(BarColor.valueOf(bossBarColor));
+        bossBar.setColor(parsed);
         PersistentDataContainer pdc = bossClicked.getPersistentDataContainer();
         pdc.set(dyeColor, PersistentDataType.STRING, bossBarColor);
     }
 
-
-    @EventHandler(priority = EventPriority.NORMAL,ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onBossBarDyeOnLoad(EntityAddToWorldEvent event) {
         Entity entity = event.getEntity();
         if (!(entity instanceof Boss boss)) return;
+        BossBar bossBar = boss.getBossBar();
+        if (bossBar == null) return;
         PersistentDataContainer pdc = boss.getPersistentDataContainer();
         if (!pdc.has(dyeColor, PersistentDataType.STRING)) return;
         String color = pdc.get(dyeColor, PersistentDataType.STRING);
-        boss.getBossBar().setColor(BarColor.valueOf(color));
+        if (color == null || color.isBlank()) return;
+        try {
+            bossBar.setColor(BarColor.valueOf(color));
+        } catch (IllegalArgumentException ignored) {
+            pdc.remove(dyeColor);
+        }
     }
 }

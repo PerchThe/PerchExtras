@@ -68,9 +68,18 @@ permissions:
     description: Allows flight in claims if permission is required
     default: op
   gpfly.admin:
-    children: [ClaimFlight.admin]
+    description: Legacy alias for ClaimFlight.admin
+    default: op
+    children:
+      ClaimFlight.admin: true
   gpfly.bypass:
-    children: [ClaimFlight.bypass]
+    description: Legacy alias for ClaimFlight.bypass
+    default: op
+    children:
+      ClaimFlight.bypass: true
+  altaccount:
+    description: Marks an account as an alt account (ineligible for first-kill Dragon Egg)
+    default: false
   purpurextras.reload:
     description: Reload PurpurExtras configuration
     default: op
@@ -109,6 +118,9 @@ softdepend:
   - squaremap
   - LuckPerms
   - DiscordSRV
+  - ProtocolLib
+  - QuickShop-Hikari
+  - Quests
 commands:
   bulkmapart:
     description: Duplicate the map-art container held in your main hand.

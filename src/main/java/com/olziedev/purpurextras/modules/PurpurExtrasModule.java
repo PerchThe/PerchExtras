@@ -28,6 +28,7 @@ public interface PurpurExtrasModule {
         List<Supplier<PurpurExtrasModule>> factories = List.of(
                 AnvilChangesBlocksModule::new,
                 AnvilSplitsMinecartsAndBoatsModule::new,
+                BeehiveLoreModule::new,
                 CancelPetDamageFromOwnerModule::new,
                 ChorusFlowerAlwaysDropsModule::new,
                 ColoredBossBarsModule::new,

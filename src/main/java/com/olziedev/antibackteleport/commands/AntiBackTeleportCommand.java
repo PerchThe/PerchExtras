@@ -49,17 +49,39 @@ public class AntiBackTeleportCommand extends FrameworkCommand {
             }
             Location location = new Location(world, Double.parseDouble(args[2]), Double.parseDouble(args[3]), Double.parseDouble(args[4]));
 
-            if (args.length == 6) location.setYaw(Float.parseFloat(args[5]));
-            if (args.length == 7) location.setPitch(Float.parseFloat(args[6]));
+            if (args.length >= 6) location.setYaw(Float.parseFloat(args[5]));
+            if (args.length >= 7) location.setPitch(Float.parseFloat(args[6]));
 
             Bukkit.getScheduler().runTask(AntiBackTeleport.getInstance().plugin, () -> {
-                player.teleportAsync(location).thenAccept(success -> {
-                    user.setLastLocation(lastLocation);
+                player.teleportAsync(location).thenAccept(success -> Bukkit.getScheduler().runTask(AntiBackTeleport.getInstance().plugin, () -> {
+                    if (lastLocation != null) {
+                        user.setLastLocation(lastLocation);
+                    } else {
+                        clearEssentialsLastLocation(user);
+                    }
                     Utils.sendMessage(cmd.getSender(), Configuration.getConfig().getString("lang.teleport").replace("%player%", player.getName()));
-                });
+                }));
             });
         } catch (Throwable ex) {
             Utils.sendMessage(cmd.getSender(), Configuration.getConfig().getString("lang.invalid-location-format"));
+        }
+    }
+
+    private static void clearEssentialsLastLocation(User user) {
+        try {
+            Class<?> cls = user.getClass();
+            while (cls != null) {
+                try {
+                    java.lang.reflect.Field f = cls.getDeclaredField("lastLocation");
+                    f.setAccessible(true);
+                    f.set(user, null);
+                    return;
+                } catch (NoSuchFieldException ignored) {
+                    cls = cls.getSuperclass();
+                }
+            }
+        } catch (Throwable ignored) {
+            user.setLastLocation(null);
         }
     }
 }

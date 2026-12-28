@@ -1,29 +1,32 @@
 package com.olziedev.purpurextras.modules;
 
 import com.destroystokyo.paper.MaterialSetTag;
+import com.olziedev.purpurextras.PurpurExtras;
 import org.bukkit.block.banner.Pattern;
-import org.bukkit.event.inventory.InventoryAction;
-import org.bukkit.event.inventory.InventoryType;
-import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.LoomInventory;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.LoomInventory;
 import org.bukkit.inventory.meta.BannerMeta;
-import com.olziedev.purpurextras.PurpurExtras;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * If enabled, banners will be able to use more than the limit of 6 layers.
- * In default config up to 6 banner layers are allowed.
  */
 public class LoomMaxLayersModule implements PurpurExtrasModule, Listener {
 
-    private final HashMap<Player, List<Pattern>> playerBannerData = new HashMap<>();
+    private final HashMap<UUID, List<Pattern>> playerBannerData = new HashMap<>();
     private int maxLayers;
 
     protected LoomMaxLayersModule() {
@@ -33,7 +36,6 @@ public class LoomMaxLayersModule implements PurpurExtrasModule, Listener {
 
     @Override
     public void enable() {
-        PurpurExtras plugin = PurpurExtras.getInstance();
         PurpurExtras.registerListener(this);
     }
 
@@ -44,7 +46,7 @@ public class LoomMaxLayersModule implements PurpurExtrasModule, Listener {
 
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onInventoryClick(InventoryClickEvent event) {
-        Player player = (Player) event.getWhoClicked();
+        if (!(event.getWhoClicked() instanceof Player player)) return;
         ItemStack currentItem = event.getCurrentItem();
         ItemStack cursorItem = event.getCursor();
 
@@ -65,6 +67,7 @@ public class LoomMaxLayersModule implements PurpurExtrasModule, Listener {
                     }
                 }
                 case RESULT -> setNewPatternsToBanner(player, currentItem);
+                default -> {}
             }
         } else if (cursorItem != null && MaterialSetTag.BANNERS.isTagged(cursorItem.getType())) {
             if (doesNewLayerExceedMaxLayers(cursorItem)) return;
@@ -74,6 +77,23 @@ public class LoomMaxLayersModule implements PurpurExtrasModule, Listener {
         }
     }
 
+    @EventHandler(priority = EventPriority.NORMAL)
+    public void onLoomClose(InventoryCloseEvent event) {
+        if (!(event.getInventory() instanceof LoomInventory loom)) return;
+        if (!(event.getPlayer() instanceof Player player)) return;
+        ItemStack banner = loom.getItem(0);
+        if (banner != null && MaterialSetTag.BANNERS.isTagged(banner.getType())) {
+            setOldPatternsToBanner(player, banner);
+        } else {
+            playerBannerData.remove(player.getUniqueId());
+        }
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        playerBannerData.remove(event.getPlayer().getUniqueId());
+    }
+
     private boolean isPlaceAction(InventoryAction action) {
         return action == InventoryAction.PLACE_SOME ||
                 action == InventoryAction.PLACE_ALL ||
@@ -81,49 +101,44 @@ public class LoomMaxLayersModule implements PurpurExtrasModule, Listener {
     }
 
     private void saveBannerLayers(Player player, ItemStack banner) {
-        BannerMeta meta = (BannerMeta) banner.getItemMeta();
-        List<Pattern> patterns = meta.getPatterns();
+        if (!(banner.getItemMeta() instanceof BannerMeta meta)) return;
+        List<Pattern> patterns = new ArrayList<>(meta.getPatterns());
         if (patterns.size() <= 5) return;
-        playerBannerData.remove(player);
-        playerBannerData.put(player, patterns);
+        playerBannerData.put(player.getUniqueId(), new ArrayList<>(patterns));
         removeExtraLayersFromBanner(banner);
     }
 
     private void removeExtraLayersFromBanner(ItemStack banner) {
-        BannerMeta meta = (BannerMeta) banner.getItemMeta();
-        List<Pattern> patterns = meta.getPatterns();
-
-        while (patterns.size() > 5) patterns.remove(0);
+        if (!(banner.getItemMeta() instanceof BannerMeta meta)) return;
+        List<Pattern> patterns = new ArrayList<>(meta.getPatterns());
+        while (patterns.size() > 5) patterns.removeFirst();
         meta.setPatterns(patterns);
         banner.setItemMeta(meta);
     }
 
     private void setOldPatternsToBanner(Player player, ItemStack banner) {
-        if (!playerBannerData.containsKey(player)) return;
-        List<Pattern> oldPatterns = playerBannerData.get(player);
-        BannerMeta meta = (BannerMeta) banner.getItemMeta();
-
+        List<Pattern> oldPatterns = playerBannerData.remove(player.getUniqueId());
+        if (oldPatterns == null) return;
+        if (!(banner.getItemMeta() instanceof BannerMeta meta)) return;
         meta.setPatterns(oldPatterns);
         banner.setItemMeta(meta);
-        playerBannerData.remove(player);
     }
 
     private void setNewPatternsToBanner(Player player, ItemStack banner) {
-        if (!playerBannerData.containsKey(player)) return;
-        List<Pattern> oldPatterns = playerBannerData.get(player);
-        BannerMeta meta = (BannerMeta) banner.getItemMeta();
-
+        List<Pattern> oldPatterns = playerBannerData.remove(player.getUniqueId());
+        if (oldPatterns == null) return;
+        if (!(banner.getItemMeta() instanceof BannerMeta meta)) return;
         List<Pattern> newPatterns = meta.getPatterns();
-        oldPatterns.add(newPatterns.get(newPatterns.size() - 1));
-
+        if (!newPatterns.isEmpty()) {
+            oldPatterns = new ArrayList<>(oldPatterns);
+            oldPatterns.add(newPatterns.getLast());
+        }
         meta.setPatterns(oldPatterns);
         banner.setItemMeta(meta);
-        playerBannerData.remove(player);
     }
 
     private boolean doesNewLayerExceedMaxLayers(ItemStack banner) {
-        BannerMeta meta = (BannerMeta) banner.getItemMeta();
-        List<Pattern> patterns = meta.getPatterns();
-        return patterns.size() == maxLayers;
+        if (!(banner.getItemMeta() instanceof BannerMeta meta)) return false;
+        return meta.getPatterns().size() >= maxLayers;
     }
 }

@@ -20,10 +20,12 @@ import java.util.List;
 public class PotionCommand extends FrameworkCommand {
 
     private final PotionEffectType potionType;
+    private final String configKey;
 
-    public PotionCommand(PotionEffectType potionType, String name) {
+    public PotionCommand(PotionEffectType potionType, String configKey, String name) {
         super(name);
         this.potionType = potionType;
+        this.configKey = configKey;
         this.setExecutorType(ExecutorType.PLAYER_ONLY);
     }
 
@@ -39,10 +41,22 @@ public class PotionCommand extends FrameworkCommand {
             }
         }
 
-        if (player.hasPotionEffect(potionType) || savedPotions.contains(potionType.getName())) {
+        String keyId = potionType.getKey().getKey();
+        String legacyName = potionType.getName();
+        boolean isSaved = savedPotions.contains(keyId) || savedPotions.contains(legacyName) || savedPotions.contains(configKey);
 
+        // Verify permission BEFORE toggling off so players cannot cleanse negative debuffs (/poison, /wither, etc.) for free.
+        PotionEffect permittedEffect = Potion.createEffect(player, potionType);
+        if (permittedEffect == null && !isSaved) {
+            Utils.sendMessage(player, Configuration.getString(Configuration.getConfig(), "lang.no-limit-permission"));
+            return;
+        }
+
+        if (isSaved || (permittedEffect != null && player.hasPotionEffect(potionType))) {
             Bukkit.getScheduler().runTask(Potion.getInstance().getPlugin(), () -> player.removePotionEffect(potionType));
-            savedPotions.remove(potionType.getName());
+            savedPotions.remove(keyId);
+            savedPotions.remove(legacyName);
+            savedPotions.remove(configKey);
             updatePDC(player, savedPotions);
 
             Utils.sendMessage(player, Configuration.getString(Configuration.getConfig(), "lang.disabled")
@@ -50,17 +64,10 @@ public class PotionCommand extends FrameworkCommand {
             return;
         }
 
-        PotionEffect effect = Potion.createEffect(player, potionType);
+        Bukkit.getScheduler().runTask(Potion.getInstance().getPlugin(), () -> player.addPotionEffect(permittedEffect));
 
-        if (effect == null) {
-            Utils.sendMessage(player, Configuration.getString(Configuration.getConfig(), "lang.no-limit-permission"));
-            return;
-        }
-
-        Bukkit.getScheduler().runTask(Potion.getInstance().getPlugin(), () -> player.addPotionEffect(effect));
-
-        if (!savedPotions.contains(potionType.getName())) {
-            savedPotions.add(potionType.getName());
+        if (!savedPotions.contains(keyId)) {
+            savedPotions.add(keyId);
         }
 
         updatePDC(player, savedPotions);
@@ -79,6 +86,8 @@ public class PotionCommand extends FrameworkCommand {
     }
 
     public String getPotionName() {
+        String byKey = Configuration.getString(Configuration.getConfig(), "settings.potions." + configKey + ".name");
+        if (byKey != null && !byKey.isEmpty()) return byKey;
         return Configuration.getString(Configuration.getConfig(), "settings.potions." + potionType.getName() + ".name");
     }
 }

@@ -89,7 +89,20 @@ public class EStatePlayer {
     }
 
     public List<String> getDismissMessages() {
-        return this.dismissMessages == null ? Collections.emptyList() : this.dismissMessages;
+        return this.dismissMessages == null ? new ArrayList<>() : this.dismissMessages;
+    }
+
+    public void clearDismissMessages() {
+        this.dismissMessages = null;
+        try {
+            Connection con = manager.getConnection();
+            PreparedStatement ps = con.prepareStatement("UPDATE estate_players SET dismiss_messages = ? WHERE uuid = ?");
+            ps.setString(1, null);
+            ps.setString(2, String.valueOf(this.uuid));
+            ps.executeUpdate();
+        } catch (Exception ex) {
+            ex.printStackTrace();
+        }
     }
 
     public void manageDismissMessage(String message, boolean add) {
@@ -101,10 +114,12 @@ public class EStatePlayer {
                 return;
             }
             messages.add(message);
-        } else messages.remove(message);
+        } else {
+            messages.remove(message);
+        }
 
         if (messages.isEmpty()) messages = null;
-        this.messages = messages;
+        this.dismissMessages = messages;
         try {
             Connection con = manager.getConnection();
             PreparedStatement ps = con.prepareStatement("UPDATE estate_players SET dismiss_messages = ? WHERE uuid = ?");

@@ -49,36 +49,61 @@ public class Utils {
     }
 
     public static int parseShortTime(String timestr) {
-        timestr = timestr.replace("r", "");
-        for (String keys : Configuration.getConfig().getConfigurationSection("settings.times").getKeys(false)) {
-            for (String s : Configuration.getConfig().getStringList("settings.times." + keys)) {
-                timestr = timestr.toLowerCase().replace(s, keys);
+        if (timestr == null) return -1;
+        String trimmed = timestr.trim();
+        if (trimmed.isEmpty()) return -1;
+
+        Matcher direct = Pattern.compile("^(\\d{1,8})\\s*([a-zA-Z]+)$").matcher(trimmed);
+        if (!direct.matches()) return -1;
+
+        long value;
+        try {
+            value = Long.parseLong(direct.group(1));
+        } catch (NumberFormatException ex) {
+            return -1;
+        }
+        if (value <= 0) return -1;
+
+        String rawUnit = direct.group(2);
+        String unitKey = null;
+        if (rawUnit.equals("M")) {
+            unitKey = "M";
+        } else {
+            String lowerUnit = rawUnit.toLowerCase(java.util.Locale.ROOT);
+            if (lowerUnit.length() == 1 && "smhdw".indexOf(lowerUnit.charAt(0)) >= 0) {
+                unitKey = lowerUnit;
+            } else if (Configuration.getConfig().getConfigurationSection("settings.times") != null) {
+                for (String key : Configuration.getConfig().getConfigurationSection("settings.times").getKeys(false)) {
+                    for (String alias : Configuration.getConfig().getStringList("settings.times." + key)) {
+                        if (lowerUnit.equals(alias.toLowerCase(java.util.Locale.ROOT))) {
+                            unitKey = key;
+                            break;
+                        }
+                    }
+                    if (unitKey != null) break;
+                }
             }
         }
-        if (!timestr.matches("\\d{1,8}[smhdwM]")) return -1;
-        int multiplier = 1;
-        switch (timestr.charAt(timestr.length() - 1)) {
-            case 'M':
-                multiplier *= 4;
-            case 'W':
-            case 'w':
-                multiplier *= 7;
-            case 'D':
-            case 'd':
-                multiplier *= 24;
-            case 'H':
-            case 'h':
-                multiplier *= 60;
-            case 'm':
-                multiplier *= 60;
-            case 'S':
-            case 's':
-                timestr = timestr.substring(0, timestr.length() - 1);
-            default:
-        }
-        if (Integer.parseInt(timestr) < 0) return -1;
+        if (unitKey == null || unitKey.length() != 1) return -1;
 
-        return (multiplier * Integer.parseInt(timestr));
+        long multiplier = switch (unitKey.charAt(0)) {
+            case 'M' -> 4L * 7L * 24L * 60L * 60L;
+            case 'w', 'W' -> 7L * 24L * 60L * 60L;
+            case 'd', 'D' -> 24L * 60L * 60L;
+            case 'h', 'H' -> 60L * 60L;
+            case 'm' -> 60L;
+            case 's', 'S' -> 1L;
+            default -> -1L;
+        };
+        if (multiplier <= 0) return -1;
+
+        try {
+            long total = Math.multiplyExact(value, multiplier);
+            if (total > Integer.MAX_VALUE) return -1;
+            return (int) total;
+        } catch (ArithmeticException ex) {
+            return -1;
+        }
     }
 
     public static String formatTime(long seconds) {
@@ -108,6 +133,7 @@ public class Utils {
     }
 
     public static void sortInventory(UUID renter) {
+        if (renter == null) return;
         Player player = Bukkit.getPlayer(renter);
         if (player == null) return;
 

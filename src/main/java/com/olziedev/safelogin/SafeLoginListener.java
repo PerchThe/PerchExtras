@@ -37,7 +37,11 @@ public class SafeLoginListener implements Listener {
 
         File configFile = new File(folder, "config.yml");
         if (!configFile.exists()) {
-            plugin.saveResource("SafeLogin/config.yml", false);
+            if (plugin.getResource("SafeLogin/config.yml") != null) {
+                plugin.saveResource("SafeLogin/config.yml", false);
+            } else {
+                plugin.getLogger().warning("Default SafeLogin/config.yml resource not found; using defaults.");
+            }
         }
 
         this.config = YamlConfiguration.loadConfiguration(configFile);

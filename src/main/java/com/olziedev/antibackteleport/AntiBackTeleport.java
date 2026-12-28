@@ -38,10 +38,11 @@ public class AntiBackTeleport extends SpotPlugin {
 
     @Override
     public void onDisable() {
-        this.addonManager.close();
-        this.addonManager = null;
+        if (this.addonManager != null) {
+            this.addonManager.close();
+            this.addonManager = null;
+        }
 
-        Bukkit.getScheduler().cancelTasks(this.plugin);
         instance = null;
     }
 

@@ -37,30 +37,46 @@ public class BuyEstateMenu extends Menu {
 
             ConfigurationSection section = this.getSection().getConfigurationSection("clickable-items");
             if (event.getSlot() == section.getInt("buy.slot", -1)) {
+                if (RealEstate.getDatabaseManager().getEState(eState.getSignLocation(), AuctionEstate.class) != eState) {
+                    player.closeInventory();
+                    return true;
+                }
 
                 Claim claim = eState.getClaim();
-                if (claim != null) {
-                    PlayerData playerData = GriefPrevention.instance.dataStore.getPlayerData(player.getUniqueId());
-                    int claimCost = claim.getArea();
+                if (claim == null || claim.parent != null || claim.isAdminClaim() || claim.ownerID == null || !claim.ownerID.equals(eState.getOwner())) {
+                    Utils.sendMessage(player, "&cThis claim is no longer valid for sale.");
+                    eState.remove();
+                    player.closeInventory();
+                    return true;
+                }
 
-                    if (playerData.getRemainingClaimBlocks() < claimCost) {
-
-                        Utils.sendMessage(player, "&cYou do not have enough claim blocks to buy ownership of this claim.");
-                        return true;
-                    }
+                PlayerData playerData = GriefPrevention.instance.dataStore.getPlayerData(player.getUniqueId());
+                int claimCost = claim.getArea();
+                if (playerData.getRemainingClaimBlocks() < claimCost) {
+                    Utils.sendMessage(player, "&cYou do not have enough claim blocks to buy ownership of this claim.");
+                    return true;
                 }
 
                 double price = eState.getPrice();
                 VaultAddon vaultAddon = RealEstate.getAddonManager().getAddon(VaultAddon.class);
                 if (vaultAddon.economyEnabled()) {
-                    if (vaultAddon.economy.getBalance(player) < price) {
+                    if (!vaultAddon.economy.has(player, price)) {
                         Utils.sendMessage(player, Configuration.getConfig().getString("lang.not-enough-buy").replace("%price%", Utils.formatNumber(price)));
                         return true;
                     }
-                    vaultAddon.economy.withdrawPlayer(player, price);
+                    if (!vaultAddon.economy.withdrawPlayer(player, price).transactionSuccess()) {
+                        Utils.sendMessage(player, Configuration.getConfig().getString("lang.not-enough-buy").replace("%price%", Utils.formatNumber(price)));
+                        return true;
+                    }
+                    if (!eState.buy(player)) {
+                        vaultAddon.economy.depositPlayer(player, price);
+                        player.closeInventory();
+                        return true;
+                    }
                     vaultAddon.economy.depositPlayer(Bukkit.getOfflinePlayer(eState.getOwner()), price);
+                } else {
+                    eState.buy(player);
                 }
-                eState.buy(player);
                 player.closeInventory();
                 return true;
             }

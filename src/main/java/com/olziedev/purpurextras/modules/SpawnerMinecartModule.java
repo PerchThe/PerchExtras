@@ -13,6 +13,7 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.SpawnEggMeta;
 import com.olziedev.purpurextras.PurpurExtras;
+import com.olziedev.purpurextras.util.PurpurClaimUtil;
 
 public class SpawnerMinecartModule implements PurpurExtrasModule, Listener {
 
@@ -27,7 +28,7 @@ public class SpawnerMinecartModule implements PurpurExtrasModule, Listener {
         return PurpurExtras.getPurpurConfig().getBoolean("settings.modify-spawner-minecart-with-mob-eggs.enabled", false);
     }
 
-    @EventHandler(priority = EventPriority.NORMAL)
+    @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onPlayerInteractEntity(PlayerInteractEntityEvent event) {
         if (event.getHand() != EquipmentSlot.HAND) {
             return;
@@ -40,6 +41,10 @@ public class SpawnerMinecartModule implements PurpurExtrasModule, Listener {
         }
 
         if (!(event.getRightClicked() instanceof SpawnerMinecart spawnerMinecart)) {
+            return;
+        }
+
+        if (!PurpurClaimUtil.canPlayerBuild(player, spawnerMinecart.getLocation().getBlock())) {
             return;
         }
 

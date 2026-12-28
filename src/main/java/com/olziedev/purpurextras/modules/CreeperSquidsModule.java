@@ -3,6 +3,7 @@ package com.olziedev.purpurextras.modules;
 import com.destroystokyo.paper.entity.ai.Goal;
 import com.destroystokyo.paper.entity.ai.GoalKey;
 import com.destroystokyo.paper.entity.ai.GoalType;
+import com.olziedev.purpurextras.PurpurExtras;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Sound;
@@ -17,29 +18,28 @@ import org.bukkit.event.entity.ExplosionPrimeEvent;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
-import com.olziedev.purpurextras.PurpurExtras;
 
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.function.Predicate;
 
 /**
- * Allows squids to act as Creepers - they will explode if within {@link #maxDistance} after a fuse of {@link #maxSwell}
- * ticks, as well as moving towards you at a velocity of {@link #velocity}
- * Explosion power / radius is also configurable through {@link #explosionPower}
+ * Allows squids to act as Creepers.
  */
 public class CreeperSquidsModule implements PurpurExtrasModule, Listener {
 
     private int maxSwell;
-    private int maxDistance;
+    private int agroRadius;
+    private int maxDistanceSq;
     private int explosionPower;
     private double velocity;
 
     @Override
     public void enable() {
-        Bukkit.getServer().getPluginManager().registerEvents(this, PurpurExtras.getPlugin());
+        PurpurExtras.registerListener(this);
         maxSwell = PurpurExtras.getPurpurConfig().getInt("settings.creeper-squid.fuse-ticks", 30);
-        maxDistance = (int) Math.pow(PurpurExtras.getPurpurConfig().getInt("settings.creeper-squid.agro-distance", 7), 2);
+        agroRadius = Math.max(1, PurpurExtras.getPurpurConfig().getInt("settings.creeper-squid.agro-distance", 7));
+        maxDistanceSq = agroRadius * agroRadius;
         explosionPower = PurpurExtras.getPurpurConfig().getInt("settings.creeper-squid.explosion-radius", 3);
         velocity = PurpurExtras.getPurpurConfig().getDouble("settings.creeper-squid.velocity", 0.5);
     }
@@ -57,7 +57,6 @@ public class CreeperSquidsModule implements PurpurExtrasModule, Listener {
         Bukkit.getMobGoals().addGoal(squid, 3, new SquidGoal(squid));
     }
 
-    //good chunk of this logic pulled directly from nms
     private final class SquidGoal implements Goal<Squid> {
 
         private static final GoalKey<Squid> goalKey = GoalKey.of(Squid.class, PurpurExtras.key("squidgoal"));
@@ -75,13 +74,13 @@ public class CreeperSquidsModule implements PurpurExtrasModule, Listener {
         @Override
         public boolean shouldActivate() {
             if (!squid.isValid()) return false;
-            if(currentTarget != null) {
-                if(currentTarget.getLocation().distanceSquared(squid.getLocation()) <= maxDistance) {
-                    return true;
-                }
+            if (currentTarget != null && currentTarget.isValid()
+                    && currentTarget.getWorld().equals(squid.getWorld())
+                    && currentTarget.getLocation().distanceSquared(squid.getLocation()) <= maxDistanceSq) {
+                return true;
             }
             currentTarget = getClosestPlayer();
-            if(currentTarget == null) {
+            if (currentTarget == null) {
                 swellDir = -1;
                 if (currentSwell > 0) currentSwell += swellDir;
                 squid.setGlowing(false);
@@ -89,7 +88,6 @@ public class CreeperSquidsModule implements PurpurExtrasModule, Listener {
             }
             return true;
         }
-
 
         @Override
         public void stop() {
@@ -100,11 +98,14 @@ public class CreeperSquidsModule implements PurpurExtrasModule, Listener {
         @Override
         public void tick() {
             squid.setGlowing(!squid.isGlowing());
-            if (currentTarget != null) {
+            if (currentTarget != null && currentTarget.isValid() && currentTarget.getWorld().equals(squid.getWorld())) {
                 if (swellDir == -1)
                     squid.getWorld().playSound(squid.getLocation(), Sound.ENTITY_CREEPER_PRIMED, 1F, 0.5F);
                 swellDir = 1;
-                squid.setVelocity(squid.getLocation().toVector().subtract(currentTarget.getLocation().toVector()).normalize().multiply(-1 * velocity));
+                Vector diff = squid.getLocation().toVector().subtract(currentTarget.getLocation().toVector());
+                if (diff.lengthSquared() > 1e-6) {
+                    squid.setVelocity(diff.normalize().multiply(-1 * velocity));
+                }
                 squid.lookAt(currentTarget.getEyeLocation());
             }
             this.currentSwell += swellDir;
@@ -124,7 +125,7 @@ public class CreeperSquidsModule implements PurpurExtrasModule, Listener {
         }
 
         private void explode() {
-            ExplosionPrimeEvent event = new ExplosionPrimeEvent(squid, 3, true);
+            ExplosionPrimeEvent event = new ExplosionPrimeEvent(squid, explosionPower, true);
             event.callEvent();
             if (!event.isCancelled()) {
                 squid.remove();
@@ -137,19 +138,14 @@ public class CreeperSquidsModule implements PurpurExtrasModule, Listener {
         }
 
         private Player getClosestPlayer() {
-            Collection<Player> players = squid.getWorld().getNearbyEntitiesByType(Player.class, squid.getLocation(), maxDistance, playerPredicate);
-            double playerDistance = -1;
+            Collection<Player> players = squid.getWorld().getNearbyEntitiesByType(Player.class, squid.getLocation(), agroRadius, playerPredicate);
+            double playerDistance = Double.MAX_VALUE;
             Player closestPlayer = null;
             for (Player player : players) {
-                if (closestPlayer == null) {
-                    closestPlayer = player;
-                    playerDistance = player.getLocation().distanceSquared(squid.getLocation());
-                    continue;
-                }
                 double dist = player.getLocation().distanceSquared(squid.getLocation());
-                if (dist < playerDistance) {
+                if (dist <= maxDistanceSq && dist < playerDistance) {
                     closestPlayer = player;
-                    playerDistance = player.getLocation().distanceSquared(squid.getLocation());
+                    playerDistance = dist;
                 }
             }
             return closestPlayer;

@@ -46,7 +46,7 @@ public class RentCycleMenu extends Menu {
                     return true;
                 }
                 eState.ready = true;
-                eState.removeHold(false);
+                eState.clearHoldFlag();
                 eState.setRenter(1, guiPlayer.getUUID(), null);
                 player.closeInventory();
                 return true;
@@ -96,9 +96,18 @@ public class RentCycleMenu extends Menu {
                 }
                 return false;
             }
-            if (amount.get() * eState.getPrice() > vault.economy.getBalance(guiPlayer.getPlayer())) {
+            long totalCostLong;
+            try {
+                totalCostLong = Math.multiplyExact((long) amount.get(), eState.getPrice());
+                Math.multiplyExact(eState.getTime(), (long) amount.get());
+            } catch (ArithmeticException ex) {
                 Bukkit.getScheduler().runTaskLater(manager.plugin.plugin, () -> handleSign(eState, guiPlayer, newRenter), 1L);
-                Utils.sendMessage(guiPlayer.getPlayer(), Configuration.getConfig().getString("lang.not-enough-rent").replace("%price%", Utils.formatNumber(amount.get() * eState.getPrice())));
+                Utils.sendMessage(guiPlayer.getPlayer(), Configuration.getConfig().getString("lang.not-enough-rent").replace("%price%", "∞"));
+                return false;
+            }
+            if (totalCostLong < 0L || (vault.economyEnabled() && !vault.economy.has(guiPlayer.getPlayer(), (double) totalCostLong))) {
+                Bukkit.getScheduler().runTaskLater(manager.plugin.plugin, () -> handleSign(eState, guiPlayer, newRenter), 1L);
+                Utils.sendMessage(guiPlayer.getPlayer(), Configuration.getConfig().getString("lang.not-enough-rent").replace("%price%", Utils.formatNumber((double) totalCostLong)));
                 return false;
             }
             return true;
@@ -113,7 +122,7 @@ public class RentCycleMenu extends Menu {
                     return;
                 }
                 eState.ready = true;
-                eState.removeHold(false);
+                eState.clearHoldFlag();
                 eState.setRenter(guiPlayer.getAmount(), guiPlayer.getUUID(), null);
                 return;
             }

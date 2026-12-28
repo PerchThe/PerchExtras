@@ -16,6 +16,7 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerCommandSendEvent;
 import org.bukkit.event.player.PlayerInteractAtEntityEvent;
+import org.bukkit.inventory.EquipmentSlot;
 
 import java.util.Arrays;
 import java.util.List;
@@ -40,6 +41,7 @@ public class ArmorStandListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void onRightClick(PlayerInteractAtEntityEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND) return;
         if (!(event.getRightClicked() instanceof ArmorStand stand)) return;
         handle(event.getPlayer(), stand, event);
     }
@@ -107,22 +109,23 @@ public class ArmorStandListener implements Listener {
     }
 
     private void runCommand(Player player, String command) {
-        String parsed = command.replace("%player%", player.getName());
+        String parsed = command.replace("%player%", player.getName()).trim();
+        if (parsed.startsWith("/")) {
+            parsed = parsed.substring(1);
+        }
+        if (parsed.isEmpty()) return;
 
         if (Configuration.getConfig().getBoolean("config.msgToConsole", true)) {
             plugin.getLogger().info("Ran command '" + parsed + "' by player '" + player.getName() + "'");
         }
 
-        String label = parsed.split("\\s+")[0].toLowerCase();
-        if (Bukkit.getPluginCommand(label) != null) {
-            Bukkit.dispatchCommand(player, parsed);
-            return;
-        }
-
+        // Always fire PlayerCommandPreprocessEvent so combat/parkour/claim command blockers are respected.
         PlayerCommandPreprocessEvent preprocess = new PlayerCommandPreprocessEvent(player, "/" + parsed);
         Bukkit.getPluginManager().callEvent(preprocess);
         if (!preprocess.isCancelled()) {
-            Bukkit.dispatchCommand(player, preprocess.getMessage().substring(1));
+            String finalMsg = preprocess.getMessage();
+            if (finalMsg.startsWith("/")) finalMsg = finalMsg.substring(1);
+            Bukkit.dispatchCommand(player, finalMsg);
         }
     }
 }

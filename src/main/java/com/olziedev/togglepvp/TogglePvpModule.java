@@ -52,6 +52,7 @@ public class TogglePvpModule extends SpotPlugin implements TabExecutor {
 
     private static final Pattern HEX_PATTERN = Pattern.compile("&#([0-9A-Fa-f]{6})");
     private static StateFlag forcePvpFlag;
+    private static volatile TogglePvpModule instance;
 
     private final CombatHandler handler = new CombatHandler(this);
     private BukkitTask tickTask;
@@ -162,8 +163,19 @@ public class TogglePvpModule extends SpotPlugin implements TabExecutor {
         return handler;
     }
 
+    public static boolean canPvpBetween(Player attacker, Player victim) {
+        TogglePvpModule mod = instance;
+        if (mod == null || attacker == null || victim == null) return true;
+        if (attacker.equals(victim)) return false;
+        PvpState forced = mod.handler.getForcedPvpState(attacker.getLocation(), victim.getLocation());
+        PvpData attackerData = mod.handler.getData(attacker);
+        PvpData victimData = mod.handler.getData(victim);
+        return forced.orElseAs(attackerData.canPvp(victimData));
+    }
+
     @Override
     public void onEnable() {
+        instance = this;
         reloadLocalConfig();
 
         PluginCommand cmd = this.plugin.getCommand("togglepvp");
@@ -193,6 +205,7 @@ public class TogglePvpModule extends SpotPlugin implements TabExecutor {
 
     @Override
     public void onDisable() {
+        instance = null;
         if (tickTask != null) {
             tickTask.cancel();
             tickTask = null;
@@ -262,7 +275,14 @@ public class TogglePvpModule extends SpotPlugin implements TabExecutor {
         pvpDisableCmds = config.getStringList("pvp disabled commands");
         combatBlockedCmds.clear();
         for (String c : config.getStringList("blocked combat commands")) {
-            combatBlockedCmds.add(c.toLowerCase(Locale.ENGLISH));
+            if (c == null || c.isBlank()) continue;
+            String normalized = c.trim().toLowerCase(Locale.ENGLISH);
+            if (normalized.startsWith("/")) normalized = normalized.substring(1);
+            int space = normalized.indexOf(' ');
+            if (space >= 0) normalized = normalized.substring(0, space);
+            int colon = normalized.indexOf(':');
+            if (colon >= 0) normalized = normalized.substring(colon + 1);
+            if (!normalized.isEmpty()) combatBlockedCmds.add(normalized);
         }
 
         offensivePots.clear();
@@ -279,8 +299,22 @@ public class TogglePvpModule extends SpotPlugin implements TabExecutor {
         sendNonMeleeMessages = config.getBoolean("send pvp disabled messages on non-melee", true);
         messagesCooldown = Duration.ofMillis((long) Math.max(0.0, config.getDouble("attack msg cooldown", 2.0) * 1000.0));
 
+        boolean hadStateEffects = stateEffects;
+        // Clear any existing glow & tab names cleanly before re-evaluating state effects on reload.
+        if (hadStateEffects) {
+            for (PvpData data : handler.dataMap.values()) {
+                Player online = data.getPlayer();
+                if (online != null && online.isOnline()) {
+                    handler.removeStateEffectsGlow(online);
+                    online.setPlayerListName(online.getName());
+                }
+            }
+        }
+
         ConfigurationSection stateSec = config.getConfigurationSection("state effects");
         stateEffects = stateSec != null && stateSec.getBoolean("enabled", false);
+        tabPveFormat = null;
+        tabPvpFormat = null;
         Scoreboard board = Bukkit.getScoreboardManager() != null ? Bukkit.getScoreboardManager().getMainScoreboard() : null;
         if (board != null) {
             glowPvpTeam = board.getTeam("togglepvp.pvp");
@@ -341,19 +375,14 @@ public class TogglePvpModule extends SpotPlugin implements TabExecutor {
             if (data.getCombatCooldown().getRemaining().compareTo(combatCooldown) > 0) {
                 data.getCombatCooldown().setDuration(combatCooldown);
             }
+            if (stateEffects && data.getPlayer() != null && data.getPlayer().isOnline()) {
+                handler.onStateUpdate(data.getPlayer(), data.getPvp(), data.getPvp());
+            }
         }
     }
 
     private PotionEffectType resolvePotionType(String name) {
-        if (name == null) return null;
-        String upper = name.toUpperCase(Locale.ENGLISH);
-        return switch (upper) {
-            case "CONFUSION" -> PotionEffectType.NAUSEA;
-            case "SLOW" -> PotionEffectType.SLOWNESS;
-            case "SLOW_DIGGING" -> PotionEffectType.MINING_FATIGUE;
-            case "HARM", "INSTANT_DAMAGE" -> PotionEffectType.INSTANT_DAMAGE;
-            default -> PotionEffectType.getByName(upper);
-        };
+        return com.olziedev.potion.Potion.resolvePotionEffectType(name);
     }
 
     private ChatColor parseChatColor(String raw, ChatColor def) {

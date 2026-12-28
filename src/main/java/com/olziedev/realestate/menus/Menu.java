@@ -48,14 +48,7 @@ public abstract class Menu {
     public void kickBed(Player player) { // this is to stop people from opening menus in bed.
         Bukkit.getScheduler().runTask(manager.plugin.plugin, () -> {
             if (!player.isSleeping()) return;
-
-            GameMode currentGameMode = player.getGameMode();
-            double currentHealth = player.getHealth();
-            player.setGameMode(GameMode.SURVIVAL);
-            player.setHealth(20);
-            player.damage(1);
-            player.setGameMode(currentGameMode);
-            player.setHealth(currentHealth);
+            player.wakeup(false);
         });
     }
 
@@ -166,7 +159,14 @@ public abstract class Menu {
     public SkullMeta applyBasicSkull(ItemStack itemStack, ConfigurationSection section) {
         SkullMeta im = (SkullMeta) itemStack.getItemMeta();
         String owner = Configuration.getString(section, "owner");
-        if (!owner.isEmpty()) im.setOwner(owner);
+        if (!owner.isEmpty()) {
+            Player online = Bukkit.getPlayerExact(owner);
+            if (online != null) {
+                im.setOwningPlayer(online);
+            } else {
+                im.setOwningPlayer(Bukkit.getOfflinePlayer(owner));
+            }
+        }
 
         String texture = Configuration.getString(section, "texture");
         if (!texture.isEmpty()) {

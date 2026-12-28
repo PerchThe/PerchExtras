@@ -50,13 +50,18 @@ public abstract class EState {
         return this.claimID;
     }
 
-    public Claim getClaim() {
-        Claim claim = griefPrevention.getClaim(this.parentID);
-        if (claim == null) return null;
-        Claim subClaim = claim.children.stream().filter(x -> x.getID().equals(this.claimID)).findFirst().orElse(null);
-        if (subClaim != null) return subClaim;
+    public long getParentID() {
+        return this.parentID;
+    }
 
-        return claim;
+    public Claim getClaim() {
+        Claim parent = griefPrevention.getClaim(this.parentID);
+        if (parent == null) return null;
+        if (this.claimID == this.parentID) return parent;
+        return parent.children.stream()
+                .filter(x -> x.getID() != null && x.getID().equals(this.claimID))
+                .findFirst()
+                .orElse(null);
     }
 
     public Claim getParentClaim() {

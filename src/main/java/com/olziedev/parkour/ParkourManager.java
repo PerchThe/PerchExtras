@@ -49,6 +49,7 @@ public class ParkourManager {
     private final Set<Material> resetBlocks = new HashSet<>();
     private final Set<PotionEffectType> disabledPotionEffects = new HashSet<>();
     private final Set<UUID> restoringEffects = new HashSet<>();
+    private final Set<UUID> internalTeleports = new HashSet<>();
     private final Map<UUID, String> suppressedPlate = new HashMap<>();
     private final Map<UUID, Long> lastMissingCheckpointNotice = new HashMap<>();
     private final Map<UUID, PendingDeletion> pendingDeletions = new ConcurrentHashMap<>();
@@ -106,6 +107,8 @@ public class ParkourManager {
         for (String command : Configuration.getConfig().getStringList("settings.blocked-commands")) {
             blockedCommands.add(command.toLowerCase(Locale.ROOT));
         }
+        // Always block Essentials/common teleport & flight bypass aliases even if omitted from config
+        blockedCommands.addAll(List.of("ehome", "ejump", "tpyes", "etpaccept", "eback", "etop", "ewarp", "espawn", "etpa", "etpahere", "efly", "fly"));
     }
 
     private void loadResetBlocks() {
@@ -329,8 +332,20 @@ public class ParkourManager {
         PlayerProgress current = progress.get(player.getUniqueId());
         if (current != null && current.getParkourName().equalsIgnoreCase(course.getName())) return;
 
-        boolean hadFlight = player.getAllowFlight();
-        List<PotionEffect> capturedEffects = captureDisabledEffects(player);
+        boolean hadFlight;
+        List<PotionEffect> capturedEffects;
+        if (current != null) {
+            // Preserve original pre-parkour flight & potion state when switching directly between courses.
+            hadFlight = current.hadFlight();
+            capturedEffects = new ArrayList<>(current.getSavedEffects());
+            for (PotionEffect extra : captureDisabledEffects(player)) {
+                boolean present = capturedEffects.stream().anyMatch(e -> e.getType().equals(extra.getType()));
+                if (!present) capturedEffects.add(extra);
+            }
+        } else {
+            hadFlight = player.getAllowFlight();
+            capturedEffects = captureDisabledEffects(player);
+        }
         PlayerProgress fresh = new PlayerProgress(course.getName(), PlayerProgress.START, hadFlight, 0L, capturedEffects);
         fresh.startSession(System.currentTimeMillis());
         progress.put(player.getUniqueId(), fresh);
@@ -511,6 +526,7 @@ public class ParkourManager {
         if (course == null) {
             progress.remove(player.getUniqueId());
             persist(player.getUniqueId());
+            restoreAbilities(player, current);
             removeBossBar(player);
             return null;
         }
@@ -525,9 +541,27 @@ public class ParkourManager {
         if (location == null) return null;
 
         player.setFallDistance(0f);
-        player.teleport(location);
+        UUID id = player.getUniqueId();
+        internalTeleports.add(id);
+        try {
+            player.teleport(location);
+        } finally {
+            internalTeleports.remove(id);
+        }
         applyRestrictions(player);
         return toStart;
+    }
+
+    public boolean isInternalTeleport(UUID uuid) {
+        return internalTeleports.contains(uuid);
+    }
+
+    public void handleDeath(Player player) {
+        PlayerProgress current = progress.remove(player.getUniqueId());
+        if (current == null) return;
+        persist(player.getUniqueId());
+        removeBossBar(player);
+        // Do NOT restore pre-death potions or flight after death.
     }
 
     public void stop(Player player) {
@@ -620,8 +654,16 @@ public class ParkourManager {
 
     private void restoreAbilities(Player player, PlayerProgress finished) {
         GameMode mode = player.getGameMode();
-        if (finished.hadFlight() || mode == GameMode.CREATIVE || mode == GameMode.SPECTATOR) {
+        if (mode == GameMode.CREATIVE || mode == GameMode.SPECTATOR) {
             player.setAllowFlight(true);
+        } else if (finished.hadFlight()) {
+            boolean hasFlightPerm = player.hasPermission("essentials.fly")
+                    || player.hasPermission("ClaimFlight.fly")
+                    || player.hasPermission("ClaimFlight.bypass")
+                    || player.hasPermission("gpfly.bypass");
+            if (hasFlightPerm && com.olziedev.claimflight.PerchClaimFlight.canPlayerFlyAt(player, player.getLocation())) {
+                player.setAllowFlight(true);
+            }
         }
         List<PotionEffect> toRestore = finished.getSavedEffects();
         if (!toRestore.isEmpty()) {

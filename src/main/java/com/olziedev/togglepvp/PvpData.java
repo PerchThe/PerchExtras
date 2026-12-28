@@ -33,6 +33,7 @@ public class PvpData {
     private final Cooldown combatCooldown = new Cooldown();
     private final Cooldown messageCooldown = new Cooldown();
     private PvpState state = PvpState.UNSET;
+    private String lastAttackerName;
 
     public PvpData(TogglePvpModule module, Player player) {
         this.module = Objects.requireNonNull(module);
@@ -66,6 +67,9 @@ public class PvpData {
 
     public Cooldown getCombatCooldown() { return combatCooldown; }
     public Cooldown getMessageCooldown() { return messageCooldown; }
+
+    public String getLastAttackerName() { return lastAttackerName; }
+    public void setLastAttackerName(String name) { this.lastAttackerName = name; }
 
     /**
      * Serializes as standard big-endian uncompressed NamedTag("", CompoundTag{version, state, combatCooldown}).

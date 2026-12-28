@@ -20,6 +20,7 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.block.BlockFace;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,6 +29,7 @@ public class Hatchturtleeggsfaster extends SpotPlugin implements Listener {
 
     private static Hatchturtleeggsfaster instance = null;
     private NamespacedKey pdcKey;
+    private BukkitTask eggTask;
 
     @Override
     public String getName() {
@@ -41,12 +43,15 @@ public class Hatchturtleeggsfaster extends SpotPlugin implements Listener {
 
         Bukkit.getPluginManager().registerEvents(this, this.plugin);
 
-        Bukkit.getScheduler().runTaskTimer(this.plugin, this::processLoadedEggs, 3000L, 3000L);
+        this.eggTask = Bukkit.getScheduler().runTaskTimer(this.plugin, this::processLoadedEggs, 3000L, 3000L);
     }
 
     @Override
     public void onDisable() {
-        Bukkit.getScheduler().cancelTasks(this.plugin);
+        if (this.eggTask != null) {
+            this.eggTask.cancel();
+            this.eggTask = null;
+        }
         instance = null;
     }
 

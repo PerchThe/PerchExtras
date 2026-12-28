@@ -84,8 +84,10 @@ public class Openblockedcontainers extends SpotPlugin implements Listener {
             if (isEnderChest) {
                 player.openInventory(player.getEnderChest());
                 player.playSound(block.getLocation(), Sound.BLOCK_ENDER_CHEST_OPEN, 1.0f, 1.0f);
-            } else if (block.getState() instanceof InventoryHolder) {
-                InventoryHolder holder = (InventoryHolder) block.getState();
+            } else if (block.getState() instanceof InventoryHolder holder) {
+                if (block.getState() instanceof org.bukkit.block.Lockable lockable && lockable.isLocked()) {
+                    return;
+                }
                 player.openInventory(holder.getInventory());
             }
         }
@@ -93,30 +95,26 @@ public class Openblockedcontainers extends SpotPlugin implements Listener {
 
     private boolean isOccluded(Block block, Material type, boolean isShulker) {
         if (isShulker) {
-            if (block.getBlockData() instanceof Directional) {
-                Directional dir = (Directional) block.getBlockData();
+            if (block.getBlockData() instanceof Directional dir) {
                 return !block.getRelative(dir.getFacing()).isPassable();
             }
             return false;
         }
 
         if (type == Material.ENDER_CHEST) {
-            return block.getRelative(BlockFace.UP).getType().isSolid();
+            return block.getRelative(BlockFace.UP).getType().isOccluding();
         }
 
-        if (block.getState() instanceof Chest) {
-            Chest chest = (Chest) block.getState();
-
-            if (chest.getInventory().getHolder() instanceof DoubleChest) {
-                DoubleChest doubleChest = (DoubleChest) chest.getInventory().getHolder();
+        if (block.getState() instanceof Chest chest) {
+            if (chest.getInventory().getHolder() instanceof DoubleChest doubleChest) {
                 InventoryHolder left = doubleChest.getLeftSide();
                 InventoryHolder right = doubleChest.getRightSide();
 
-                if (left instanceof Chest && ((Chest) left).getBlock().getRelative(BlockFace.UP).getType().isSolid()) return true;
-                if (right instanceof Chest && ((Chest) right).getBlock().getRelative(BlockFace.UP).getType().isSolid()) return true;
+                if (left instanceof Chest leftChest && leftChest.getBlock().getRelative(BlockFace.UP).getType().isOccluding()) return true;
+                if (right instanceof Chest rightChest && rightChest.getBlock().getRelative(BlockFace.UP).getType().isOccluding()) return true;
                 return false;
             } else {
-                return block.getRelative(BlockFace.UP).getType().isSolid();
+                return block.getRelative(BlockFace.UP).getType().isOccluding();
             }
         }
 
@@ -125,11 +123,11 @@ public class Openblockedcontainers extends SpotPlugin implements Listener {
             if (state instanceof InventoryHolder holder && holder.getInventory().getHolder() instanceof DoubleChest doubleChest) {
                 InventoryHolder left = doubleChest.getLeftSide();
                 InventoryHolder right = doubleChest.getRightSide();
-                if (left instanceof BlockState && ((BlockState) left).getBlock().getRelative(BlockFace.UP).getType().isSolid()) return true;
-                if (right instanceof BlockState && ((BlockState) right).getBlock().getRelative(BlockFace.UP).getType().isSolid()) return true;
+                if (left instanceof BlockState leftState && leftState.getBlock().getRelative(BlockFace.UP).getType().isOccluding()) return true;
+                if (right instanceof BlockState rightState && rightState.getBlock().getRelative(BlockFace.UP).getType().isOccluding()) return true;
                 return false;
             }
-            return block.getRelative(BlockFace.UP).getType().isSolid();
+            return block.getRelative(BlockFace.UP).getType().isOccluding();
         }
         return false;
     }
@@ -236,10 +234,11 @@ public class Openblockedcontainers extends SpotPlugin implements Listener {
                 // If they have a block inventory open (like a Shulker Box)
                 if (topInv != null && topInv.getLocation() != null) {
 
-                    // If the inventory they are looking at matches the block that was just broken/moved
-                    if (topInv.getLocation().getBlockX() == loc.getBlockX() &&
-                            topInv.getLocation().getBlockY() == loc.getBlockY() &&
-                            topInv.getLocation().getBlockZ() == loc.getBlockZ()) {
+                    if (topInv.getLocation().getWorld() != null
+                            && topInv.getLocation().getWorld().equals(loc.getWorld())
+                            && topInv.getLocation().getBlockX() == loc.getBlockX()
+                            && topInv.getLocation().getBlockY() == loc.getBlockY()
+                            && topInv.getLocation().getBlockZ() == loc.getBlockZ()) {
 
                         player.closeInventory();
                     }

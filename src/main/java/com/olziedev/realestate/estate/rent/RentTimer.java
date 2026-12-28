@@ -11,6 +11,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.scheduler.BukkitRunnable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -19,14 +20,26 @@ public class RentTimer extends BukkitRunnable {
     private final DatabaseManager manager = RealEstate.getDatabaseManager();
 
     @Override
-    @SuppressWarnings("all")
     public void run() {
+        if (RealEstate.getInstance() == null || manager == null) return;
         VaultAddon vaultAddon = RealEstate.getAddonManager().getAddon(VaultAddon.class);
-        for (EState states : manager.getEStates().values()) {
-            if (!(states instanceof RentingEstate)) continue;
+        for (EState states : new ArrayList<>(manager.getEStates().values())) {
+            if (!(states instanceof RentingEstate estate)) continue;
 
-            RentingEstate estate = (RentingEstate) states;
-            if (estate.getRenter() == null) continue;
+            UUID renterUuid = estate.getRenter();
+            if (renterUuid == null) continue;
+
+            if (estate.getClaim() == null) {
+                Location loc = estate.getSignLocation();
+                String location = loc != null && loc.getWorld() != null
+                        ? String.format("(%s) %s, %s, %s", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ())
+                        : "unknown";
+                manager.plugin.getLogger().error("Invalid Renting Location (Claim likely deleted/corrupt). Removing from DB to stop errors: " + location);
+                Utils.sortInventory(renterUuid);
+                Utils.sortInventory(estate.getOwner());
+                estate.remove();
+                continue;
+            }
 
             long now = System.currentTimeMillis();
             boolean onHold = estate.getActivatedFlags().contains(RentFlags.NICEMODE);
@@ -34,23 +47,19 @@ public class RentTimer extends BukkitRunnable {
             if (!onHold && now >= paidPrice) {
                 this.handleNextTime(vaultAddon, estate);
 
-                if (estate.getActivatedFlags().contains(RentFlags.RENEW) && vaultAddon.economy.has(Bukkit.getOfflinePlayer(estate.getRenter()), estate.getPrice()) && !estate.isCancelled()) {
+                if (estate.getActivatedFlags().contains(RentFlags.RENEW) && !estate.isCancelled() && estate.renewOneCycle(vaultAddon)) {
                     manager.plugin.getLogger().info("The rent has been renewed.");
-                    estate.setNextTime();
-                    estate.setPaidPrice(-1, estate.getRenter());
 
                     manager.getPlayer(estate.getOwner()).manageDismissMessage(Configuration.getConfig().getString("lang.rent-renewed")
                             .replace("%location%", Utils.locationString(estate.getSignLocation()))
-                            .replace("%player%", String.valueOf(Bukkit.getOfflinePlayer(estate.getRenter()).getName())), true);
+                            .replace("%player%", String.valueOf(Bukkit.getOfflinePlayer(renterUuid).getName())), true);
 
-                    manager.getPlayer(estate.getRenter()).manageDismissMessage(Configuration.getConfig().getString("lang.rent-renewed-other")
+                    manager.getPlayer(renterUuid).manageDismissMessage(Configuration.getConfig().getString("lang.rent-renewed-other")
                             .replace("%location%", Utils.locationString(estate.getSignLocation()))
                             .replace("%player%", String.valueOf(Bukkit.getOfflinePlayer(estate.getOwner()).getName())), true);
 
-                    Bukkit.getScheduler().runTask(RealEstate.getInstance().plugin, () -> {
-                        Utils.sortInventory(estate.getRenter());
-                        Utils.sortInventory(estate.getOwner());
-                    });
+                    Utils.sortInventory(renterUuid);
+                    Utils.sortInventory(estate.getOwner());
                     continue;
                 }
                 if (estate.getRentFlags().contains(RentFlags.NICEMODE)) {
@@ -59,48 +68,38 @@ public class RentTimer extends BukkitRunnable {
 
                     manager.getPlayer(estate.getOwner()).manageDismissMessage(Configuration.getConfig().getString("lang.rent-hold")
                             .replace("%location%", Utils.locationString(estate.getSignLocation()))
-                            .replace("%player%", String.valueOf(Bukkit.getOfflinePlayer(estate.getRenter()).getName())), true);
+                            .replace("%player%", String.valueOf(Bukkit.getOfflinePlayer(renterUuid).getName())), true);
 
-                    manager.getPlayer(estate.getRenter()).manageDismissMessage(Configuration.getConfig().getString("lang.rent-hold-other")
+                    manager.getPlayer(renterUuid).manageDismissMessage(Configuration.getConfig().getString("lang.rent-hold-other")
                             .replace("%location%", Utils.locationString(estate.getSignLocation()))
                             .replace("%player%", String.valueOf(Bukkit.getOfflinePlayer(estate.getOwner()).getName())), true);
 
-                    Bukkit.getScheduler().runTask(RealEstate.getInstance().plugin, () -> {
-                        Utils.sortInventory(estate.getRenter());
-                        Utils.sortInventory(estate.getOwner());
-                    });
+                    Utils.sortInventory(renterUuid);
+                    Utils.sortInventory(estate.getOwner());
                     continue;
                 }
                 manager.plugin.getLogger().info("The rent has been ended.");
 
                 manager.getPlayer(estate.getOwner()).manageMessage(Configuration.getConfig().getString("lang.rent-ended")
                         .replace("%location%", Utils.locationString(estate.getSignLocation()))
-                        .replace("%player%", String.valueOf(Bukkit.getOfflinePlayer(estate.getRenter()).getName())), true);
+                        .replace("%player%", String.valueOf(Bukkit.getOfflinePlayer(renterUuid).getName())), true);
 
-                manager.getPlayer(estate.getRenter()).manageMessage(Configuration.getConfig().getString("lang.rent-ended-other")
+                manager.getPlayer(renterUuid).manageMessage(Configuration.getConfig().getString("lang.rent-ended-other")
                         .replace("%location%", Utils.locationString(estate.getSignLocation()))
                         .replace("%player%", String.valueOf(Bukkit.getOfflinePlayer(estate.getOwner()).getName())), true);
 
-                // they've gone over.
-
-                Bukkit.getScheduler().runTask(RealEstate.getInstance().plugin, () -> {
-                    Utils.sortInventory(estate.getRenter());
-                    Utils.sortInventory(estate.getOwner());
-                    try {
-                        // Try to reset the renter logic
-                        estate.setRenter(-1, null, null);
-                    } catch (Exception e) {
-                        // If this fails (e.g. NullPointerException because the Claim was deleted), we handle it here.
-                        Location loc = estate.getSignLocation();
-                        String location = String.format("(%s) %s, %s, %s", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
-
-                        manager.plugin.getLogger().error("Invalid Renting Location (Claim likely deleted/corrupt). Removing from DB to stop errors: " +  location);
-
-                        // FIX: Remove the corrupt estate so it stops crashing the task
-                        estate.remove();
-                    }
-                    // FIX: Removed the second unsafe call to estate.setRenter(...) that was here
-                });
+                Utils.sortInventory(renterUuid);
+                Utils.sortInventory(estate.getOwner());
+                try {
+                    estate.setRenter(-1, null, null);
+                } catch (Exception e) {
+                    Location loc = estate.getSignLocation();
+                    String location = loc != null && loc.getWorld() != null
+                            ? String.format("(%s) %s, %s, %s", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ())
+                            : "unknown";
+                    manager.plugin.getLogger().error("Invalid Renting Location (Claim likely deleted/corrupt). Removing from DB to stop errors: " + location);
+                    estate.remove();
+                }
                 continue;
             }
             if (estate.isRenterOfflineTooLong(now)) {
@@ -111,7 +110,7 @@ public class RentTimer extends BukkitRunnable {
 
             this.handleNextTime(vaultAddon, estate);
             if (estate.getTimesPaid() == 1) {
-                EStatePlayer eStatePlayer = manager.getPlayer(estate.getRenter());
+                EStatePlayer eStatePlayer = manager.getPlayer(renterUuid);
                 List<Long> reminders = eStatePlayer.getReminders();
                 if (!reminders.contains(estate.getClaimID())) {
                     reminders.add(estate.getClaimID());
@@ -128,41 +127,41 @@ public class RentTimer extends BukkitRunnable {
     }
 
     private void handleNextTime(VaultAddon vaultAddon, RentingEstate estate) {
-        vaultAddon.economy.depositPlayer(Bukkit.getOfflinePlayer(estate.getOwner()), estate.getPrice());
+        if (vaultAddon != null && vaultAddon.economyEnabled()) {
+            vaultAddon.economy.depositPlayer(Bukkit.getOfflinePlayer(estate.getOwner()), estate.getPrice());
+        }
         manager.plugin.getLogger().info("Giving back the money to the owner of the claim, cycle just reached the end.");
     }
 
     private void endOfflineRent(RentingEstate estate) {
         UUID renter = estate.getRenter();
+        if (renter == null || !estate.isRenterOfflineTooLong(System.currentTimeMillis())) return;
         int offlineDays = estate.getOfflineDays();
-        Bukkit.getScheduler().runTask(RealEstate.getInstance().plugin, () -> {
-            if (!renter.equals(estate.getRenter()) || !estate.isRenterOfflineTooLong(System.currentTimeMillis())) return;
 
-            String renterName = String.valueOf(Bukkit.getOfflinePlayer(renter).getName());
-            String ownerName = String.valueOf(Bukkit.getOfflinePlayer(estate.getOwner()).getName());
-            estate.setRenter(-1, null, null);
+        String renterName = String.valueOf(Bukkit.getOfflinePlayer(renter).getName());
+        String ownerName = String.valueOf(Bukkit.getOfflinePlayer(estate.getOwner()).getName());
+        estate.setRenter(-1, null, null);
 
-            manager.getPlayer(estate.getOwner()).manageMessage(Configuration.getString(
-                            Configuration.getConfig(),
-                            "lang.rent-ended-offline",
-                            "&a%player%'s rent at %location% ended because they were offline for %days% days."
-                    )
-                    .replace("%player%", renterName)
-                    .replace("%location%", Utils.locationString(estate.getSignLocation()))
-                    .replace("%days%", String.valueOf(offlineDays)), true);
+        manager.getPlayer(estate.getOwner()).manageMessage(Configuration.getString(
+                        Configuration.getConfig(),
+                        "lang.rent-ended-offline",
+                        "&a%player%'s rent at %location% ended because they were offline for %days% days."
+                )
+                .replace("%player%", renterName)
+                .replace("%location%", Utils.locationString(estate.getSignLocation()))
+                .replace("%days%", String.valueOf(offlineDays)), true);
 
-            manager.getPlayer(renter).manageMessage(Configuration.getString(
-                            Configuration.getConfig(),
-                            "lang.rent-ended-offline-other",
-                            "&cYour rent with %player% ended because you were offline for %days% days."
-                    )
-                    .replace("%player%", ownerName)
-                    .replace("%location%", Utils.locationString(estate.getSignLocation()))
-                    .replace("%days%", String.valueOf(offlineDays)), true);
+        manager.getPlayer(renter).manageMessage(Configuration.getString(
+                        Configuration.getConfig(),
+                        "lang.rent-ended-offline-other",
+                        "&cYour rent with %player% ended because you were offline for %days% days."
+                )
+                .replace("%player%", ownerName)
+                .replace("%location%", Utils.locationString(estate.getSignLocation()))
+                .replace("%days%", String.valueOf(offlineDays)), true);
 
-            Utils.sortInventory(renter);
-            Utils.sortInventory(estate.getOwner());
-            manager.plugin.getLogger().info("Ended " + renterName + "'s rent after " + offlineDays + " offline days.");
-        });
+        Utils.sortInventory(renter);
+        Utils.sortInventory(estate.getOwner());
+        manager.plugin.getLogger().info("Ended " + renterName + "'s rent after " + offlineDays + " offline days.");
     }
 }

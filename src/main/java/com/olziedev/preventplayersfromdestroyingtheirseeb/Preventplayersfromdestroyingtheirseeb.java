@@ -5,6 +5,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Sound;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -196,49 +197,14 @@ public class Preventplayersfromdestroyingtheirseeb extends SpotPlugin implements
                 ? player.getInventory().getItemInOffHand()
                 : player.getInventory().getItemInMainHand();
 
+        // Strictly check ONLY the hand actually pouring the bucket — never fall back to the other hand.
         if (!isInfiniteWaterBucket(held)) {
-            EquipmentSlot otherHand = usedHand == EquipmentSlot.OFF_HAND
-                    ? EquipmentSlot.HAND
-                    : EquipmentSlot.OFF_HAND;
-            ItemStack other = otherHand == EquipmentSlot.OFF_HAND
-                    ? player.getInventory().getItemInOffHand()
-                    : player.getInventory().getItemInMainHand();
-            if (!isInfiniteWaterBucket(other)) {
-                if (held.hasItemMeta()) {
-                    this.plugin.getLogger().info("[InfiniteBucket] Ignored custom water bucket: enchants="
-                            + held.getEnchantments() + " lore=" + held.getItemMeta().getLore());
-                }
-                return;
-            }
-            usedHand = otherHand;
-            held = other;
+            return;
         }
 
-        final ItemStack infiniteBucket = held.clone();
-        final EquipmentSlot finalHand = usedHand;
-        final int heldSlot = player.getInventory().getHeldItemSlot();
-
+        ItemStack infiniteBucket = held.clone();
+        infiniteBucket.setAmount(1);
         event.setItemStack(infiniteBucket);
-
-        // 1-tick safety net in case anything overrides setItemStack
-        Bukkit.getScheduler().runTask(this.plugin, () -> {
-            if (!player.isOnline()) {
-                return;
-            }
-            if (finalHand == EquipmentSlot.OFF_HAND) {
-                ItemStack current = player.getInventory().getItemInOffHand();
-                if (current.getType() == Material.BUCKET) {
-                    player.getInventory().setItemInOffHand(infiniteBucket);
-                    player.updateInventory();
-                }
-            } else {
-                ItemStack current = player.getInventory().getItem(heldSlot);
-                if (current != null && current.getType() == Material.BUCKET) {
-                    player.getInventory().setItem(heldSlot, infiniteBucket);
-                    player.updateInventory();
-                }
-            }
-        });
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -246,46 +212,35 @@ public class Preventplayersfromdestroyingtheirseeb extends SpotPlugin implements
         if (event.getReason() != CauldronLevelChangeEvent.ChangeReason.BUCKET_EMPTY) {
             return;
         }
-        if (!(event.getEntity() instanceof Player)) {
+        if (!(event.getEntity() instanceof Player player)) {
+            return;
+        }
+        if (event.getNewState().getType() != Material.WATER_CAULDRON) {
             return;
         }
 
-        Player player = (Player) event.getEntity();
         ItemStack main = player.getInventory().getItemInMainHand();
         ItemStack off = player.getInventory().getItemInOffHand();
 
-        final EquipmentSlot usedHand;
-        final ItemStack infiniteBucket;
-        final int heldSlot = player.getInventory().getHeldItemSlot();
-
-        if (isInfiniteWaterBucket(main)) {
-            usedHand = EquipmentSlot.HAND;
-            infiniteBucket = main.clone();
-        } else if (isInfiniteWaterBucket(off)) {
-            usedHand = EquipmentSlot.OFF_HAND;
-            infiniteBucket = off.clone();
+        // Vanilla always uses main hand first when main hand holds a water bucket.
+        boolean usedInfiniteBucket;
+        if (main.getType() == Material.WATER_BUCKET) {
+            usedInfiniteBucket = isInfiniteWaterBucket(main);
+        } else if (off.getType() == Material.WATER_BUCKET) {
+            usedInfiniteBucket = isInfiniteWaterBucket(off);
         } else {
             return;
         }
 
-        Bukkit.getScheduler().runTask(this.plugin, () -> {
-            if (!player.isOnline()) {
-                return;
-            }
-            if (usedHand == EquipmentSlot.HAND) {
-                ItemStack current = player.getInventory().getItem(heldSlot);
-                if (current != null && current.getType() == Material.BUCKET) {
-                    player.getInventory().setItem(heldSlot, infiniteBucket);
-                    player.updateInventory();
-                }
-            } else {
-                ItemStack current = player.getInventory().getItemInOffHand();
-                if (current.getType() == Material.BUCKET) {
-                    player.getInventory().setItemInOffHand(infiniteBucket);
-                    player.updateInventory();
-                }
-            }
-        });
+        if (!usedInfiniteBucket) {
+            return;
+        }
+
+        // Apply the filled cauldron state directly and cancel the event so vanilla never consumes the bucket
+        // (eliminates any 1-tick slot-swap duplication window while preserving legitimate infinite bucket behavior).
+        event.setCancelled(true);
+        event.getNewState().update(true);
+        event.getBlock().getWorld().playSound(event.getBlock().getLocation().add(0.5, 0.5, 0.5), Sound.ITEM_BUCKET_EMPTY, 1.0f, 1.0f);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)

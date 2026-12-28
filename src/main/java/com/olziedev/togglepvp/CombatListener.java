@@ -112,17 +112,17 @@ public class CombatListener implements Listener {
             dmgr = p;
             msg = module.sendNonMeleeMessages;
             knockback = false;
-        } else if (dmgr instanceof LightningStrike) {
-            Entity vic = e.getEntity();
-            if (module.protectAnimals && vic instanceof Tameable tame) {
-                if (!tame.isTamed() || !(tame.getOwner() instanceof OfflinePlayer owner)) return;
-                if (owner.isOnline() && owner instanceof Player p) vic = p;
-            } else if (!(vic instanceof Player)) {
+        } else if (dmgr instanceof LightningStrike lightning) {
+            // Only treat player-caused lightning (e.g. Channeling trident) as PvP; natural thunderstorms remain normal.
+            Player causingPlayer = lightning.getCausingPlayer();
+            if (causingPlayer == null) {
                 return;
             }
-            if (handler.isPvpAllowed(vic)) return;
+            if (!handler.handle(causingPlayer, e.getEntity(), module.sendNonMeleeMessages, false, e.getCause())) {
+                return;
+            }
             e.setCancelled(true);
-            Block center = vic.getLocation().getBlock();
+            Block center = e.getEntity().getLocation().getBlock();
             for (int x = -1; x <= 1; x++) {
                 for (int y = -1; y <= 1; y++) {
                     for (int z = -1; z <= 1; z++) {
@@ -288,12 +288,12 @@ public class CombatListener implements Listener {
         }
     }
 
-    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
-    public void onEntTeleport(EntityTeleportEvent e) {
-        if (e.getEntity() instanceof Player p && e.getTo() != null && e.getFrom().getWorld() != e.getTo().getWorld()) {
-            if (handler.getForcedPvpState(e.getTo()).isSet()) {
-                module.sendMessage(p, module.msgForcePvpEnabled);
-            }
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPlayerTeleport(PlayerTeleportEvent e) {
+        if (e.getTo() == null || e.getFrom().getWorld() == e.getTo().getWorld()) return;
+        PvpState forced = handler.getForcedPvpState(e.getTo());
+        if (forced.isSet()) {
+            module.sendMessage(e.getPlayer(), forced.isEnabled() ? module.msgForcePvpEnabled : module.msgForcePvpDisabled);
         }
     }
 
@@ -314,9 +314,23 @@ public class CombatListener implements Listener {
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onPlayerCommandPreprocess(PlayerCommandPreprocessEvent e) {
         PvpData state = handler.getData(e.getPlayer());
-        if (!state.getCombatCooldown().hasExpired()
-                && module.combatBlockedCmds.contains(e.getMessage().toLowerCase(Locale.ENGLISH))
-                && !e.getPlayer().hasPermission(module.permCmdBypass)) {
+        if (state.getCombatCooldown().hasExpired() || e.getPlayer().hasPermission(module.permCmdBypass)) {
+            return;
+        }
+        String raw = e.getMessage();
+        if (raw == null || raw.length() <= 1) return;
+        String baseCmd = raw.substring(1).split("\\s+")[0].toLowerCase(Locale.ENGLISH);
+        int colon = baseCmd.indexOf(':');
+        if (colon >= 0) baseCmd = baseCmd.substring(colon + 1);
+
+        boolean blocked = module.combatBlockedCmds.contains(baseCmd);
+        if (!blocked) {
+            org.bukkit.command.PluginCommand pc = Bukkit.getPluginCommand(baseCmd);
+            if (pc != null && module.combatBlockedCmds.contains(pc.getName().toLowerCase(Locale.ENGLISH))) {
+                blocked = true;
+            }
+        }
+        if (blocked) {
             e.setCancelled(true);
             module.sendMessage(e.getPlayer(), module.msgCombatBlockedCmd);
         }
@@ -335,8 +349,21 @@ public class CombatListener implements Listener {
         if (module.killCombatLoggers && !data.getCombatCooldown().hasExpired()) {
             data.getCombatCooldown().expire();
             if (!e.getPlayer().isDead()) {
-                Entity last = e.getPlayer().getLastDamageCause() != null ? e.getPlayer().getLastDamageCause().getEntity() : null;
-                String lastAttacker = last != null ? last.getName() : "?";
+                String lastAttacker = data.getLastAttackerName();
+                if (lastAttacker == null) {
+                    EntityDamageEvent lastCause = e.getPlayer().getLastDamageCause();
+                    if (lastCause instanceof EntityDamageByEntityEvent edbe) {
+                        Entity d = edbe.getDamager();
+                        if (d instanceof Projectile proj && proj.getShooter() instanceof Entity shooter) {
+                            d = shooter;
+                        }
+                        lastAttacker = d.getName();
+                    } else if (e.getPlayer().getKiller() != null) {
+                        lastAttacker = e.getPlayer().getKiller().getName();
+                    } else {
+                        lastAttacker = "?";
+                    }
+                }
                 module.broadcastMessage(e.getPlayer(), module.msgCombatLogKilled, "%logger%", e.getPlayer().getName(), "%last_attacker%", lastAttacker);
                 e.getPlayer().setHealth(0.0);
             }

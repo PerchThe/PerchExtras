@@ -1,7 +1,9 @@
 package com.olziedev.purpurextras.modules;
 
 import com.destroystokyo.paper.event.entity.EntityZapEvent;
+import com.olziedev.purpurextras.PurpurExtras;
 import com.olziedev.purpurextras.entiddy.Entiddy;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Entity;
@@ -12,27 +14,23 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
-import com.olziedev.purpurextras.PurpurExtras;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
 import static com.olziedev.purpurextras.util.EntityStatePreserverUtil.preserveEntityState;
 
 /**
- * If enabled, entities with type on the left will be transformed into entity of type on the right.
- * This overrides vanilla transformations. Vanilla mob ids are used to identify mobs.
- * There are also special cases:
- * <p>
- * `killer_bunny` - a killer bunny
- * `jeb_sheep` - rainbow sheep
- * `johhny` - vindicator aggressive to most mobs
- * `toast` - special variant of rabbit
+ * If enabled, transforms mobs struck by lightning (with dedup guard so Zap + Damage never double-spawn/dupe gear).
  */
 public class LightningTransformsMobsModule implements PurpurExtrasModule, Listener {
 
     private final HashMap<String, Object> entities = new HashMap<>();
+    private final Set<UUID> transformedRecently = new HashSet<>();
     private final boolean preserveMobStateOnLightningTransformation;
 
     protected LightningTransformsMobsModule() {
@@ -44,7 +42,9 @@ public class LightningTransformsMobsModule implements PurpurExtrasModule, Listen
         HashMap<String, String> lightningTransformEntities = new HashMap<>();
         for (String key : section.getKeys(false)) {
             String value = section.getString(key);
-            lightningTransformEntities.put(key, value);
+            if (value != null) {
+                lightningTransformEntities.put(key, value);
+            }
         }
         for (Map.Entry<String, String> entry : lightningTransformEntities.entrySet()) {
             getEntityTypeOrSpecial(entry.getKey(), entry.getValue());
@@ -53,7 +53,6 @@ public class LightningTransformsMobsModule implements PurpurExtrasModule, Listen
 
     @Override
     public void enable() {
-        PurpurExtras plugin = PurpurExtras.getInstance();
         PurpurExtras.registerListener(this);
     }
 
@@ -63,46 +62,50 @@ public class LightningTransformsMobsModule implements PurpurExtrasModule, Listen
         return PurpurExtras.getPurpurConfig().getBoolean("settings.lightning-transforms-entities.enabled", false);
     }
 
+    private boolean transformOnce(LivingEntity livingEntity, Object targetEntity) {
+        if (targetEntity == null || livingEntity.isDead() || !livingEntity.isValid()) return false;
+        UUID id = livingEntity.getUniqueId();
+        if (!transformedRecently.add(id)) return false;
+        Bukkit.getScheduler().runTaskLater(PurpurExtras.getPlugin(), () -> transformedRecently.remove(id), 5L);
+
+        Location location = livingEntity.getLocation();
+        Entity spawnedEntity = spawnEntity(targetEntity, location);
+        if (preserveMobStateOnLightningTransformation && spawnedEntity instanceof LivingEntity newEntity) {
+            preserveEntityState(livingEntity, newEntity);
+        }
+        livingEntity.remove();
+        return true;
+    }
+
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onLightningStrike(EntityDamageByEntityEvent event) {
         if (!event.getDamager().getType().equals(EntityType.LIGHTNING_BOLT)) return;
         Entity entity = event.getEntity();
         if (!(entity instanceof LivingEntity livingEntity)) return;
+        if (entity.isDead() || !entity.isValid() || transformedRecently.contains(entity.getUniqueId())) {
+            event.setCancelled(true);
+            return;
+        }
         if (entity.getEntitySpawnReason().equals(CreatureSpawnEvent.SpawnReason.LIGHTNING)) {
             event.setCancelled(true);
             return;
         }
-        Location location = entity.getLocation();
         Entiddy specialEntity = Entiddy.fromEntity(livingEntity);
-        Object targetEntity = null;
-        String entityKey = null;
-        if (specialEntity != null) {
-            entityKey = specialEntity.entiddy().toString().toLowerCase(Locale.ROOT);
-            targetEntity = entities.get(entityKey);
-        } else {
-            entityKey = entity.getType().getKey().getKey();
-            targetEntity = entities.get(entityKey);
-        }
+        Object targetEntity = specialEntity != null
+                ? entities.get(specialEntity.entiddy().toString().toLowerCase(Locale.ROOT))
+                : entities.get(entity.getType().getKey().getKey());
         if (targetEntity == null) return;
         event.setCancelled(true);
-        Entity spawnedEntity = spawnEntity(targetEntity, location);
-        // Preserve entity state before it is removed
-        if (preserveMobStateOnLightningTransformation && spawnedEntity instanceof LivingEntity newEntity) {
-            preserveEntityState(livingEntity, newEntity);
-        }
-
-        entity.remove();
+        transformOnce(livingEntity, targetEntity);
     }
 
     private Entity spawnEntity(Object entity, Location location) {
-        Entity spawnedEntity = null;
         if (entity instanceof EntityType entityType) {
-            spawnedEntity = location.getWorld().spawnEntity(location, entityType, CreatureSpawnEvent.SpawnReason.LIGHTNING);
+            return location.getWorld().spawnEntity(location, entityType, CreatureSpawnEvent.SpawnReason.LIGHTNING);
         } else if (entity instanceof Entiddy entiddy) {
-            spawnedEntity = entiddy.entiddy().spawn(location, CreatureSpawnEvent.SpawnReason.LIGHTNING);
+            return entiddy.entiddy().spawn(location, CreatureSpawnEvent.SpawnReason.LIGHTNING);
         }
-
-        return spawnedEntity;
+        return null;
     }
 
     private void getEntityTypeOrSpecial(String key, String value) {
@@ -112,7 +115,7 @@ public class LightningTransformsMobsModule implements PurpurExtrasModule, Listen
             if (!entityType.isSpawnable()) continue;
             String entityKey = entityType.getKey().getKey();
             if (entityKey.equals(key.toLowerCase(Locale.ROOT))) {
-                sourceKey = key;
+                sourceKey = entityKey;
             }
             if (entityKey.equals(value.toLowerCase(Locale.ROOT))) {
                 goal = entityType;
@@ -121,17 +124,17 @@ public class LightningTransformsMobsModule implements PurpurExtrasModule, Listen
         if (sourceKey == null) {
             try {
                 Entiddy.valueOf(key.toUpperCase(Locale.ROOT));
-                sourceKey = key;
-            } catch (IllegalArgumentException ignored) {
-            }
+                sourceKey = key.toLowerCase(Locale.ROOT);
+            } catch (IllegalArgumentException ignored) {}
         }
         if (goal == null) {
             try {
                 goal = Entiddy.valueOf(value.toUpperCase(Locale.ROOT));
-            } catch (IllegalArgumentException ignored) {
-            }
+            } catch (IllegalArgumentException ignored) {}
         }
-        entities.put(sourceKey, goal);
+        if (sourceKey != null && goal != null) {
+            entities.put(sourceKey, goal);
+        }
     }
 
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
@@ -139,37 +142,24 @@ public class LightningTransformsMobsModule implements PurpurExtrasModule, Listen
         if (event.getBolt().isEffect()) return;
         Entity entity = event.getEntity();
         if (!(entity instanceof LivingEntity livingEntity)) return;
+        if (entity.isDead() || !entity.isValid() || transformedRecently.contains(entity.getUniqueId())) {
+            event.setCancelled(true);
+            return;
+        }
         if (entity.getEntitySpawnReason().equals(CreatureSpawnEvent.SpawnReason.LIGHTNING)) {
             event.setCancelled(true);
             return;
         }
-        Location location = entity.getLocation();
         Entiddy specialEntity = Entiddy.fromEntity(livingEntity);
-        if (specialEntity != null) {
-            event.setCancelled(true);
-            String specialEntityKey = specialEntity.entiddy().toString().toLowerCase(Locale.ROOT);
-            Object targetEntity = entities.get(specialEntityKey);
-            Entity spawnedEntity = spawnEntity(targetEntity, location);
-            if (preserveMobStateOnLightningTransformation && spawnedEntity instanceof LivingEntity newEntity) {
-                preserveEntityState(livingEntity, newEntity);
-            }
-            // Remove old entity after preserving the state
-            entity.remove();
-            return;
-        }
-        Object targetEntity = entities.get(entity.getType().getKey().getKey());
+        Object targetEntity = specialEntity != null
+                ? entities.get(specialEntity.entiddy().toString().toLowerCase(Locale.ROOT))
+                : entities.get(entity.getType().getKey().getKey());
         if (targetEntity == null) {
             livingEntity.damage(5, event.getBolt());
             event.setCancelled(true);
             return;
         }
-        Entity spawnedEntity = spawnEntity(targetEntity, location);
-        if(preserveMobStateOnLightningTransformation && spawnedEntity instanceof  LivingEntity newEntity) {
-            preserveEntityState(livingEntity,  newEntity);
-        }
-        // Remove old entity after transformation
-        entity.remove();
         event.setCancelled(true);
+        transformOnce(livingEntity, targetEntity);
     }
-
 }

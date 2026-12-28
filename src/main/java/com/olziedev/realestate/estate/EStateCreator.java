@@ -15,6 +15,8 @@ import org.bukkit.Location;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
 import org.bukkit.block.Sign;
+import org.bukkit.block.sign.Side;
+import org.bukkit.block.sign.SignSide;
 import org.bukkit.entity.Player;
 
 import java.sql.Connection;
@@ -206,24 +208,27 @@ public class EStateCreator {
 
     private void update(Block block, EState eState) {
         BlockState blockState = block.getState();
-        if (!(blockState instanceof Sign)) return;
+        if (!(blockState instanceof Sign sign)) return;
 
-        Sign sign = (Sign) blockState;
-        int width = eState.getClaim().getWidth();
+        me.ryanhamshire.GriefPrevention.Claim claim = eState.getClaim();
+        if (claim == null) return;
+        int width = claim.getWidth();
+        SignSide front = sign.getSide(Side.FRONT);
         String formattedFlags = this.rentFlags == null ? "" : this.rentFlags.stream().map(flag -> {
             if (flag == RentFlags.MAXTIME && this.maxTimeRule != null) {
                 return flag.getDisplay() + " " + Utils.formatTime(this.maxTimeRule.millis() / 1000).trim();
             }
             return flag.getDisplay();
         }).collect(Collectors.joining(", "));
-        for (int i = 0; i < finishedLines.size(); i++) {
-            sign.setLine(i, finishedLines.get(i)
+        for (int i = 0; i < Math.min(4, finishedLines.size()); i++) {
+            front.setLine(i, finishedLines.get(i)
                     .replace("%player%", this.player.getName())
                     .replace("%price%", Utils.formatNumber(this.price))
                     .replace("%size%", Utils.formatNumber(width) + "x" + Utils.formatNumber(width))
                     .replace("%flags%", formattedFlags)
                     .replace("%time%", Utils.formatTime(this.time / 1000)));
         }
+        sign.setWaxed(true);
         sign.update();
     }
 

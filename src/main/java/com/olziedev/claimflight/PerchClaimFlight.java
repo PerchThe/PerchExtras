@@ -35,6 +35,8 @@ import java.util.*;
  */
 public class PerchClaimFlight extends SpotPlugin implements Listener, CommandExecutor {
 
+    private static volatile PerchClaimFlight instance;
+
     private File configFile;
     private YamlConfiguration config;
 
@@ -69,6 +71,7 @@ public class PerchClaimFlight extends SpotPlugin implements Listener, CommandExe
 
     @Override
     public void onEnable() {
+        instance = this;
         if (!Bukkit.getPluginManager().isPluginEnabled("GriefPrevention")) {
             getLogger().warn("GriefPrevention not enabled; ClaimFlight module inactive.");
             return;
@@ -83,6 +86,7 @@ public class PerchClaimFlight extends SpotPlugin implements Listener, CommandExe
 
     @Override
     public void onDisable() {
+        instance = null;
         if (flyListener != null) {
             HandlerList.unregisterAll(flyListener);
             flyListener = null;
@@ -214,14 +218,51 @@ public class PerchClaimFlight extends SpotPlugin implements Listener, CommandExe
         return hasPerm;
     }
 
-    @EventHandler
+    public static boolean canPlayerFlyAt(Player player, Location loc) {
+        if (isDoingParkour(player)) return false;
+        if (isBlockedByNoFlightFlag(loc)) return false;
+        PerchClaimFlight mod = instance;
+        if (mod == null) return true;
+        return mod.canBypass(player) || mod.isAllowedToFly(loc, player);
+    }
+
+    private static boolean isDoingParkour(Player player) {
+        com.olziedev.parkour.Parkour parkour = com.olziedev.parkour.Parkour.getInstance();
+        return parkour != null && parkour.getManager() != null && parkour.getManager().isDoingParkour(player.getUniqueId());
+    }
+
+    private static boolean isBlockedByNoFlightFlag(Location loc) {
+        if (loc == null || loc.getWorld() == null) return false;
+        if (!Bukkit.getPluginManager().isPluginEnabled("GPFlags")) return false;
+        try {
+            Class<?> gpFlagsClass = Class.forName("me.ryanhamshire.GPFlags.GPFlags");
+            Object gpFlags = gpFlagsClass.getMethod("getInstance").invoke(null);
+            if (gpFlags == null) return false;
+            Object flagManager = gpFlagsClass.getMethod("getFlagManager").invoke(gpFlags);
+            if (flagManager == null) return false;
+            Claim claim = GriefPrevention.instance != null ? GriefPrevention.instance.dataStore.getClaimAt(loc, false, null) : null;
+            Object flag = flagManager.getClass()
+                    .getMethod("getEffectiveFlag", Location.class, String.class, Claim.class)
+                    .invoke(flagManager, loc, "NoFlight", claim);
+            return flag != null;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
     public void onTeleport(PlayerTeleportEvent event) {
+        if (event.getTo() == null) return;
         Player player = event.getPlayer();
         UUID id = player.getUniqueId();
         if (canBypass(player)) return;
-        if (!player.isFlying() && !player.getAllowFlight()) return;
+        if (isDoingParkour(player)) {
+            autoPausedFlight.remove(id);
+            return;
+        }
 
         if (!isAllowedToFly(event.getTo(), player)) {
+            if (!player.isFlying() && !player.getAllowFlight()) return;
             if (player.getAllowFlight()) {
                 autoPausedFlight.add(id);
             }
@@ -230,12 +271,16 @@ public class PerchClaimFlight extends SpotPlugin implements Listener, CommandExe
             justLostFlight.add(id);
             player.sendMessage(configNotAllowed);
         } else if (autoResumeFlight && autoPausedFlight.remove(id)) {
-            player.setAllowFlight(true);
-            player.setFlying(true);
+            if (!isBlockedByNoFlightFlag(event.getTo())) {
+                player.setAllowFlight(true);
+                if (!player.isOnGround()) {
+                    player.setFlying(true);
+                }
+            }
         }
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void onMove(PlayerMoveEvent event) {
         if (event.getTo() == null) return;
         if (event.getFrom().getBlockX() == event.getTo().getBlockX()
@@ -246,6 +291,10 @@ public class PerchClaimFlight extends SpotPlugin implements Listener, CommandExe
         Player player = event.getPlayer();
         UUID id = player.getUniqueId();
         if (canBypass(player)) return;
+        if (isDoingParkour(player)) {
+            autoPausedFlight.remove(id);
+            return;
+        }
 
         if (!isAllowedToFly(event.getTo(), player)) {
             if (!player.isFlying() && !player.getAllowFlight()) return;
@@ -273,8 +322,12 @@ public class PerchClaimFlight extends SpotPlugin implements Listener, CommandExe
         } else {
             lastDisabledMsgAt.remove(id);
             if (autoResumeFlight && autoPausedFlight.remove(id)) {
-                player.setAllowFlight(true);
-                player.setFlying(true);
+                if (!isBlockedByNoFlightFlag(event.getTo())) {
+                    player.setAllowFlight(true);
+                    if (!player.isOnGround()) {
+                        player.setFlying(true);
+                    }
+                }
             }
         }
     }
@@ -313,6 +366,9 @@ public class PerchClaimFlight extends SpotPlugin implements Listener, CommandExe
     }
 
     public boolean isAllowedToFly(Location to, Player player) {
+        if (to == null) return false;
+        if (isDoingParkour(player)) return false;
+        if (isBlockedByNoFlightFlag(to)) return false;
         if (permissionRequired) {
             boolean hasFlyPerm = lastPermCheck.containsKey(player.getUniqueId())
                     ? flyPermCache.getOrDefault(player.getUniqueId(), false)

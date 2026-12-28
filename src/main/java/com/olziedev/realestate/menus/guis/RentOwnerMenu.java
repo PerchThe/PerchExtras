@@ -33,25 +33,46 @@ public class RentOwnerMenu extends Menu {
             if (eState == null) return true;
 
             ConfigurationSection section = this.getSection().getConfigurationSection("clickable-items");
+            java.util.UUID renterUuid = eState.getRenter();
+            if (renterUuid == null) {
+                player.closeInventory();
+                return true;
+            }
             if (event.getSlot() == section.getInt("cancel.slot", -1)) {
-                float value = ((float) eState.getPrice() / (eState.getTime() / 1000f));
-                double amount = (int) TimeUnit.MILLISECONDS.toSeconds((new Date().getTime() - (eState.getNextTime() - eState.getTime()))) * value;
+                long now = System.currentTimeMillis();
+                long cycleMillis = eState.getTime();
+                long timesPaid = eState.getTimesPaid();
+                long remainingMillis = Math.max(0L, eState.getPaidPrice() - now);
+                double maxPrepaid = java.math.BigDecimal.valueOf(Math.max(0L, timesPaid))
+                        .multiply(java.math.BigDecimal.valueOf(eState.getPrice()))
+                        .doubleValue();
+                double refund = 0.0;
+                if (cycleMillis > 0 && remainingMillis > 0 && maxPrepaid > 0) {
+                    double prorated = ((double) remainingMillis / (double) cycleMillis) * (double) eState.getPrice();
+                    refund = Math.min(prorated, maxPrepaid);
+                }
+                double ownerEarned = Math.max(0.0, Math.min((double) eState.getPrice(), maxPrepaid - refund));
                 VaultAddon vaultAddon = RealEstate.getAddonManager().getAddon(VaultAddon.class);
                 if (vaultAddon.economyEnabled()) {
-                    vaultAddon.economy.depositPlayer(Bukkit.getOfflinePlayer(eState.getRenter()), amount);
+                    if (refund > 0 && Double.isFinite(refund)) {
+                        vaultAddon.economy.depositPlayer(Bukkit.getOfflinePlayer(renterUuid), refund);
+                    }
+                    if (ownerEarned > 0 && Double.isFinite(ownerEarned)) {
+                        vaultAddon.economy.depositPlayer(Bukkit.getOfflinePlayer(eState.getOwner()), ownerEarned);
+                    }
                 }
                 eState.setRenter(-1, null, null);
                 eState.setCancelled(false);
                 player.closeInventory();
-                Utils.sortInventory(eState.getRenter());
+                Utils.sortInventory(renterUuid);
                 return true;
             }
             if (event.getSlot() == section.getInt("cycle.slot", -1) && !eState.isCancelled()) {
                 eState.setCancelled(true);
-                eState.setPaidPrice(-1, eState.getRenter());
+                eState.setPaidPrice(-1, renterUuid);
                 Utils.sendMessage(player, Configuration.getConfig().getString("lang.successfully-ended-owner"));
                 player.closeInventory();
-                Utils.sortInventory(eState.getRenter());
+                Utils.sortInventory(renterUuid);
             }
             return true;
         });

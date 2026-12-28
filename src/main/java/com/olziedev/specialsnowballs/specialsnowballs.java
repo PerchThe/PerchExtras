@@ -47,13 +47,23 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockDropItemEvent;
+import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockFadeEvent;
+import org.bukkit.event.block.BlockPistonExtendEvent;
+import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.block.EntityBlockFormEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.entity.EntityMountEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.entity.PlayerLeashEntityEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.player.PlayerArmorStandManipulateEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -62,6 +72,7 @@ import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.BundleMeta;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.LeatherArmorMeta;
 import org.bukkit.inventory.meta.SkullMeta;
@@ -192,6 +203,8 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
     private final Map<UUID, Long> frozenPlayers = new HashMap<>();
     private final Map<UUID, Long> lastSnowballDamage = new HashMap<>();
     private final Map<UUID, Double> activeSnowballDamageCap = new HashMap<>();
+    private UUID trackedDamageTarget = null;
+    private boolean trackedDamageCancelled = false;
     private final Map<UUID, Long> lastItemUse = new HashMap<>();
     private final Map<UUID, SnowballTag> lastSnowballTag = new HashMap<>();
     private final Map<UUID, Integer> playerDeathCount = new HashMap<>();
@@ -1215,7 +1228,73 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
         if (player == null || !player.isOnline() || player.isDead()) return false;
         if (player.equals(shooter)) return false;
         if (isInDeathGrace(player)) return false;
-        return player.getGameMode() != GameMode.CREATIVE && player.getGameMode() != GameMode.SPECTATOR;
+        if (player.getGameMode() == GameMode.CREATIVE || player.getGameMode() == GameMode.SPECTATOR) return false;
+        if (shooter instanceof Player attacker) {
+            if (!isWorldGuardPvpAllowed(player.getLocation()) || !isWorldGuardPvpAllowed(attacker.getLocation())) {
+                return false;
+            }
+            if (!com.olziedev.togglepvp.TogglePvpModule.canPvpBetween(attacker, player)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean isValidEntityTarget(Entity target, Entity shooter) {
+        if (target == null) return false;
+        if (target instanceof Player victim) {
+            return isValidPlayerTarget(victim, shooter);
+        }
+        if (!(target instanceof LivingEntity)) return false;
+        if (target instanceof ArmorStand) return false;
+        if (shooter instanceof Player attacker) {
+            // Respect GriefPrevention claim protection for non-hostile mobs (villagers, pets, livestock).
+            if (!(target instanceof org.bukkit.entity.Monster)) {
+                try {
+                    me.ryanhamshire.GriefPrevention.Claim claim = me.ryanhamshire.GriefPrevention.GriefPrevention.instance.dataStore
+                            .getClaimAt(target.getLocation(), false, null);
+                    if (claim != null && claim.allowContainers(attacker) != null) {
+                        return false;
+                    }
+                } catch (Throwable ignored) {}
+                if (!isWorldGuardDamageAnimalsAllowed(target.getLocation())) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private boolean isWorldGuardPvpAllowed(Location loc) {
+        if (loc == null || loc.getWorld() == null) return true;
+        try {
+            com.sk89q.worldguard.protection.regions.RegionQuery query =
+                    com.sk89q.worldguard.WorldGuard.getInstance().getPlatform().getRegionContainer().createQuery();
+            com.sk89q.worldguard.protection.flags.StateFlag.State state = query.queryState(
+                    com.sk89q.worldedit.bukkit.BukkitAdapter.adapt(loc),
+                    null,
+                    com.sk89q.worldguard.protection.flags.Flags.PVP
+            );
+            return state != com.sk89q.worldguard.protection.flags.StateFlag.State.DENY;
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
+    private boolean isWorldGuardDamageAnimalsAllowed(Location loc) {
+        if (loc == null || loc.getWorld() == null) return true;
+        try {
+            com.sk89q.worldguard.protection.regions.RegionQuery query =
+                    com.sk89q.worldguard.WorldGuard.getInstance().getPlatform().getRegionContainer().createQuery();
+            com.sk89q.worldguard.protection.flags.StateFlag.State state = query.queryState(
+                    com.sk89q.worldedit.bukkit.BukkitAdapter.adapt(loc),
+                    null,
+                    com.sk89q.worldguard.protection.flags.Flags.DAMAGE_ANIMALS
+            );
+            return state != com.sk89q.worldguard.protection.flags.StateFlag.State.DENY;
+        } catch (Throwable ignored) {
+            return true;
+        }
     }
 
     private boolean isPlayerFrozen(Player player) {
@@ -1277,8 +1356,9 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
         };
     }
 
-    private void applySnowballDamage(Entity hitEntity, Snowball sourceSnowball, Entity shooter, double amount, String specialTag) {
-        if (!isDamageableTarget(hitEntity)) return;
+    private boolean applySnowballDamage(Entity hitEntity, Snowball sourceSnowball, Entity shooter, double amount, String specialTag) {
+        if (!isDamageableTarget(hitEntity)) return false;
+        if (!isValidEntityTarget(hitEntity, shooter)) return false;
         LivingEntity target = (LivingEntity) hitEntity;
 
         // Always tag the victim for 30s even if the hit is on damage cooldown
@@ -1288,7 +1368,7 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
         long now = System.currentTimeMillis();
         Long lastHit = lastSnowballDamage.get(target.getUniqueId());
         if (lastHit != null && (now - lastHit) < DAMAGE_COOLDOWN_MS) {
-            return;
+            return true;
         }
         lastSnowballDamage.put(target.getUniqueId(), now);
 
@@ -1296,14 +1376,24 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
         double cappedAmount = Math.min(amount, HEADSHOT_DAMAGE);
         UUID targetId = target.getUniqueId();
         activeSnowballDamageCap.put(targetId, cappedAmount);
+        trackedDamageTarget = targetId;
+        trackedDamageCancelled = false;
+        boolean wasCancelled;
         try {
             if (sourceSnowball != null) {
                 target.damage(cappedAmount, sourceSnowball);
             } else {
                 target.damage(cappedAmount);
             }
+            wasCancelled = trackedDamageCancelled;
         } finally {
             activeSnowballDamageCap.remove(targetId);
+            trackedDamageTarget = null;
+            trackedDamageCancelled = false;
+        }
+
+        if (wasCancelled) {
+            return false;
         }
 
         if (shooter instanceof Player shooterPlayer && !shooter.equals(target)) {
@@ -1316,6 +1406,7 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
                 shooterPlayer.playSound(shooterPlayer.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.5f, 1.8f);
             }
         }
+        return true;
     }
 
     private String formatHearts(double damage) {
@@ -1773,12 +1864,19 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
             case HUNTERS_COMPASS -> handleHuntersCompass(player);
             case REWIND_WATCH -> handleRewindWatch(player);
             case ICICLE_RAILGUN -> handleIcicleRailgun(player);
-            case MYSTERY_POUCH -> handleMysteryPouch(player);
+            case MYSTERY_POUCH -> handleMysteryPouch(player, item);
             default -> false;
         };
 
         if (activated) {
             consumeOneItem(player, event.getHand(), item);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onSnowballDamageMonitor(EntityDamageByEntityEvent event) {
+        if (trackedDamageTarget != null && trackedDamageTarget.equals(event.getEntity().getUniqueId()) && event.isCancelled()) {
+            trackedDamageCancelled = true;
         }
     }
 
@@ -1956,20 +2054,23 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
         boolean hitDied = false;
 
         // Apply direct hit damage & actionbar (utility spawners don't hurt on throw)
-        if (type != SnowballType.SNOW_BOMB && type != SnowballType.CARE_PACKAGE
+        boolean hitAllowed = hitEntity == null || isValidEntityTarget(hitEntity, shooter);
+        if (hitAllowed && type != SnowballType.SNOW_BOMB && type != SnowballType.CARE_PACKAGE
                 && type != SnowballType.FROST_PORTALS && type != SnowballType.LOOT_PINATA) {
             double dmg = headshot ? HEADSHOT_DAMAGE : getBaseDamage(type, flag);
-            applySnowballDamage(hitEntity, snowball, shooter, dmg, thermalShock ? null : specialTag);
+            if (hitEntity != null) {
+                hitAllowed = applySnowballDamage(hitEntity, snowball, shooter, dmg, thermalShock ? null : specialTag);
+            }
             if (wasTeleportedAway(hitEntity, hitBeforeLoc)) {
                 markPlayerFakeDied(hitEntity);
             }
             hitDied = hitEntity != null && (hitEntity.isDead() || hasDiedSince(hitEntity, hitDeathGen));
-            if (!hitDied && !thermalShock) {
+            if (hitAllowed && !hitDied && !thermalShock) {
                 sendHitActionBar(hitEntity, shooter, type, specialTag);
             }
         }
 
-        Entity effectiveHit = hitDied ? null : hitEntity;
+        Entity effectiveHit = (!hitAllowed || hitDied) ? null : hitEntity;
 
         // Pass an active Hot Potato if the holder hits a valid surviving enemy!
         if (shooter instanceof Player sp && activeHotPotatoes.containsKey(sp.getUniqueId())
@@ -2101,6 +2202,87 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
     public void onFrozenIceBreak(BlockBreakEvent event) {
         if (frozenBlocks.containsKey(event.getBlock().getLocation())) {
             event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onFrozenBlockDrop(BlockDropItemEvent event) {
+        if (frozenBlocks.containsKey(event.getBlock().getLocation())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onFrozenPistonExtend(BlockPistonExtendEvent event) {
+        for (Block block : event.getBlocks()) {
+            if (frozenBlocks.containsKey(block.getLocation())) {
+                event.setCancelled(true);
+                return;
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onFrozenPistonRetract(BlockPistonRetractEvent event) {
+        for (Block block : event.getBlocks()) {
+            if (frozenBlocks.containsKey(block.getLocation())) {
+                event.setCancelled(true);
+                return;
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onFrozenEntityExplode(EntityExplodeEvent event) {
+        event.blockList().removeIf(b -> frozenBlocks.containsKey(b.getLocation()));
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onFrozenBlockExplode(BlockExplodeEvent event) {
+        event.blockList().removeIf(b -> frozenBlocks.containsKey(b.getLocation()));
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onDecoyManipulate(PlayerArmorStandManipulateEvent event) {
+        if (activeDecoys.containsKey(event.getRightClicked().getUniqueId())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPinataOrDecoyInteract(PlayerInteractEntityEvent event) {
+        UUID id = event.getRightClicked().getUniqueId();
+        if (activePinatas.containsKey(id) || activeDecoys.containsKey(id)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPinataMount(EntityMountEvent event) {
+        if (activePinatas.containsKey(event.getMount().getUniqueId())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPinataLeash(PlayerLeashEntityEvent event) {
+        if (activePinatas.containsKey(event.getEntity().getUniqueId())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onMysteryPouchBundleClick(InventoryClickEvent event) {
+        ItemStack cursor = event.getCursor();
+        ItemStack current = event.getCurrentItem();
+        if (event.isRightClick()) {
+            if (getTypeFromItem(cursor) == SnowballType.MYSTERY_POUCH && current != null && !current.getType().isAir()) {
+                event.setCancelled(true);
+                return;
+            }
+            if (getTypeFromItem(current) == SnowballType.MYSTERY_POUCH && cursor != null && !cursor.getType().isAir()) {
+                event.setCancelled(true);
+            }
         }
     }
 
@@ -2524,6 +2706,13 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
             as.setGlowing(true);
             as.setCustomName(ChatColor.WHITE + player.getName());
             as.setCustomNameVisible(true);
+            for (EquipmentSlot slot : EquipmentSlot.values()) {
+                if (slot == EquipmentSlot.HEAD || slot == EquipmentSlot.CHEST || slot == EquipmentSlot.LEGS
+                        || slot == EquipmentSlot.FEET || slot == EquipmentSlot.HAND || slot == EquipmentSlot.OFF_HAND) {
+                    as.addEquipmentLock(slot, ArmorStand.LockType.REMOVING_OR_CHANGING);
+                    as.addEquipmentLock(slot, ArmorStand.LockType.ADDING_OR_CHANGING);
+                }
+            }
 
             EntityEquipment eq = as.getEquipment();
             if (eq != null) {
@@ -2650,7 +2839,19 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
         }
     }
 
-    private boolean handleMysteryPouch(Player player) {
+    private boolean handleMysteryPouch(Player player, ItemStack pouchItem) {
+        if (pouchItem != null && pouchItem.getItemMeta() instanceof BundleMeta bundleMeta) {
+            List<ItemStack> stored = new ArrayList<>(bundleMeta.getItems());
+            if (!stored.isEmpty()) {
+                bundleMeta.setItems(Collections.emptyList());
+                pouchItem.setItemMeta(bundleMeta);
+                for (ItemStack saved : stored) {
+                    if (saved != null && !saved.getType().isAir()) {
+                        giveItem(player, saved.clone());
+                    }
+                }
+            }
+        }
         ThreadLocalRandom rng = ThreadLocalRandom.current();
         int count = rng.nextInt(3, 5); // 3 or 4 random items from the entire pool
 
@@ -4919,6 +5120,7 @@ public class specialsnowballs implements Listener, CommandExecutor, TabCompleter
         }
 
         if (!isDamageableTarget(hitEntity) || !(shooter instanceof Player shooterPlayer)) return;
+        if (!isValidEntityTarget(hitEntity, shooterPlayer)) return;
         if (hitEntity.equals(shooterPlayer)) return;
         if (!shooterPlayer.isOnline() || shooterPlayer.isDead() || isInDeathGrace(shooterPlayer)) return;
         if (!shooterPlayer.getWorld().equals(hitEntity.getWorld())) return;

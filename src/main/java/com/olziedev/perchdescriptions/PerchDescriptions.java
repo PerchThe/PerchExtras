@@ -123,7 +123,11 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor {
 
     private Component formatConfigString(String path, Object... args) {
         String raw = config.getString(path, path);
-        String formatted = args.length > 0 ? String.format(raw, args) : raw;
+        Object[] escapedArgs = new Object[args.length];
+        for (int i = 0; i < args.length; i++) {
+            escapedArgs[i] = args[i] == null ? "" : MiniMessage.miniMessage().escapeTags(String.valueOf(args[i]));
+        }
+        String formatted = escapedArgs.length > 0 ? String.format(raw, escapedArgs) : raw;
         return MiniMessage.miniMessage().deserialize(formatted)
                 .decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE);
     }
@@ -148,7 +152,9 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor {
             sender.sendMessage(formatConfigString("messages.player-not-found"));
             return true;
         }
-        setField(target, baseCmd, args[1]);
+        String value = String.join(" ", java.util.Arrays.copyOfRange(args, 1, args.length)).trim();
+        String sanitizedValue = MiniMessage.miniMessage().escapeTags(value);
+        setField(target, baseCmd, sanitizedValue);
         String field = getField(target, baseCmd);
         sender.sendMessage(formatConfigString("messages." + baseCmd + ".set", field, target.getName(), target.getUniqueId()));
         return true;

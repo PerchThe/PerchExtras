@@ -19,8 +19,12 @@ public class ShieldDamageReductionListener implements Listener {
     public void onShieldHit(EntityDamageByEntityEvent event) {
         if (!(event.getEntity() instanceof HumanEntity humanEntity)) return;
         if (!humanEntity.isBlocking()) return;
-        double reduction = event.getDamage(EntityDamageEvent.DamageModifier.BLOCKING);
-        event.setDamage(EntityDamageEvent.DamageModifier.BLOCKING, shieldDamageReduction * reduction);
+        if (!event.isApplicable(EntityDamageEvent.DamageModifier.BLOCKING)) return;
+        try {
+            double reduction = event.getDamage(EntityDamageEvent.DamageModifier.BLOCKING);
+            event.setDamage(EntityDamageEvent.DamageModifier.BLOCKING, shieldDamageReduction * reduction);
+        } catch (UnsupportedOperationException ignored) {
+            // Modern Paper disables legacy DamageModifier mutation on certain damage types.
+        }
     }
-
 }

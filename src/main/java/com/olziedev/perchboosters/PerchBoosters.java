@@ -96,7 +96,10 @@ public class PerchBoosters extends SpotPlugin implements Listener {
     private String messagesResetLinked = "";
 
     public static NamespacedKey monthlyKeyFor(String month, int year) {
-        return new NamespacedKey("perchboosters", (month + "-" + year).toLowerCase(Locale.ROOT));
+        if (month == null || month.isBlank()) return null;
+        String keyStr = (month.trim() + "-" + year).toLowerCase(Locale.ROOT);
+        if (!keyStr.matches("^[a-z0-9._-]+$")) return null;
+        return new NamespacedKey("perchboosters", keyStr);
     }
 
     public static NamespacedKey currentMonthlyKey() {
@@ -235,6 +238,19 @@ public class PerchBoosters extends SpotPlugin implements Listener {
     @EventHandler
     public void onPlayerJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
+        PersistentDataContainer container = player.getPersistentDataContainer();
+
+        // Catch offline DiscordSRV account linking so rewards are never dropped if the player was offline when linking.
+        if (!container.has(KEY_ALREADY_LINKED, PersistentDataType.BOOLEAN)
+                && Bukkit.getPluginManager().isPluginEnabled("DiscordSRV")) {
+            try {
+                String discordId = DiscordSRV.getPlugin().getAccountLinkManager().getDiscordId(player.getUniqueId());
+                if (discordId != null && !discordId.isEmpty()) {
+                    handleAccountLinked(player);
+                }
+            } catch (Throwable ignored) {}
+        }
+
         if (!player.hasPermission("perchboosters.receive")) {
             return;
         }
@@ -244,7 +260,6 @@ public class PerchBoosters extends SpotPlugin implements Listener {
         if (!booster) {
             return;
         }
-        PersistentDataContainer container = player.getPersistentDataContainer();
         processFirstBoost(container, player);
         processReturningBooster(container, player);
     }
@@ -383,6 +398,10 @@ public class PerchBoosters extends SpotPlugin implements Listener {
         String month = ctx.getArgument("month", String.class);
         int year = ctx.getArgument("year", Integer.class);
         NamespacedKey key = monthlyKeyFor(month, year);
+        if (key == null) {
+            sender.sendMessage(formatMM("<red>Invalid month name: " + MiniMessage.miniMessage().escapeTags(month)));
+            return Command.SINGLE_SUCCESS;
+        }
         PersistentDataContainer pdc = target.getPersistentDataContainer();
         if (pdc.has(key)) {
             sender.sendMessage(formatMM(mod.messagesResetMonthly.replace("{0}", target.getName())));
@@ -427,8 +446,13 @@ public class PerchBoosters extends SpotPlugin implements Listener {
         CommandSender sender = ctx.getSource().getSender();
         String month = ctx.getArgument("month", String.class);
         int year = ctx.getArgument("year", Integer.class);
+        NamespacedKey key = monthlyKeyFor(month, year);
+        if (key == null) {
+            sender.sendMessage(formatMM("<red>Invalid month name: " + MiniMessage.miniMessage().escapeTags(month)));
+            return Command.SINGLE_SUCCESS;
+        }
         String displayKey = month + "-" + year;
-        if (target.getPersistentDataContainer().has(monthlyKeyFor(month, year))) {
+        if (target.getPersistentDataContainer().has(key)) {
             sender.sendMessage(formatMM("<green>" + target.getName() + " has claimed rewards for " + displayKey + "!"));
             return Command.SINGLE_SUCCESS;
         }

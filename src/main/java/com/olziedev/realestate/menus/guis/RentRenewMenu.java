@@ -14,7 +14,8 @@ import com.olziedev.realestate.utils.Utils;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 
-import java.util.Collections;
+import java.util.ArrayList;
+import java.util.List;
 
 public class RentRenewMenu extends Menu {
 
@@ -34,14 +35,15 @@ public class RentRenewMenu extends Menu {
             ConfigurationSection section = this.getSection().getConfigurationSection("clickable-items");
             if (event.getSlot() == section.getInt("renew.slot", -1)) {
                 eState.ready = true;
-                eState.removeHold(false);
-                eState.setRenter(guiPlayer.getAmount(), guiPlayer.getUUID(), Collections.singletonList(RentFlags.RENEW));
+                eState.clearHoldFlag();
+                eState.setRenter(guiPlayer.getAmount(), guiPlayer.getUUID(), new ArrayList<>(List.of(RentFlags.RENEW)));
                 player.closeInventory();
                 return true;
             }
-            if (event.getSlot() == section.getInt("no-renew.slot", -1)) {
+            int noRenewSlot = section.contains("no-renew.slot") ? section.getInt("no-renew.slot", -1) : section.getInt("no-new.slot", -1);
+            if (event.getSlot() == noRenewSlot) {
                 eState.ready = true;
-                eState.removeHold(false);
+                eState.clearHoldFlag();
                 eState.setRenter(guiPlayer.getAmount(), guiPlayer.getUUID(), null);
                 player.closeInventory();
             }

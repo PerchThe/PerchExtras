@@ -1,7 +1,8 @@
 package com.olziedev.purpurextras.modules;
 
-import com.olziedev.purpurextras.PurpurExtras;
 import com.olziedev.purpurextras.PurpurConfig;
+import com.olziedev.purpurextras.PurpurExtras;
+import com.olziedev.purpurextras.util.PurpurClaimUtil;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
@@ -75,6 +76,7 @@ public class AnvilChangesBlocksModule implements PurpurExtrasModule, Listener {
         Block blockBelowAnvil = belowAnvil.getBlock();
 
         if (!anvilCrushBlocksIndex.containsKey(blockBelowAnvil.getType())) return;
+        if (!PurpurClaimUtil.isSameProtectionZone(event.getBlock(), blockBelowAnvil)) return;
 
         blockBelowAnvil.setType(anvilCrushBlocksIndex.get(blockBelowAnvil.getType()), true);
     }

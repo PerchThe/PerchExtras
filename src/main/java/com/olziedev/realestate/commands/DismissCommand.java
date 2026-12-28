@@ -17,7 +17,8 @@ public class DismissCommand extends FrameworkCommand {
     private final DatabaseManager manager = RealEstate.getDatabaseManager();
 
     public DismissCommand() {
-        super("dismiss");
+        super("redismiss");
+        this.setAliases("estatedismiss", "rentdismiss");
         this.setExecutorType(ExecutorType.PLAYER_ONLY);
     }
 
@@ -26,8 +27,7 @@ public class DismissCommand extends FrameworkCommand {
         Player player = (Player) cmd.getSender();
         EStatePlayer eStatePlayer = manager.getPlayer(player.getUniqueId());
         eStatePlayer.setReminders(new ArrayList<>());
-        eStatePlayer.getDismissMessages().clear();
-        eStatePlayer.manageDismissMessage("", false);
+        eStatePlayer.clearDismissMessages();
 
         Utils.sendMessage(player, Configuration.getConfig().getString("lang.dismissed"));
     }

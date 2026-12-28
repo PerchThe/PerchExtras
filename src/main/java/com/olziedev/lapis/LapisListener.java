@@ -15,40 +15,50 @@ import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EnchantingInventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
+import java.util.UUID;
 
 public class LapisListener implements Listener {
 
     private final SpotExtras plugin;
-    private final Set<Location> inUseTables = new HashSet<>();
+    private final Map<Location, UUID> inUseTables = new HashMap<>();
 
     public LapisListener(SpotExtras plugin) {
         this.plugin = plugin;
     }
 
-    @EventHandler(ignoreCancelled = true)
-    public void onInventoryOpen(InventoryOpenEvent event) {
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onInventoryOpenCheck(InventoryOpenEvent event) {
         if (event.getInventory().getType() != InventoryType.ENCHANTING) return;
 
         EnchantingInventory inv = (EnchantingInventory) event.getInventory();
         if (inv.getLocation() == null) return;
 
         Location loc = inv.getLocation().getBlock().getLocation();
-
-        if (inUseTables.contains(loc)) {
+        UUID holder = inUseTables.get(loc);
+        if (holder != null && !holder.equals(event.getPlayer().getUniqueId())) {
             event.setCancelled(true);
             event.getPlayer().sendMessage("§cSomeone is already using this enchanting table!");
-            return;
         }
+    }
 
-        inUseTables.add(loc);
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onInventoryOpenAcquire(InventoryOpenEvent event) {
+        if (event.getInventory().getType() != InventoryType.ENCHANTING) return;
+
+        EnchantingInventory inv = (EnchantingInventory) event.getInventory();
+        if (inv.getLocation() == null) return;
+
+        Location loc = inv.getLocation().getBlock().getLocation();
+        inUseTables.put(loc, event.getPlayer().getUniqueId());
 
         Block block = loc.getBlock();
         if (block.getState() instanceof TileState tileState) {
@@ -65,7 +75,7 @@ public class LapisListener implements Listener {
         }
     }
 
-    @EventHandler(ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.MONITOR)
     public void onInventoryClose(InventoryCloseEvent event) {
         if (event.getInventory().getType() != InventoryType.ENCHANTING) return;
 
@@ -73,13 +83,17 @@ public class LapisListener implements Listener {
         if (inv.getLocation() == null) return;
 
         Location loc = inv.getLocation().getBlock().getLocation();
+        UUID holder = inUseTables.get(loc);
+        if (holder != null && !holder.equals(event.getPlayer().getUniqueId())) {
+            return;
+        }
 
         ItemStack secondarySlot = inv.getSecondary();
         Block block = loc.getBlock();
 
-        if (block.getState() instanceof TileState tileState) {
+        if (block.getType() == Material.ENCHANTING_TABLE && block.getState() instanceof TileState tileState) {
             PersistentDataContainer pdc = tileState.getPersistentDataContainer();
-            if (secondarySlot != null && secondarySlot.getType() == Material.LAPIS_LAZULI) {
+            if (secondarySlot != null && secondarySlot.getType() == Material.LAPIS_LAZULI && secondarySlot.getAmount() > 0) {
                 pdc.set(plugin.getLapisKey(), PersistentDataType.INTEGER, secondarySlot.getAmount());
                 tileState.update();
                 inv.setSecondary(null);
@@ -92,17 +106,23 @@ public class LapisListener implements Listener {
         inUseTables.remove(loc);
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    @EventHandler
+    public void onPlayerQuit(PlayerQuitEvent event) {
+        UUID playerId = event.getPlayer().getUniqueId();
+        inUseTables.entrySet().removeIf(entry -> playerId.equals(entry.getValue()));
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent event) {
         handleTableDestruction(event.getBlock());
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onEntityExplode(EntityExplodeEvent event) {
         handleExplosionList(event.blockList());
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onBlockExplode(BlockExplodeEvent event) {
         handleExplosionList(event.blockList());
     }
@@ -122,6 +142,8 @@ public class LapisListener implements Listener {
             PersistentDataContainer pdc = tileState.getPersistentDataContainer();
             if (pdc.has(plugin.getLapisKey(), PersistentDataType.INTEGER)) {
                 Integer amount = pdc.get(plugin.getLapisKey(), PersistentDataType.INTEGER);
+                pdc.remove(plugin.getLapisKey());
+                tileState.update();
                 if (amount != null && amount > 0) {
                     block.getWorld().dropItemNaturally(block.getLocation(), new ItemStack(Material.LAPIS_LAZULI, amount));
                 }

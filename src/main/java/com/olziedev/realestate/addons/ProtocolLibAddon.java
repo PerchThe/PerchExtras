@@ -41,6 +41,7 @@ public class ProtocolLibAddon extends Addon {
     public void load() {
         Plugin javaPlugin = this.plugin.plugin;
         Plugin protocolLibPlugin = Bukkit.getPluginManager().getPlugin("ProtocolLib");
+        if (protocolLibPlugin == null || !protocolLibPlugin.isEnabled()) return;
 
         Bukkit.getScheduler().runTask(javaPlugin, () -> {
             inputReceivers = new java.util.concurrent.ConcurrentHashMap<>();

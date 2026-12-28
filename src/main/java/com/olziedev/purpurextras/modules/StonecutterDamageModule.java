@@ -1,7 +1,10 @@
 package com.olziedev.purpurextras.modules;
 
-import com.olziedev.purpurextras.PurpurExtras;
 import com.olziedev.purpurextras.PurpurConfig;
+import com.olziedev.purpurextras.PurpurExtras;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -13,9 +16,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * If enabled, allows filtering which entity types don't get damaged by stonecutters if
- * <a href="https://purpurmc.org/docs/Configuration/stonecutter_1"> stonecutter dealing damage</a> Purpur feature is
- * enabled.
+ * Filters stonecutter contact damage without cancelling cactus or sweet berry bush damage.
  */
 public class StonecutterDamageModule implements PurpurExtrasModule, Listener {
 
@@ -38,13 +39,6 @@ public class StonecutterDamageModule implements PurpurExtrasModule, Listener {
 
     @Override
     public void enable() {
-        try {
-            Class.forName("org.purpurmc.purpur.PurpurConfig");
-        } catch (ClassNotFoundException e) {
-            PurpurExtras.getInstance().getJavaLogger().warning(this.getClass().getSimpleName() + " module requires you to run Purpur as your server software.");
-            return;
-        }
-        PurpurExtras plugin = PurpurExtras.getInstance();
         PurpurExtras.registerListener(this);
     }
 
@@ -56,12 +50,15 @@ public class StonecutterDamageModule implements PurpurExtrasModule, Listener {
 
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onStonecutterDamage(EntityDamageEvent event) {
-
         if (!event.getCause().equals(EntityDamageEvent.DamageCause.CONTACT)) return;
-        if (!event.getEntity().isOnGround()) return;
+        Entity entity = event.getEntity();
+        if (!stonecutterDamageBlacklist.contains(entity.getType())) return;
 
-        if (stonecutterDamageBlacklist.contains(event.getEntity().getType()))
+        // Only cancel contact damage when actually standing on/in a stonecutter (not cactus or berry bushes).
+        Location loc = entity.getLocation();
+        if (loc.getBlock().getType() == Material.STONECUTTER
+                || loc.clone().subtract(0, 0.25, 0).getBlock().getType() == Material.STONECUTTER) {
             event.setCancelled(true);
-
+        }
     }
 }

@@ -22,7 +22,6 @@ public class WorldguardAddon extends Addon {
 
     @Override
     public void load() {
-
     }
 
     public void getPlayersInRegion(World world, String regionName, Consumer<List<Player>> players) {
@@ -32,10 +31,26 @@ public class WorldguardAddon extends Addon {
             return;
         }
 
-        Location top = new Location(world, region.getMaximumPoint().getX(), region.getMaximumPoint().getY(), region.getMaximumPoint().getZ());
-        Location bottom = new Location(world, region.getMinimumPoint().getX(), region.getMinimumPoint().getY(), region.getMinimumPoint().getZ());
+        // Expand max corner by +1 to cover the entire max block coordinates, then verify exact region containment.
+        BoundingBox box = new BoundingBox(
+                region.getMinimumPoint().getX(),
+                region.getMinimumPoint().getY(),
+                region.getMinimumPoint().getZ(),
+                region.getMaximumPoint().getX() + 1.0,
+                region.getMaximumPoint().getY() + 1.0,
+                region.getMaximumPoint().getZ() + 1.0
+        );
 
-        Bukkit.getScheduler().runTask(plugin.plugin, () -> players.accept(world.getNearbyEntities(BoundingBox.of(top, bottom)).stream().filter(x -> x instanceof Player).map(x -> (Player) x).collect(Collectors.toList())));
+        Bukkit.getScheduler().runTask(plugin.plugin, () -> players.accept(
+                world.getNearbyEntities(box).stream()
+                        .filter(Player.class::isInstance)
+                        .map(Player.class::cast)
+                        .filter(p -> {
+                            Location l = p.getLocation();
+                            return region.contains(l.getBlockX(), l.getBlockY(), l.getBlockZ());
+                        })
+                        .collect(Collectors.toList())
+        ));
     }
 
     public ProtectedRegion getRegionByName(World world, String regionName) {

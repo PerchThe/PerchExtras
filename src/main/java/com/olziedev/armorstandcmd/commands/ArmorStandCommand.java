@@ -108,8 +108,10 @@ public class ArmorStandCommand implements CommandExecutor, TabCompleter {
         String key = args[1];
         String value = args[2];
 
-        if (key.equalsIgnoreCase("msgToConsole") || key.equalsIgnoreCase("enableLeftClick")) {
-            Configuration.getConfig().set("config." + key, Boolean.parseBoolean(value));
+        if (key.equalsIgnoreCase("msgToConsole")) {
+            Configuration.getConfig().set("config.msgToConsole", Boolean.parseBoolean(value));
+        } else if (key.equalsIgnoreCase("enableLeftClick")) {
+            Configuration.getConfig().set("config.enableLeftClick", Boolean.parseBoolean(value));
         } else if (key.equalsIgnoreCase("cooldownMs")) {
             int ms;
             try {

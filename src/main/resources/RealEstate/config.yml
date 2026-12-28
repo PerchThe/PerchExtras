@@ -106,7 +106,7 @@ lang:
   cannot-break-rent: "&cYou cannot break this sign, %player% is currently renting this!"
   cannot-rent: "&cYou cannot rent this claim, its already rented by %player%!"
   modify-claim: "&cYou cannot modify this claim as it has an estate sign in it!"
-  disabled-coimmand: "&cYou cannot use this command at the moment, its disabled as you have a renting/sell sign."
+  disabled-command: "&cYou cannot use this command at the moment, its disabled as you have a renting/sell sign."
   not-a-number: "&cThat is not a number!"
   successfully-unrented: "&aYou successfully unrented this claim, you paid for the full cycle."
   successfully-ended: "&aYou've now been refunded for your pre-paid cycles and the rent will now end in the next cycle."

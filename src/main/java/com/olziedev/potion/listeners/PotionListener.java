@@ -2,12 +2,12 @@ package com.olziedev.potion.listeners;
 
 import com.olziedev.potion.Potion;
 import org.bukkit.Bukkit;
-import org.bukkit.Material; // Import added
+import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.event.player.PlayerItemConsumeEvent; // Import added
+import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.persistence.PersistentDataContainer;
@@ -27,7 +27,9 @@ public class PotionListener implements Listener {
     @EventHandler
     public void onRespawn(PlayerRespawnEvent event) {
         Bukkit.getScheduler().runTaskLater(Potion.getInstance().getPlugin(), () -> {
-            restorePotions(event.getPlayer());
+            if (event.getPlayer().isOnline()) {
+                restorePotions(event.getPlayer());
+            }
         }, 1L);
     }
 
@@ -44,8 +46,13 @@ public class PotionListener implements Listener {
     }
 
     private void restorePotions(Player player) {
-        PersistentDataContainer pdc = player.getPersistentDataContainer();
+        if (Potion.isInNoPotionEffectsClaim(player)) return;
+        com.olziedev.parkour.Parkour parkour = com.olziedev.parkour.Parkour.getInstance();
+        if (parkour != null && parkour.getManager() != null && parkour.getManager().isDoingParkour(player.getUniqueId())) {
+            return;
+        }
 
+        PersistentDataContainer pdc = player.getPersistentDataContainer();
         if (!pdc.has(Potion.POTION_KEY, PersistentDataType.STRING)) return;
 
         String data = pdc.get(Potion.POTION_KEY, PersistentDataType.STRING);
@@ -53,7 +60,7 @@ public class PotionListener implements Listener {
 
         Arrays.stream(data.split(","))
                 .forEach(name -> {
-                    PotionEffectType type = PotionEffectType.getByName(name);
+                    PotionEffectType type = Potion.resolvePotionEffectType(name);
                     if (type != null) {
                         PotionEffect effect = Potion.createEffect(player, type);
                         if (effect != null) {

@@ -32,15 +32,25 @@ public class RentManageMenu extends Menu {
 
             ConfigurationSection section = this.getSection().getConfigurationSection("clickable-items");
             VaultAddon vaultAddon = RealEstate.getAddonManager().getAddon(VaultAddon.class);
+            if (eState.getRenter() == null || !eState.getRenter().equals(player.getUniqueId())) {
+                player.closeInventory();
+                return true;
+            }
             double price = eState.getPrice();
             if (event.getSlot() == section.getInt("unrent.slot", -1)) {
-                if (vaultAddon.economyEnabled()) {
-                    if (vaultAddon.economy.getBalance(player) < price) {
-                        Utils.sendMessage(player, Configuration.getConfig().getString("lang.not-enough-rent").replace("%price%", Utils.formatNumber(price)));
-                        return true;
+                long timesPaid = eState.getTimesPaid();
+                if (vaultAddon.economyEnabled() && timesPaid > 0) {
+                    // Renter already prepaid into escrow: owner receives current cycle, renter is refunded any extra future prepaid cycles.
+                    vaultAddon.economy.depositPlayer(Bukkit.getOfflinePlayer(eState.getOwner()), price);
+                    long futureCycles = timesPaid - 1L;
+                    if (futureCycles > 0L) {
+                        double futureRefund = java.math.BigDecimal.valueOf(futureCycles)
+                                .multiply(java.math.BigDecimal.valueOf(eState.getPrice()))
+                                .doubleValue();
+                        if (futureRefund > 0 && Double.isFinite(futureRefund)) {
+                            vaultAddon.economy.depositPlayer(Bukkit.getOfflinePlayer(player.getUniqueId()), futureRefund);
+                        }
                     }
-                    vaultAddon.economy.withdrawPlayer(player, price);
-                    vaultAddon.economy.depositPlayer(Bukkit.getOfflinePlayer(eState.getOwner()), price + ((eState.getTimesPaid()) * price));
                 }
                 eState.setRenter(-1, null, null);
                 Utils.sendMessage(player, Configuration.getConfig().getString("lang.successfully-unrented"));
@@ -49,7 +59,15 @@ public class RentManageMenu extends Menu {
                 return true;
             }
             if (event.getSlot() == section.getInt("cancel.slot", -1) && eState.getPaidPrice() != eState.getNextTime()) {
-                vaultAddon.economy.depositPlayer(Bukkit.getOfflinePlayer(eState.getRenter()), (eState.getTimesPaid() - 1) * price);
+                long extraCycles = eState.getTimesPaid() - 1L;
+                if (vaultAddon.economyEnabled() && extraCycles > 0L) {
+                    double refund = java.math.BigDecimal.valueOf(extraCycles)
+                            .multiply(java.math.BigDecimal.valueOf(eState.getPrice()))
+                            .doubleValue();
+                    if (refund > 0 && Double.isFinite(refund)) {
+                        vaultAddon.economy.depositPlayer(Bukkit.getOfflinePlayer(eState.getRenter()), refund);
+                    }
+                }
                 eState.setCancelled(true);
                 eState.setPaidPrice(-1, eState.getRenter());
                 player.closeInventory();

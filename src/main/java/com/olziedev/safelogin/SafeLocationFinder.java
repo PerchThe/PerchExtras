@@ -57,9 +57,42 @@ public class SafeLocationFinder {
             if (player.getFallDistance() >= fallThreshold && !feet.isSolid()) {
                 return true;
             }
+            if (!player.isFlying() && !player.getAllowFlight() && !isSafeSupport(feet)) {
+                int maxDrop = Math.max(1, (int) Math.ceil(fallThreshold));
+                int startY = loc.getBlockY() - 1;
+                int minY = world.getMinHeight();
+                boolean foundSafeLanding = false;
+                for (int dy = 0; dy <= maxDrop; dy++) {
+                    int checkY = startY - dy;
+                    if (checkY < minY) {
+                        return true;
+                    }
+                    Block below = world.getBlockAt(loc.getBlockX(), checkY, loc.getBlockZ());
+                    if (isLava(below) || isFire(below)) {
+                        return true;
+                    }
+                    if (isSafeSupport(below)) {
+                        foundSafeLanding = true;
+                        break;
+                    }
+                }
+                if (!foundSafeLanding) {
+                    return true;
+                }
+            }
         }
 
         return false;
+    }
+
+    private boolean isSafeSupport(Block block) {
+        Material type = block.getType();
+        if (type == Material.WATER || type == Material.COBWEB || type == Material.LADDER
+                || type == Material.VINE || type == Material.TWISTING_VINES || type == Material.WEEPING_VINES
+                || type == Material.SCAFFOLDING || type == Material.POWDER_SNOW) {
+            return true;
+        }
+        return type.isSolid() && !block.isPassable();
     }
 
     public Location getConfiguredSpawnLocation(World fallbackWorld) {

@@ -1,0 +1,24 @@
+# SafeLogin configuration for resource worlds
+resource-worlds:
+  - resource
+  - resourcenether
+  - resourceend
+
+hazards:
+  suffocation: true
+  lava: true
+  fire: true
+  fall-or-void: true
+  fall-distance-threshold: 8.0
+
+reset-states-on-rescue: true
+
+spawn-target:
+  world: "Nest"
+  x: 6.5
+  y: 97.0
+  z: -229.5
+  yaw: 0.0
+  pitch: 0.0
+
+rescue-message: "&aYou logged in to an unsafe location in a resource world and were rescued to spawn!"

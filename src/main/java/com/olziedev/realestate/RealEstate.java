@@ -14,6 +14,7 @@ import com.olziedev.realestate.utils.Configuration;
 import com.olziedev.realestate.utils.Utils;
 import com.olziedev.spotextras.api.SpotPlugin;
 import org.bukkit.Bukkit;
+import org.bukkit.scheduler.BukkitTask;
 
 public class RealEstate extends SpotPlugin {
 
@@ -22,6 +23,7 @@ public class RealEstate extends SpotPlugin {
     private DatabaseManager databaseManager;
     private AddonManager addonManager;
     private MenuManager menuManager;
+    private BukkitTask rentTimerTask;
 
     @Override
     public String getName() {
@@ -59,21 +61,28 @@ public class RealEstate extends SpotPlugin {
         Bukkit.getPluginManager().registerEvents(new PlaceEvent(), plugin);
         Bukkit.getPluginManager().registerEvents(new BreakEvent(), plugin);
         Bukkit.getPluginManager().registerEvents(new JoinEvent(), plugin);
-        new RentTimer().runTaskTimerAsynchronously(plugin, 0, 20 * 30);
+        this.rentTimerTask = new RentTimer().runTaskTimer(plugin, 20L * 5L, 20L * 30L);
     }
 
     @Override
     public void onDisable() {
-        this.databaseManager.close();
-        this.databaseManager = null;
+        if (this.rentTimerTask != null) {
+            this.rentTimerTask.cancel();
+            this.rentTimerTask = null;
+        }
+        if (this.databaseManager != null) {
+            this.databaseManager.close();
+            this.databaseManager = null;
+        }
+        if (this.addonManager != null) {
+            this.addonManager.close();
+            this.addonManager = null;
+        }
+        if (this.menuManager != null) {
+            this.menuManager.close();
+            this.menuManager = null;
+        }
 
-        this.addonManager.close();
-        this.addonManager = null;
-
-        this.menuManager.close();
-        this.menuManager = null;
-
-        Bukkit.getScheduler().cancelTasks(plugin);
         instance = null;
     }
 
