@@ -199,3 +199,5 @@ commands:
   survey:
     description: Open or manage the 13-hour Evergreen player survey.
     usage: /survey [open|send|reset|reload] [player]
+    permission: perchextras.survey.admin
+    permission-message: §cYou do not have permission to use this command.

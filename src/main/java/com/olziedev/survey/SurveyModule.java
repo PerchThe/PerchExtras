@@ -226,7 +226,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
         def.set("dialog.submit-button.label", "&#48ab76Submit Survey");
         def.set("dialog.submit-button.tooltip", "&7Submit your answers and claim your keys!");
         def.set("dialog.later-button.label", "&7Remind Me Later");
-        def.set("dialog.later-button.tooltip", "&7Close for now — run /survey anytime to reopen.");
+        def.set("dialog.later-button.tooltip", "&7Close for now — you'll get a clickable chat link to reopen it anytime.");
 
         def.set("rewards.commands", List.of(
                 "crates givekey %player% evergreen 1",
@@ -235,7 +235,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
 
         def.set("messages.thank-you", "&8» &#48ab76Thank you for filling out the survey! &fYou received &#48ab761x Evergreen Key &fand &#E74EA41x Tag Key&f!");
         def.set("messages.thank-you-no-reward", "&8» &#48ab76Thank you for submitting your feedback!");
-        def.set("messages.remind-later", "&8» &fNo worries! Type &#7db597/survey &f(or click here) whenever you're ready to claim your &#48ab76Evergreen Key &f& &#E74EA4Tag Key&f!");
+        def.set("messages.remind-later", "&8» &fNo worries! &#7db597&nClick here&r &fwhenever you're ready to open the survey and claim your &#48ab76Evergreen Key &f& &#E74EA4Tag Key&f!");
         def.set("messages.already-completed", "&8» &7You've already completed the 13-hour survey — thank you for your feedback!");
         def.set("messages.not-unlocked", "&8» &7The player survey unlocks once you reach &#7db59713 hours &7of playtime!");
 
@@ -706,42 +706,41 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
     }
 
     private void sendRemindMessage(Player player) {
+        UUID uuid = player.getUniqueId();
+        ClickCallback.Options opts = ClickCallback.Options.builder()
+                .uses(ClickCallback.UNLIMITED_USES)
+                .lifetime(Duration.ofHours(6))
+                .build();
         Component msg = color(msgRemindLater)
-                .clickEvent(ClickEvent.runCommand("/survey"));
+                .clickEvent(ClickEvent.callback(audience -> {
+                    if (audience instanceof Player p && p.getUniqueId().equals(uuid)) {
+                        if (completedPlayers.contains(uuid)) {
+                            p.sendMessage(color(msgAlreadyCompleted));
+                        } else {
+                            openSurveyDialog(p, false);
+                        }
+                    }
+                }, opts));
         player.sendMessage(msg);
     }
 
     // -------------------------------------------------------------------------
-    // /survey Command & Tab Completion
+    // /survey Command & Tab Completion (Admin-only)
     // -------------------------------------------------------------------------
 
     @Override
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
+        if (!sender.hasPermission(ADMIN_PERM)) {
+            sender.sendMessage(color("&8» &cYou don't have permission to use that command."));
+            return true;
+        }
+
         if (args.length == 0) {
             if (!(sender instanceof Player player)) {
                 sender.sendMessage("Usage: /survey <open|send|reset|reload> [player]");
                 return true;
             }
-            UUID uuid = player.getUniqueId();
-            boolean isAdmin = player.hasPermission(ADMIN_PERM);
-            if (pendingPlayers.contains(uuid) && !completedPlayers.contains(uuid)) {
-                openSurveyDialog(player, false);
-                return true;
-            }
-            if (isAdmin) {
-                openSurveyDialog(player, true);
-                return true;
-            }
-            if (completedPlayers.contains(uuid)) {
-                player.sendMessage(color(msgAlreadyCompleted));
-            } else {
-                player.sendMessage(color(msgNotUnlocked));
-            }
-            return true;
-        }
-
-        if (!sender.hasPermission(ADMIN_PERM)) {
-            sender.sendMessage(color("&8» &cYou don't have permission to use that command."));
+            openSurveyDialog(player, true);
             return true;
         }
 
