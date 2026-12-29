@@ -171,8 +171,13 @@ public class RtpCooldownModule extends SpotPlugin implements Listener {
         return plain.contains("Random Teleport");
     }
 
-    private void startWatchingActionBar(Player player) {
+    private void startWatchingActionBar(Player player, boolean showTeleporting) {
         if (player == null) return;
+        if (showTeleporting && getRemainingSeconds(player) <= 0) {
+            player.sendActionBar(MM.deserialize(
+                    "<#48ab76>✦ <white>Teleporting you to a <#7db597>random location<white>..."
+            ));
+        }
         ActionBarState state = actionBars.computeIfAbsent(player.getUniqueId(), k -> new ActionBarState());
         // Watch for up to 5 seconds for BetterRTP to finish async safe-location search and engage its cooldown
         state.watchUntilMs = System.currentTimeMillis() + 5_000L;
@@ -185,7 +190,7 @@ public class RtpCooldownModule extends SpotPlugin implements Listener {
         if (msg.startsWith("/betterrtp") || msg.startsWith("/betterrtp:rtp")
                 || msg.startsWith("/rtp ") || msg.startsWith("/wild ")
                 || msg.startsWith("/wildtp ") || msg.startsWith("/randomtp ")) {
-            startWatchingActionBar(event.getPlayer());
+            startWatchingActionBar(event.getPlayer(), true);
         }
     }
 
@@ -228,8 +233,8 @@ public class RtpCooldownModule extends SpotPlugin implements Listener {
                         "<red>RTP on cooldown <dark_gray>| " + bar + " <white>" + formatDuration(rem)
                 ));
             } else {
-                // Player clicked a world block while ready — watch for BetterRTP cooldown for ActionBar
-                startWatchingActionBar(player);
+                // Player clicked a world block while ready — show styled teleporting ActionBar & watch for cooldown
+                startWatchingActionBar(player, true);
             }
         }
     }
