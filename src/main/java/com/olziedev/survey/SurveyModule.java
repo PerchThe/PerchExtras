@@ -230,19 +230,21 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
         def.set("discord.channel-id", "1082393618469376001");
         def.set("discord.embed-title", "Evergreen 13-Hour Survey — %player%");
 
-        def.set("dialog.title", "&#48ab76&lEvergreen 13-Hour Survey");
+        def.set("dialog.title", "&#48ab76&l✦ Evergreen 13-Hour Survey ✦");
+        def.set("dialog.body-width", 340);
         def.set("dialog.body", List.of(
-                "&fThanks for spending &#7db59713 hours &fon Evergreen!",
-                "&7Take 30 seconds to share your feedback and earn &#48ab761 Evergreen Key &7& &#E74EA41 Tag Key&7!"
+                "&fThanks for spending &#7db597&l13 hours &fon &#48ab76&lEvergreen&f!",
+                "&fTake a moment to share your feedback and receive &#48ab76&l1 Evergreen Key &f& &#F06CB5&l1 Tag Key&f!",
+                "&#48AB76⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯"
         ));
-        def.set("dialog.submit-button.label", "&#48ab76Submit Survey");
-        def.set("dialog.submit-button.tooltip", "&7Submit your answers and claim your keys!");
-        def.set("dialog.later-button.label", "&7Remind Me Later");
+        def.set("dialog.submit-button.label", "&#55FF99&lSubmit Survey");
+        def.set("dialog.submit-button.tooltip", "&fSubmit your answers and claim your keys!");
+        def.set("dialog.later-button.label", "&fRemind Me Later");
         def.set("dialog.later-button.tooltip", "&7Pick when you'd like us to remind you!");
 
         def.set("remind-dialog.title", "&#48ab76&lRemind Me Later");
         def.set("remind-dialog.body", List.of(
-                "&fChoose how many hours of playtime from now you'd like us to pop the survey back up!"
+                "&fChoose how many hours of playtime from now\n&fyou'd like us to pop the survey back up!"
         ));
         def.set("remind-dialog.slider-label", "&fRemind me in");
         def.set("remind-dialog.slider-format", "%s: +%s hours of playtime");
@@ -250,8 +252,8 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
         def.set("remind-dialog.max-hours", 24);
         def.set("remind-dialog.step-hours", 1);
         def.set("remind-dialog.initial-hours", 2);
-        def.set("remind-dialog.confirm-button", "&#48ab76Set Reminder");
-        def.set("remind-dialog.back-button", "&7Back to Survey");
+        def.set("remind-dialog.confirm-button", "&#55FF99&lSet Reminder");
+        def.set("remind-dialog.back-button", "&fBack to Survey");
 
         def.set("rewards.commands", List.of(
                 "crates givekey %player% evergreen 1",
@@ -270,53 +272,53 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
         Map<String, Object> q1 = new LinkedHashMap<>();
         q1.put("id", "settling_in");
         q1.put("type", "text");
-        q1.put("label", "&fHow was your experience first joining and getting settled?");
+        q1.put("label", "&#7db5971. &fHow was your experience first joining and getting settled?");
         q1.put("discord-label", "First Joining & Getting Settled");
         q1.put("inline", false);
-        q1.put("width", 300);
+        q1.put("width", 340);
         q1.put("max-length", 500);
         q1.put("multiline", true);
         q1.put("max-lines", 4);
-        q1.put("height", 56);
+        q1.put("height", 46);
         defaultQuestions.add(q1);
 
         Map<String, Object> q2 = new LinkedHashMap<>();
         q2.put("id", "features");
         q2.put("type", "text");
-        q2.put("label", "&fAre there any features of the server that you think should be introduced/explained better?");
+        q2.put("label", "\n&#7db5972. &fAre there any features of the server that you think\n&fshould be introduced or explained better?");
         q2.put("discord-label", "Features to Introduce / Explain Better");
         q2.put("inline", false);
-        q2.put("width", 300);
+        q2.put("width", 340);
         q2.put("max-length", 500);
         q2.put("multiline", true);
         q2.put("max-lines", 4);
-        q2.put("height", 56);
+        q2.put("height", 46);
         defaultQuestions.add(q2);
 
         Map<String, Object> q3 = new LinkedHashMap<>();
         q3.put("id", "community");
         q3.put("type", "text");
-        q3.put("label", "&fHas any member of the community made a positive impact on you that you would like to mention?");
+        q3.put("label", "\n&#7db5973. &fHas any member of the community made a positive impact\n&fon you that you would like to mention?");
         q3.put("discord-label", "Positive Community Shoutout");
         q3.put("inline", false);
-        q3.put("width", 300);
+        q3.put("width", 340);
         q3.put("max-length", 500);
         q3.put("multiline", true);
         q3.put("max-lines", 3);
-        q3.put("height", 50);
+        q3.put("height", 42);
         defaultQuestions.add(q3);
 
         Map<String, Object> q4 = new LinkedHashMap<>();
         q4.put("id", "staff_notes");
         q4.put("type", "text");
-        q4.put("label", "&fIs there anything else you would like to tell the staff team?");
+        q4.put("label", "\n&#7db5974. &fIs there anything else you would like to tell the staff team?");
         q4.put("discord-label", "Anything Else for Staff");
         q4.put("inline", false);
-        q4.put("width", 300);
+        q4.put("width", 340);
         q4.put("max-length", 500);
         q4.put("multiline", true);
         q4.put("max-lines", 4);
-        q4.put("height", 56);
+        q4.put("height", 46);
         defaultQuestions.add(q4);
 
         def.set("questions", defaultQuestions);
@@ -585,8 +587,9 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
         }
 
         List<DialogBody> bodies = new ArrayList<>();
+        int bodyWidth = Math.max(200, config.getInt("dialog.body-width", 340));
         for (String line : dialogBodyLines) {
-            bodies.add(DialogBody.plainMessage(color(line)));
+            bodies.add(DialogBody.plainMessage(color(line), bodyWidth));
         }
 
         List<DialogInput> inputs = new ArrayList<>();
@@ -601,7 +604,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
 
         ActionButton submitBtn = ActionButton.builder(color(submitButtonLabel))
                 .tooltip(color(submitButtonTooltip))
-                .width(130)
+                .width(164)
                 .action(DialogAction.customClick(
                         (response, audience) -> {
                             if (audience instanceof Player p) {
@@ -615,7 +618,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
 
         ActionButton laterBtn = ActionButton.builder(color(laterButtonLabel))
                 .tooltip(color(laterButtonTooltip))
-                .width(130)
+                .width(164)
                 .action(DialogAction.customClick(
                         (response, audience) -> {
                             if (audience instanceof Player p) {
@@ -643,7 +646,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
     private void openRemindLaterDialog(Player player, boolean manualTrigger) {
         List<DialogBody> bodies = new ArrayList<>();
         for (String line : remindDialogBodyLines) {
-            bodies.add(DialogBody.plainMessage(color(line)));
+            bodies.add(DialogBody.plainMessage(color(line), 300));
         }
 
         NumberRangeDialogInput slider = DialogInput.numberRange(
@@ -652,7 +655,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
                         (float) remindMinHours,
                         (float) remindMaxHours
                 )
-                .width(260)
+                .width(280)
                 .step((float) remindStepHours)
                 .initial((float) remindInitialHours)
                 .labelFormat(remindSliderFormat)
@@ -665,7 +668,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
 
         ActionButton confirmBtn = ActionButton.builder(color(remindConfirmLabel))
                 .tooltip(color("&7Schedule a playtime reminder for the survey."))
-                .width(130)
+                .width(136)
                 .action(DialogAction.customClick(
                         (response, audience) -> {
                             if (audience instanceof Player p) {
@@ -680,7 +683,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
 
         ActionButton backBtn = ActionButton.builder(color(remindBackLabel))
                 .tooltip(color("&7Return to the survey."))
-                .width(130)
+                .width(136)
                 .action(DialogAction.customClick(
                         (response, audience) -> {
                             if (audience instanceof Player p) {
