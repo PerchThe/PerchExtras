@@ -68,13 +68,9 @@ public class ProtocolLibAddon extends Addon {
 
                     event.setCancelled(true);
 
-                    String[] rawLines;
-                    try {
-                        rawLines = event.getPacket().getStringArrays().read(0);
-                    } catch (FieldAccessException ex) {
-                        rawLines = Arrays.stream(event.getPacket().getChatComponentArrays().read(0))
-                                .map(x -> TextComponent.toLegacyText(ComponentSerializer.parse(x.getJson())))
-                                .toArray(String[]::new);
+                    String[] rawLines = extractSignLines(event.getPacket());
+                    if (rawLines == null) {
+                        return;
                     }
 
                     final String[] finalLines = rawLines;
@@ -101,6 +97,55 @@ public class ProtocolLibAddon extends Addon {
             };
             ProtocolLibrary.getProtocolManager().addPacketListener(this.activeListener);
         });
+    }
+
+    private static String[] extractSignLines(PacketContainer packet) {
+        try {
+            if (packet.getStringArrays().size() > 0) {
+                String[] arr = packet.getStringArrays().readSafely(0);
+                if (arr != null) return arr;
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            com.comphenix.protocol.reflect.StructureModifier<List> lists = packet.getModifier().withType(List.class);
+            if (lists.size() > 0) {
+                List<?> list = lists.readSafely(0);
+                if (list != null) {
+                    return list.stream().map(x -> x == null ? "" : String.valueOf(x)).toArray(String[]::new);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            Object handle = packet.getHandle();
+            if (handle != null) {
+                for (String methodName : new String[]{"lines", "getLines"}) {
+                    try {
+                        java.lang.reflect.Method m = handle.getClass().getMethod(methodName);
+                        Object val = m.invoke(handle);
+                        if (val instanceof String[] arr) return arr;
+                        if (val instanceof List<?> list) {
+                            return list.stream().map(x -> x == null ? "" : String.valueOf(x)).toArray(String[]::new);
+                        }
+                    } catch (NoSuchMethodException ignored) {
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            if (packet.getChatComponentArrays().size() > 0) {
+                com.comphenix.protocol.wrappers.WrappedChatComponent[] comps = packet.getChatComponentArrays().readSafely(0);
+                if (comps != null) {
+                    return Arrays.stream(comps)
+                            .map(x -> x == null ? "" : TextComponent.toLegacyText(ComponentSerializer.parse(x.getJson())))
+                            .toArray(String[]::new);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
     }
 
     public void openAmountSign(ConfigurationSection section, GUIPlayer guiPlayer, Predicate<AtomicInteger> predicate, Runnable runnable) {
@@ -169,7 +214,22 @@ public class ProtocolLibAddon extends Addon {
                 this.blockChange(player, blockLocation, null);
                 player.sendSignChange(blockLocation, text.stream().map(Utils::color).toArray(String[]::new));
                 openSign.getBlockPositionModifier().write(0, this.position);
-                openSign.getBooleans().writeSafely(0, true);
+                if (openSign.getBooleans().size() > 0) {
+                    openSign.getBooleans().writeSafely(0, true);
+                } else {
+                    // MC 26.3+ uses a SignSide/slot enum instead of boolean isFrontText
+                    for (int i = 0; i < openSign.getModifier().size(); i++) {
+                        Class<?> fieldType = openSign.getModifier().getField(i).getType();
+                        if (fieldType.isEnum()) {
+                            for (Object constant : fieldType.getEnumConstants()) {
+                                if ("FRONT".equalsIgnoreCase(((Enum<?>) constant).name())) {
+                                    openSign.getModifier().write(i, constant);
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
                 ProtocolLibrary.getProtocolManager().sendServerPacket(player, openSign);
             } catch (Exception ex) {
                 ex.printStackTrace();
