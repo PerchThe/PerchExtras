@@ -8,7 +8,6 @@ import com.olziedev.realestate.RealEstate;
 import com.olziedev.safelogin.SafeLoginListener;
 import com.olziedev.specialsnowballs.specialsnowballs;
 import com.olziedev.spotextras.api.SpotPlugin;
-import com.olziedev.letsseeifplaytimeiscountingproperly.letsseeifplaytimeiscountingproperly;
 
 import com.olziedev.lapis.LapisListener;
 import com.olziedev.runcommandall.RunAllCommand;
@@ -104,7 +103,6 @@ public class SpotExtras extends JavaPlugin {
                 new Openblockedcontainers(),
                 new Preventplayersfromgrabbingtoomanyelytras(),
                 new Preventplayersfromdestroyingtheirseeb(),
-                new letsseeifplaytimeiscountingproperly(),
                 new SlimeChunkChecker(),
                 new EvergreenConcrete(),
                 new EvergreenLinks(),

@@ -136,12 +136,6 @@ commands:
     aliases: [armorstandcmd, ascmd]
     permission: evergreen.armorstandcmd
     permission-message: §cYou do not have permission to use this command.
-  playtimeaudit:
-    description: Inspect JetsAntiAFKPro playtime audit logs and export CSVs.
-    usage: /<command> <patterns|anomalies|check|live|stats|export>
-    aliases: [ ptaudit, pta ]
-    permission: perchextras.playtimeaudit
-    permission-message: §cYou do not have permission to use this command.
   parkour:
     description: Play or manage parkour courses.
     usage: /parkour <restart|stop|leaderboard|pb|reload|create|delete|add|remove|checkpoints|reorder|endcmd>
