@@ -39,6 +39,7 @@ import com.olziedev.perchvouchers.PerchVouchers;
 import com.olziedev.perchmapgrid.PerchMapGrid;
 import com.olziedev.perchboosters.PerchBoosters;
 import com.olziedev.questutils.QuestUtils;
+import com.olziedev.rtpcooldown.RtpCooldownModule;
 
 import org.bukkit.NamespacedKey;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -117,7 +118,8 @@ public class SpotExtras extends JavaPlugin {
                 new PerchVouchers(),
                 new PerchMapGrid(),
                 new PerchBoosters(),
-                new QuestUtils()
+                new QuestUtils(),
+                new RtpCooldownModule()
         ));
 
         for (SpotPlugin plugin : plugins) {
