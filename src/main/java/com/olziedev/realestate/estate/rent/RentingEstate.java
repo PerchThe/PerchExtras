@@ -490,16 +490,44 @@ public class RentingEstate extends EState {
                 || (this.hasExclusive() && group.equalsIgnoreCase(this.exclusiveGroup)));
     }
 
+    private static final long LAST_SEEN_CACHE_TTL_MS = 300_000L;
+    private static final java.util.concurrent.ConcurrentHashMap<UUID, long[]> LAST_SEEN_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Set<UUID> LAST_SEEN_IN_FLIGHT = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     public boolean isRenterOfflineTooLong(long now) {
         if (!this.hasOfflineLimit() || this.renter == null) return false;
 
-        OfflinePlayer player = Bukkit.getOfflinePlayer(this.renter);
-        if (player.isOnline()) return false;
+        UUID renterUuid = this.renter;
+        if (Bukkit.getPlayer(renterUuid) != null) {
+            LAST_SEEN_CACHE.put(renterUuid, new long[]{now, now});
+            return false;
+        }
 
-        long lastSeen = player.getLastSeen();
+        long[] cached = LAST_SEEN_CACHE.get(renterUuid);
+        if (cached == null || (now - cached[1]) >= LAST_SEEN_CACHE_TTL_MS) {
+            if (LAST_SEEN_IN_FLIGHT.add(renterUuid)) {
+                org.bukkit.plugin.Plugin plugin = Bukkit.getPluginManager().getPlugin("PerchExtras");
+                if (plugin != null && plugin.isEnabled()) {
+                    Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+                        try {
+                            long seen = Bukkit.getOfflinePlayer(renterUuid).getLastSeen();
+                            LAST_SEEN_CACHE.put(renterUuid, new long[]{seen, System.currentTimeMillis()});
+                        } finally {
+                            LAST_SEEN_IN_FLIGHT.remove(renterUuid);
+                        }
+                    });
+                } else {
+                    LAST_SEEN_IN_FLIGHT.remove(renterUuid);
+                }
+            }
+            if (cached == null) return false;
+        }
+
+        long lastSeen = cached[0];
         if (lastSeen <= 0L || now < lastSeen) return false;
         if (now - lastSeen < this.getOfflineDays() * 86_400_000L) return false;
 
+        OfflinePlayer player = Bukkit.getOfflinePlayer(renterUuid);
         if (RealEstate.getAddonManager().getAddon(VaultAddon.class).hasPermission(player, "realestate.bypass.offline")) return false;
         return true;
     }
