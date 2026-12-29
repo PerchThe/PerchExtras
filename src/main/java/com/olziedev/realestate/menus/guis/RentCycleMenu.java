@@ -112,9 +112,18 @@ public class RentCycleMenu extends Menu {
             }
             return true;
         }, () -> {
-            if (guiPlayer.getAmount() == null) return;
-            if (newRenter && RentGroupAccess.denyIfBlocked(guiPlayer.getPlayer(), eState)) return;
-            if (!eState.setPaidPrice(guiPlayer.getAmount(), guiPlayer.getUUID())) return;
+            if (guiPlayer.getAmount() == null) {
+                if (newRenter) eState.ready = true;
+                return;
+            }
+            if (newRenter && RentGroupAccess.denyIfBlocked(guiPlayer.getPlayer(), eState)) {
+                eState.ready = true;
+                return;
+            }
+            if (!eState.setPaidPrice(guiPlayer.getAmount(), guiPlayer.getUUID())) {
+                if (newRenter) eState.ready = true;
+                return;
+            }
 
             if (newRenter) {
                 if (eState.getRentFlags().contains(RentFlags.RENEW)) {

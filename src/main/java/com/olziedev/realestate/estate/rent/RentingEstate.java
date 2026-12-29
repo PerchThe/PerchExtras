@@ -103,6 +103,7 @@ public class RentingEstate extends EState {
                 }
                 claim.managers.remove(this.renter.toString());
                 claim.dropPermission(this.renter.toString());
+                griefPrevention.saveClaim(claim);
             }
             this.setPaidPrice(0, this.renter);
             this.setCancelled(false);
@@ -147,7 +148,13 @@ public class RentingEstate extends EState {
 
         Claim claim = this.getClaim();
         if (claim == null) return;
-        claim.setPermission(renter.toString(), ClaimPermission.Build);
+        ClaimPermission desired = this.activatedFlags != null && this.activatedFlags.contains(RentFlags.NICEMODE)
+                ? ClaimPermission.Inventory
+                : ClaimPermission.Build;
+        if (claim.getPermission(renter.toString()) != desired) {
+            claim.setPermission(renter.toString(), desired);
+            griefPrevention.saveClaim(claim);
+        }
     }
 
     public void setHold() {
@@ -156,6 +163,7 @@ public class RentingEstate extends EState {
         Claim claim = this.getClaim();
         if (claim != null) {
             claim.setPermission(renter.toString(), ClaimPermission.Inventory);
+            griefPrevention.saveClaim(claim);
         }
 
         List<RentFlags> flags = new ArrayList<>(this.getActivatedFlags());
@@ -170,6 +178,7 @@ public class RentingEstate extends EState {
         Claim claim = this.getClaim();
         if (claim != null) {
             claim.dropPermission(renter.toString());
+            griefPrevention.saveClaim(claim);
         }
         this.setRenter(-1, null, null, remove);
         List<RentFlags> flags = new ArrayList<>(this.getActivatedFlags());
@@ -342,6 +351,22 @@ public class RentingEstate extends EState {
         } catch (Exception ex) {
             ex.printStackTrace();
         }
+    }
+
+    public void markSignInvalid() {
+        Bukkit.getScheduler().runTask(manager.plugin.plugin, () -> {
+            if (this.signLocation == null || this.signLocation.getWorld() == null) return;
+            BlockState blockState = this.signLocation.getBlock().getState();
+            if (!(blockState instanceof Sign sign)) return;
+
+            SignSide front = sign.getSide(Side.FRONT);
+            front.setLine(0, Utils.color("&c[INVALID]"));
+            front.setLine(1, Utils.color("&7Claim deleted"));
+            front.setLine(2, Utils.color("&7Contact owner"));
+            front.setLine(3, "");
+            sign.setWaxed(false);
+            sign.update();
+        });
     }
 
     private void updateSign() {

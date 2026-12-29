@@ -51,6 +51,14 @@ public class InteractEvent implements Listener {
         GUIPlayer guiPlayer = RealEstate.getDatabaseManager().getPlayer(player.getUniqueId()).getGUIPlayer();
         guiPlayer.setEstate(eState);
         if (eState instanceof AuctionEstate) {
+            if (eState.getClaim() == null) {
+                Utils.sendMessage(player, Configuration.getString(
+                        Configuration.getConfig(),
+                        "lang.invalid-estate-claim",
+                        "{#fec300}RealEstate &8|&7 &cThis plot's claim no longer exists. Please contact the claim owner."
+                ));
+                return;
+            }
             if (griefPrevention.isPart(eState.getParentClaim(), player.getUniqueId(), false)) {
                 Utils.sendMessage(player, Configuration.getConfig().getString("lang.cannot-buy"));
                 return;
@@ -62,6 +70,14 @@ public class InteractEvent implements Listener {
         if (!(eState instanceof RentingEstate)) return;
 
         RentingEstate rentingEstate = (RentingEstate) eState;
+        if (rentingEstate.getRenter() == null && rentingEstate.getClaim() == null) {
+            Utils.sendMessage(player, Configuration.getString(
+                    Configuration.getConfig(),
+                    "lang.invalid-estate-claim",
+                    "{#fec300}RealEstate &8|&7 &cThis plot's claim no longer exists. Please contact the claim owner."
+            ));
+            return;
+        }
         if (rentingEstate.getActivatedFlags().contains(RentFlags.NICEMODE) && player.getUniqueId().equals(rentingEstate.getRenter())) {
             menuManager.getMenu(RentHoldMenu.class).open(player);
             return;

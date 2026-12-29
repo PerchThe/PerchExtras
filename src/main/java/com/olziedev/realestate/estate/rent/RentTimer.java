@@ -35,8 +35,18 @@ public class RentTimer extends BukkitRunnable {
                         ? String.format("(%s) %s, %s, %s", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ())
                         : "unknown";
                 manager.plugin.getLogger().error("Invalid Renting Location (Claim likely deleted/corrupt). Removing from DB to stop errors: " + location);
+                long timesPaid = estate.getTimesPaid();
+                if (vaultAddon != null && vaultAddon.economyEnabled() && timesPaid > 0 && estate.getPrice() > 0) {
+                    double refund = java.math.BigDecimal.valueOf(timesPaid)
+                            .multiply(java.math.BigDecimal.valueOf(estate.getPrice()))
+                            .doubleValue();
+                    if (refund > 0 && Double.isFinite(refund)) {
+                        vaultAddon.economy.depositPlayer(Bukkit.getOfflinePlayer(renterUuid), refund);
+                    }
+                }
                 Utils.sortInventory(renterUuid);
                 Utils.sortInventory(estate.getOwner());
+                estate.markSignInvalid();
                 estate.remove();
                 continue;
             }

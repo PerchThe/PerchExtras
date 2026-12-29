@@ -44,6 +44,11 @@ public class GriefPreventionAddon extends Addon {
         return instance.dataStore.getClaimAt(location, true, null);
     }
 
+    public void saveClaim(Claim claim) {
+        if (instance == null || instance.dataStore == null || claim == null) return;
+        instance.dataStore.saveClaim(claim);
+    }
+
     public boolean isPart(Claim claim, UUID uuid, boolean includeTeam) {
         if (claim == null || uuid == null) return false;
 

@@ -66,6 +66,6 @@ public class RentEstateMenu extends Menu {
         GUIPlayer guiPlayer = RealEstate.getDatabaseManager().getPlayer(player.getUniqueId()).getGUIPlayer();
 
         this.createItems(menu, guiPlayer.getEstate(), getSection(), "items", "clickable-items");
-        menu.openInventory(player);
+        menu.openInventory(player, inv -> guiPlayer.setDontReady(false));
     }
 }

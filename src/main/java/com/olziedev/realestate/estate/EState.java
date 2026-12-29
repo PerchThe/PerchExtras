@@ -58,10 +58,20 @@ public abstract class EState {
         Claim parent = griefPrevention.getClaim(this.parentID);
         if (parent == null) return null;
         if (this.claimID == this.parentID) return parent;
-        return parent.children.stream()
-                .filter(x -> x.getID() != null && x.getID().equals(this.claimID))
-                .findFirst()
-                .orElse(null);
+        return findChildById(parent, this.claimID);
+    }
+
+    private Claim findChildById(Claim current, long targetId) {
+        if (current == null || current.children == null) return null;
+        for (Claim child : current.children) {
+            if (child == null) continue;
+            if (child.getID() != null && child.getID().equals(targetId)) {
+                return child;
+            }
+            Claim nested = findChildById(child, targetId);
+            if (nested != null) return nested;
+        }
+        return null;
     }
 
     public Claim getParentClaim() {
