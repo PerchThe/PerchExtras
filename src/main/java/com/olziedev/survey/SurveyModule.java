@@ -86,6 +86,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
 
     // Persistent sets backed by responses.yml
     private final Set<UUID> completedPlayers = new HashSet<>();
+    private final Set<UUID> skippedPlayers = new HashSet<>();
     private final Set<UUID> pendingPlayers = new HashSet<>();
     private final Set<UUID> rewardedPlayers = new HashSet<>();
     private final Map<UUID, Integer> remindAtMinutes = new HashMap<>();
@@ -114,6 +115,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
     private int remindInitialHours;
     private String remindConfirmLabel;
     private String remindBackLabel;
+    private String remindSkipLabel;
     private List<String> rewardCommands;
     private List<QuestionDef> questions;
 
@@ -121,6 +123,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
     private String msgThankYouNoReward;
     private String msgRemindLater;
     private String msgRemindScheduled;
+    private String msgSkipped;
     private String msgAlreadyCompleted;
     private String msgNotUnlocked;
 
@@ -254,6 +257,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
         def.set("remind-dialog.initial-hours", 2);
         def.set("remind-dialog.confirm-button", "&#55FF99&lSet Reminder");
         def.set("remind-dialog.back-button", "&fBack to Survey");
+        def.set("remind-dialog.skip-button", "&8Skip Survey");
 
         def.set("rewards.commands", List.of(
                 "crates givekey %player% evergreen 1",
@@ -264,6 +268,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
         def.set("messages.thank-you-no-reward", "&8» &#48ab76Thank you for submitting your feedback!");
         def.set("messages.remind-later", "&8» &fNo worries! &#7db597&nClick here&r &fwhenever you're ready to open the survey and claim your &#48ab76Evergreen Key &f& &#E74EA4Tag Key&f!");
         def.set("messages.remind-scheduled", "&8» &fGot it! We'll remind you after &#7db597+%hours% %unit% &fof playtime — or &#7db597&nclick here&r &fanytime to open it sooner!");
+        def.set("messages.skipped", "&8» &7No problem! You won't be asked to take the survey again.");
         def.set("messages.already-completed", "&8» &7You've already completed the 13-hour survey — thank you for your feedback!");
         def.set("messages.not-unlocked", "&8» &7The player survey unlocks once you reach &#7db59713 hours &7of playtime!");
 
@@ -368,8 +373,9 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
         this.remindMaxHours = Math.max(this.remindMinHours, config.getInt("remind-dialog.max-hours", 24));
         this.remindStepHours = Math.max(1, config.getInt("remind-dialog.step-hours", 1));
         this.remindInitialHours = Math.max(this.remindMinHours, Math.min(this.remindMaxHours, config.getInt("remind-dialog.initial-hours", 2)));
-        this.remindConfirmLabel = config.getString("remind-dialog.confirm-button", "&#48ab76Set Reminder");
-        this.remindBackLabel = config.getString("remind-dialog.back-button", "&7Back to Survey");
+        this.remindConfirmLabel = config.getString("remind-dialog.confirm-button", "&#55FF99&lSet Reminder");
+        this.remindBackLabel = config.getString("remind-dialog.back-button", "&fBack to Survey");
+        this.remindSkipLabel = config.getString("remind-dialog.skip-button", "&8Skip Survey");
 
         this.rewardCommands = config.getStringList("rewards.commands");
 
@@ -378,6 +384,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
         this.msgRemindLater = config.getString("messages.remind-later", "&8» &fNo worries! &#7db597&nClick here&r &fwhenever you're ready!");
         this.msgRemindScheduled = config.getString("messages.remind-scheduled",
                 "&8» &fGot it! We'll remind you after &#7db597+%hours% %unit% &fof playtime — or &#7db597&nclick here&r &fanytime to open it sooner!");
+        this.msgSkipped = config.getString("messages.skipped", "&8» &7No problem! You won't be asked to take the survey again.");
         this.msgAlreadyCompleted = config.getString("messages.already-completed", "&8» &7You've already completed the survey!");
         this.msgNotUnlocked = config.getString("messages.not-unlocked", "&8» &7The survey unlocks at 13 hours of playtime!");
 
@@ -432,6 +439,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
 
     private void loadData() {
         completedPlayers.clear();
+        skippedPlayers.clear();
         pendingPlayers.clear();
         rewardedPlayers.clear();
         remindAtMinutes.clear();
@@ -439,6 +447,9 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
 
         for (String s : data.getStringList("completed")) {
             parseUuid(s, completedPlayers);
+        }
+        for (String s : data.getStringList("skipped")) {
+            parseUuid(s, skippedPlayers);
         }
         for (String s : data.getStringList("pending")) {
             parseUuid(s, pendingPlayers);
@@ -452,7 +463,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
                 try {
                     UUID uuid = UUID.fromString(key);
                     int targetMins = remindSec.getInt(key, -1);
-                    if (targetMins >= 0 && !completedPlayers.contains(uuid)) {
+                    if (targetMins >= 0 && !completedPlayers.contains(uuid) && !skippedPlayers.contains(uuid)) {
                         remindAtMinutes.put(uuid, targetMins);
                     }
                 } catch (IllegalArgumentException ignored) {}
@@ -463,6 +474,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
     private void saveData() {
         if (data == null) data = new YamlConfiguration();
         data.set("completed", completedPlayers.stream().map(UUID::toString).sorted().toList());
+        data.set("skipped", skippedPlayers.stream().map(UUID::toString).sorted().toList());
         data.set("pending", pendingPlayers.stream().map(UUID::toString).sorted().toList());
         data.set("rewarded", rewardedPlayers.stream().map(UUID::toString).sorted().toList());
         data.set("remind-at", null);
@@ -497,7 +509,8 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
             if (mins >= 0 && mins < triggerMinutes) {
                 seenBelowThreshold.add(uuid);
             }
-            if (pendingPlayers.contains(uuid) && !completedPlayers.contains(uuid) && !remindAtMinutes.containsKey(uuid)) {
+            if (pendingPlayers.contains(uuid) && !completedPlayers.contains(uuid)
+                    && !skippedPlayers.contains(uuid) && !remindAtMinutes.containsKey(uuid)) {
                 sendRemindMessage(player, msgRemindLater);
             }
         }, 100L); // 5 seconds after join
@@ -514,7 +527,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
         if (!enabled) return;
         for (Player player : Bukkit.getOnlinePlayers()) {
             UUID uuid = player.getUniqueId();
-            if (completedPlayers.contains(uuid)) {
+            if (completedPlayers.contains(uuid) || skippedPlayers.contains(uuid)) {
                 continue;
             }
 
@@ -694,6 +707,19 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
                 ))
                 .build();
 
+        ActionButton skipBtn = ActionButton.builder(color(remindSkipLabel))
+                .tooltip(color("&7Dismiss permanently — you won't be asked again."))
+                .width(105)
+                .action(DialogAction.customClick(
+                        (response, audience) -> {
+                            if (audience instanceof Player p) {
+                                Bukkit.getScheduler().runTask(plugin, () -> handleSurveySkip(p));
+                            }
+                        },
+                        clickOpts
+                ))
+                .build();
+
         Dialog remindDialog = Dialog.create(builder -> builder.empty()
                 .base(DialogBase.builder(color(remindDialogTitle))
                         .canCloseWithEscape(true)
@@ -702,9 +728,21 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
                         .body(bodies)
                         .inputs(List.of(slider))
                         .build())
-                .type(DialogType.confirmation(confirmBtn, backBtn)));
+                .type(DialogType.multiAction(List.of(confirmBtn, backBtn), skipBtn, 2)));
 
         player.showDialog(remindDialog);
+    }
+
+    private void handleSurveySkip(Player player) {
+        UUID uuid = player.getUniqueId();
+        skippedPlayers.add(uuid);
+        pendingPlayers.remove(uuid);
+        remindAtMinutes.remove(uuid);
+        autoPromptedThisSession.add(uuid);
+        saveData();
+
+        player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.4f, 0.9f);
+        player.sendMessage(color(msgSkipped));
     }
 
     private void scheduleReminder(Player player, int hoursFromNow) {
@@ -818,6 +856,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
         boolean firstReward = !rewardedPlayers.contains(uuid);
 
         completedPlayers.add(uuid);
+        skippedPlayers.remove(uuid);
         pendingPlayers.remove(uuid);
         remindAtMinutes.remove(uuid);
         if (firstReward) {
@@ -954,6 +993,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
                 }
                 UUID uuid = target.getUniqueId();
                 completedPlayers.remove(uuid);
+                skippedPlayers.remove(uuid);
                 pendingPlayers.remove(uuid);
                 rewardedPlayers.remove(uuid);
                 remindAtMinutes.remove(uuid);
