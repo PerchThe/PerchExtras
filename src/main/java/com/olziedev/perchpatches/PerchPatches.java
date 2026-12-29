@@ -60,6 +60,7 @@ public class PerchPatches extends SpotPlugin implements Listener {
         if (safariNetsRenaming) {
             Bukkit.getPluginManager().registerEvents(this, this.plugin);
         }
+        Bukkit.getPluginManager().registerEvents(new GreenThumbCropFix(this.plugin), this.plugin);
     }
 
     @Override
