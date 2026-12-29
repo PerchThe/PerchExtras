@@ -107,6 +107,9 @@ permissions:
     default: op
     children:
       perchboosters.use: true
+  perchextras.survey.admin:
+    description: Allows manually triggering, resetting, and reloading the player survey
+    default: op
 depend:
   - WorldGuard
   - Essentials
@@ -193,3 +196,6 @@ commands:
     usage: /mapgrid reload
     permission: perchmapgrid.reload
     aliases: [evergreenmapgrid]
+  survey:
+    description: Open or manage the 13-hour Evergreen player survey.
+    usage: /survey [open|send|reset|reload] [player]
