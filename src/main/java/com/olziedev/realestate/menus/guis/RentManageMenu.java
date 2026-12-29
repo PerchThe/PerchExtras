@@ -58,7 +58,16 @@ public class RentManageMenu extends Menu {
                 Utils.sortInventory(eState.getOwner());
                 return true;
             }
-            if (event.getSlot() == section.getInt("cancel.slot", -1) && eState.getPaidPrice() != eState.getNextTime()) {
+            if (event.getSlot() == section.getInt("cancel.slot", -1)) {
+                if (eState.isCancelled()) {
+                    Utils.sendMessage(player, Configuration.getString(
+                            Configuration.getConfig(),
+                            "lang.already-cancelled",
+                            "{#fec300}RealEstate &8|&7 &cYour rent is already set to end after this cycle."
+                    ));
+                    player.closeInventory();
+                    return true;
+                }
                 long extraCycles = eState.getTimesPaid() - 1L;
                 if (vaultAddon.economyEnabled() && extraCycles > 0L) {
                     double refund = java.math.BigDecimal.valueOf(extraCycles)
@@ -69,7 +78,9 @@ public class RentManageMenu extends Menu {
                     }
                 }
                 eState.setCancelled(true);
-                eState.setPaidPrice(-1, eState.getRenter());
+                if (eState.getPaidPrice() != eState.getNextTime()) {
+                    eState.setPaidPrice(-1, eState.getRenter());
+                }
                 player.closeInventory();
                 Utils.sendMessage(player, Configuration.getConfig().getString("lang.successfully-ended"));
                 Utils.sortInventory(eState.getOwner());
