@@ -231,14 +231,15 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
         def.set("skip-alt-accounts", false);
 
         def.set("discord.channel-id", "1082393618469376001");
-        def.set("discord.embed-title", "Evergreen 13-Hour Survey — %player%");
+        def.set("discord.embed-title", "New Player Survey — %player%");
 
-        def.set("dialog.title", "&#48ab76&l✦ Evergreen 13-Hour Survey ✦");
-        def.set("dialog.body-width", 340);
+        def.set("dialog.title", "&#48ab76&l✦ New Player Survey ✦");
+        def.set("dialog.body-width", 400);
         def.set("dialog.body", List.of(
-                "&fThanks for spending &#7db597&l13 hours &fon &#48ab76&lEvergreen&f!",
-                "&fTake a moment to share your feedback and receive &#48ab76&l1 Evergreen Key &f& &#F06CB5&l1 Tag Key&f!",
-                "&#48AB76⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯"
+                "&fWe hope you've been loving your first &#7db597&l13 hours &fon &#48ab76&lEvergreen&f!",
+                "&fWe'd love to hear how things are going so we can keep improving.",
+                "&fFill this out for &#48ab76&l1 Evergreen Key &f& &#F06CB5&l1 Tag Key &fas a thank you!",
+                "&#48AB76⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯"
         ));
         def.set("dialog.submit-button.label", "&#55FF99&lSubmit Survey");
         def.set("dialog.submit-button.tooltip", "&fSubmit your answers and claim your keys!");
@@ -247,7 +248,8 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
 
         def.set("remind-dialog.title", "&#48ab76&lRemind Me Later");
         def.set("remind-dialog.body", List.of(
-                "&fChoose how many hours of playtime from now\n&fyou'd like us to pop the survey back up!"
+                "&fChoose how many hours of playtime from now",
+                "&fyou'd like us to pop the New Player Survey back up!"
         ));
         def.set("remind-dialog.slider-label", "&fRemind me in");
         def.set("remind-dialog.slider-format", "%s: +%s hours of playtime");
@@ -264,13 +266,13 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
                 "crates givekey %player% tag_september 1"
         ));
 
-        def.set("messages.thank-you", "&8» &#48ab76Thank you for filling out the survey! &fYou received &#48ab761x Evergreen Key &fand &#E74EA41x Tag Key&f!");
-        def.set("messages.thank-you-no-reward", "&8» &#48ab76Thank you for submitting your feedback!");
-        def.set("messages.remind-later", "&8» &fNo worries! &#7db597&nClick here&r &fwhenever you're ready to open the survey and claim your &#48ab76Evergreen Key &f& &#E74EA4Tag Key&f!");
+        def.set("messages.thank-you", "&8» &#48ab76Thank you so much for filling out the New Player Survey! &fYou received &#48ab761x Evergreen Key &fand &#E74EA41x Tag Key&f!");
+        def.set("messages.thank-you-no-reward", "&8» &#48ab76Thank you so much for sharing your feedback!");
+        def.set("messages.remind-later", "&8» &fNo worries! &#7db597&nClick here&r &fwhenever you're ready to open the New Player Survey and claim your &#48ab76Evergreen Key &f& &#E74EA4Tag Key&f!");
         def.set("messages.remind-scheduled", "&8» &fGot it! We'll remind you after &#7db597+%hours% %unit% &fof playtime — or &#7db597&nclick here&r &fanytime to open it sooner!");
-        def.set("messages.skipped", "&8» &7No problem! You won't be asked to take the survey again.");
-        def.set("messages.already-completed", "&8» &7You've already completed the 13-hour survey — thank you for your feedback!");
-        def.set("messages.not-unlocked", "&8» &7The player survey unlocks once you reach &#7db59713 hours &7of playtime!");
+        def.set("messages.skipped", "&8» &7No problem at all! You won't be asked to take the survey again.");
+        def.set("messages.already-completed", "&8» &7You've already completed the New Player Survey — thank you for your feedback!");
+        def.set("messages.not-unlocked", "&8» &7The New Player Survey unlocks once you reach &#7db59713 hours &7of playtime!");
 
         List<Map<String, Object>> defaultQuestions = new ArrayList<>();
 
@@ -280,7 +282,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
         q1.put("label", "&#7db5971. &fHow was your experience first joining and getting settled?");
         q1.put("discord-label", "First Joining & Getting Settled");
         q1.put("inline", false);
-        q1.put("width", 340);
+        q1.put("width", 390);
         q1.put("max-length", 500);
         q1.put("multiline", true);
         q1.put("max-lines", 4);
@@ -290,10 +292,10 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
         Map<String, Object> q2 = new LinkedHashMap<>();
         q2.put("id", "features");
         q2.put("type", "text");
-        q2.put("label", "\n&#7db5972. &fAre there any features of the server that you think\n&fshould be introduced or explained better?");
+        q2.put("label", "&#7db5972. &fAny features that should be introduced or explained better?");
         q2.put("discord-label", "Features to Introduce / Explain Better");
         q2.put("inline", false);
-        q2.put("width", 340);
+        q2.put("width", 390);
         q2.put("max-length", 500);
         q2.put("multiline", true);
         q2.put("max-lines", 4);
@@ -303,10 +305,10 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
         Map<String, Object> q3 = new LinkedHashMap<>();
         q3.put("id", "community");
         q3.put("type", "text");
-        q3.put("label", "\n&#7db5973. &fHas any member of the community made a positive impact\n&fon you that you would like to mention?");
+        q3.put("label", "&#7db5973. &fHas anyone in the community made a positive impact on you?");
         q3.put("discord-label", "Positive Community Shoutout");
         q3.put("inline", false);
-        q3.put("width", 340);
+        q3.put("width", 390);
         q3.put("max-length", 500);
         q3.put("multiline", true);
         q3.put("max-lines", 3);
@@ -316,10 +318,10 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
         Map<String, Object> q4 = new LinkedHashMap<>();
         q4.put("id", "staff_notes");
         q4.put("type", "text");
-        q4.put("label", "\n&#7db5974. &fIs there anything else you would like to tell the staff team?");
+        q4.put("label", "&#7db5974. &fIs there anything else you would like to tell the staff team?");
         q4.put("discord-label", "Anything Else for Staff");
         q4.put("inline", false);
-        q4.put("width", 340);
+        q4.put("width", 390);
         q4.put("max-length", 500);
         q4.put("multiline", true);
         q4.put("max-lines", 4);
@@ -600,7 +602,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
         }
 
         List<DialogBody> bodies = new ArrayList<>();
-        int bodyWidth = Math.max(200, config.getInt("dialog.body-width", 340));
+        int bodyWidth = Math.max(200, config.getInt("dialog.body-width", 400));
         for (String line : dialogBodyLines) {
             bodies.add(DialogBody.plainMessage(color(line), bodyWidth));
         }
@@ -617,7 +619,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
 
         ActionButton submitBtn = ActionButton.builder(color(submitButtonLabel))
                 .tooltip(color(submitButtonTooltip))
-                .width(164)
+                .width(191)
                 .action(DialogAction.customClick(
                         (response, audience) -> {
                             if (audience instanceof Player p) {
@@ -631,7 +633,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
 
         ActionButton laterBtn = ActionButton.builder(color(laterButtonLabel))
                 .tooltip(color(laterButtonTooltip))
-                .width(164)
+                .width(191)
                 .action(DialogAction.customClick(
                         (response, audience) -> {
                             if (audience instanceof Player p) {
