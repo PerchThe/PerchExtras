@@ -88,6 +88,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
     private final Set<UUID> completedPlayers = new HashSet<>();
     private final Set<UUID> pendingPlayers = new HashSet<>();
     private final Set<UUID> rewardedPlayers = new HashSet<>();
+    private final Map<UUID, Integer> remindAtMinutes = new HashMap<>();
 
     // Parsed config values
     private boolean enabled;
@@ -103,12 +104,23 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
     private String submitButtonTooltip;
     private String laterButtonLabel;
     private String laterButtonTooltip;
+    private String remindDialogTitle;
+    private List<String> remindDialogBodyLines;
+    private String remindSliderLabel;
+    private String remindSliderFormat;
+    private int remindMinHours;
+    private int remindMaxHours;
+    private int remindStepHours;
+    private int remindInitialHours;
+    private String remindConfirmLabel;
+    private String remindBackLabel;
     private List<String> rewardCommands;
     private List<QuestionDef> questions;
 
     private String msgThankYou;
     private String msgThankYouNoReward;
     private String msgRemindLater;
+    private String msgRemindScheduled;
     private String msgAlreadyCompleted;
     private String msgNotUnlocked;
 
@@ -226,7 +238,20 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
         def.set("dialog.submit-button.label", "&#48ab76Submit Survey");
         def.set("dialog.submit-button.tooltip", "&7Submit your answers and claim your keys!");
         def.set("dialog.later-button.label", "&7Remind Me Later");
-        def.set("dialog.later-button.tooltip", "&7Close for now — you'll get a clickable chat link to reopen it anytime.");
+        def.set("dialog.later-button.tooltip", "&7Pick when you'd like us to remind you!");
+
+        def.set("remind-dialog.title", "&#48ab76&lRemind Me Later");
+        def.set("remind-dialog.body", List.of(
+                "&fChoose how many hours of playtime from now you'd like us to pop the survey back up!"
+        ));
+        def.set("remind-dialog.slider-label", "&fRemind me in");
+        def.set("remind-dialog.slider-format", "%s: +%s hours of playtime");
+        def.set("remind-dialog.min-hours", 1);
+        def.set("remind-dialog.max-hours", 24);
+        def.set("remind-dialog.step-hours", 1);
+        def.set("remind-dialog.initial-hours", 2);
+        def.set("remind-dialog.confirm-button", "&#48ab76Set Reminder");
+        def.set("remind-dialog.back-button", "&7Back to Survey");
 
         def.set("rewards.commands", List.of(
                 "crates givekey %player% evergreen 1",
@@ -236,63 +261,62 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
         def.set("messages.thank-you", "&8» &#48ab76Thank you for filling out the survey! &fYou received &#48ab761x Evergreen Key &fand &#E74EA41x Tag Key&f!");
         def.set("messages.thank-you-no-reward", "&8» &#48ab76Thank you for submitting your feedback!");
         def.set("messages.remind-later", "&8» &fNo worries! &#7db597&nClick here&r &fwhenever you're ready to open the survey and claim your &#48ab76Evergreen Key &f& &#E74EA4Tag Key&f!");
+        def.set("messages.remind-scheduled", "&8» &fGot it! We'll remind you after &#7db597+%hours% %unit% &fof playtime — or &#7db597&nclick here&r &fanytime to open it sooner!");
         def.set("messages.already-completed", "&8» &7You've already completed the 13-hour survey — thank you for your feedback!");
         def.set("messages.not-unlocked", "&8» &7The player survey unlocks once you reach &#7db59713 hours &7of playtime!");
 
         List<Map<String, Object>> defaultQuestions = new ArrayList<>();
 
         Map<String, Object> q1 = new LinkedHashMap<>();
-        q1.put("id", "rating");
-        q1.put("type", "number_range");
-        q1.put("label", "&fHow are you enjoying Evergreen so far?");
-        q1.put("discord-label", "Overall Rating");
-        q1.put("inline", true);
-        q1.put("width", 260);
-        q1.put("start", 1);
-        q1.put("end", 10);
-        q1.put("step", 1);
-        q1.put("initial", 8);
-        q1.put("label-format", "%s: %s / 10");
+        q1.put("id", "settling_in");
+        q1.put("type", "text");
+        q1.put("label", "&fHow was your experience first joining and getting settled?");
+        q1.put("discord-label", "First Joining & Getting Settled");
+        q1.put("inline", false);
+        q1.put("width", 300);
+        q1.put("max-length", 500);
+        q1.put("multiline", true);
+        q1.put("max-lines", 4);
+        q1.put("height", 56);
         defaultQuestions.add(q1);
 
         Map<String, Object> q2 = new LinkedHashMap<>();
-        q2.put("id", "source");
-        q2.put("type", "single_option");
-        q2.put("label", "&fHow did you find Evergreen?");
-        q2.put("discord-label", "Found Evergreen Via");
-        q2.put("inline", true);
-        q2.put("width", 260);
-        List<Map<String, Object>> opts = new ArrayList<>();
-        opts.add(optionMap("server_list", "Server List", true));
-        opts.add(optionMap("socials", "TikTok / YouTube / Socials", false));
-        opts.add(optionMap("friend", "A Friend", false));
-        opts.add(optionMap("reddit", "Reddit", false));
-        opts.add(optionMap("other", "Other", false));
-        q2.put("options", opts);
+        q2.put("id", "features");
+        q2.put("type", "text");
+        q2.put("label", "&fAre there any features of the server that you think should be introduced/explained better?");
+        q2.put("discord-label", "Features to Introduce / Explain Better");
+        q2.put("inline", false);
+        q2.put("width", 300);
+        q2.put("max-length", 500);
+        q2.put("multiline", true);
+        q2.put("max-lines", 4);
+        q2.put("height", 56);
         defaultQuestions.add(q2);
 
         Map<String, Object> q3 = new LinkedHashMap<>();
-        q3.put("id", "favorite");
+        q3.put("id", "community");
         q3.put("type", "text");
-        q3.put("label", "&fWhat's your favorite feature or moment so far?");
-        q3.put("discord-label", "Favorite Feature / Moment");
+        q3.put("label", "&fHas any member of the community made a positive impact on you that you would like to mention?");
+        q3.put("discord-label", "Positive Community Shoutout");
         q3.put("inline", false);
-        q3.put("width", 260);
-        q3.put("max-length", 250);
-        q3.put("multiline", false);
+        q3.put("width", 300);
+        q3.put("max-length", 500);
+        q3.put("multiline", true);
+        q3.put("max-lines", 3);
+        q3.put("height", 50);
         defaultQuestions.add(q3);
 
         Map<String, Object> q4 = new LinkedHashMap<>();
-        q4.put("id", "improve");
+        q4.put("id", "staff_notes");
         q4.put("type", "text");
-        q4.put("label", "&fAnything confusing, missing, or that we could improve?");
-        q4.put("discord-label", "Suggestions / Improvements");
+        q4.put("label", "&fIs there anything else you would like to tell the staff team?");
+        q4.put("discord-label", "Anything Else for Staff");
         q4.put("inline", false);
-        q4.put("width", 260);
+        q4.put("width", 300);
         q4.put("max-length", 500);
         q4.put("multiline", true);
         q4.put("max-lines", 4);
-        q4.put("height", 64);
+        q4.put("height", 56);
         defaultQuestions.add(q4);
 
         def.set("questions", defaultQuestions);
@@ -329,13 +353,29 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
         this.submitButtonLabel = config.getString("dialog.submit-button.label", "&#48ab76Submit Survey");
         this.submitButtonTooltip = config.getString("dialog.submit-button.tooltip", "&7Submit your answers!");
         this.laterButtonLabel = config.getString("dialog.later-button.label", "&7Remind Me Later");
-        this.laterButtonTooltip = config.getString("dialog.later-button.tooltip", "&7Run /survey anytime to reopen.");
+        this.laterButtonTooltip = config.getString("dialog.later-button.tooltip", "&7Pick when you'd like us to remind you!");
+
+        this.remindDialogTitle = config.getString("remind-dialog.title", "&#48ab76&lRemind Me Later");
+        this.remindDialogBodyLines = config.getStringList("remind-dialog.body");
+        if (this.remindDialogBodyLines.isEmpty()) {
+            this.remindDialogBodyLines = List.of("&fChoose how many hours of playtime from now you'd like us to pop the survey back up!");
+        }
+        this.remindSliderLabel = config.getString("remind-dialog.slider-label", "&fRemind me in");
+        this.remindSliderFormat = config.getString("remind-dialog.slider-format", "%s: +%s hours of playtime");
+        this.remindMinHours = Math.max(1, config.getInt("remind-dialog.min-hours", 1));
+        this.remindMaxHours = Math.max(this.remindMinHours, config.getInt("remind-dialog.max-hours", 24));
+        this.remindStepHours = Math.max(1, config.getInt("remind-dialog.step-hours", 1));
+        this.remindInitialHours = Math.max(this.remindMinHours, Math.min(this.remindMaxHours, config.getInt("remind-dialog.initial-hours", 2)));
+        this.remindConfirmLabel = config.getString("remind-dialog.confirm-button", "&#48ab76Set Reminder");
+        this.remindBackLabel = config.getString("remind-dialog.back-button", "&7Back to Survey");
 
         this.rewardCommands = config.getStringList("rewards.commands");
 
         this.msgThankYou = config.getString("messages.thank-you", "&8» &#48ab76Thank you for filling out the survey!");
         this.msgThankYouNoReward = config.getString("messages.thank-you-no-reward", "&8» &#48ab76Thank you for submitting your feedback!");
-        this.msgRemindLater = config.getString("messages.remind-later", "&8» &fType &#7db597/survey &fwhenever you're ready!");
+        this.msgRemindLater = config.getString("messages.remind-later", "&8» &fNo worries! &#7db597&nClick here&r &fwhenever you're ready!");
+        this.msgRemindScheduled = config.getString("messages.remind-scheduled",
+                "&8» &fGot it! We'll remind you after &#7db597+%hours% %unit% &fof playtime — or &#7db597&nclick here&r &fanytime to open it sooner!");
         this.msgAlreadyCompleted = config.getString("messages.already-completed", "&8» &7You've already completed the survey!");
         this.msgNotUnlocked = config.getString("messages.not-unlocked", "&8» &7The survey unlocks at 13 hours of playtime!");
 
@@ -392,6 +432,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
         completedPlayers.clear();
         pendingPlayers.clear();
         rewardedPlayers.clear();
+        remindAtMinutes.clear();
         this.data = dataFile.exists() ? YamlConfiguration.loadConfiguration(dataFile) : new YamlConfiguration();
 
         for (String s : data.getStringList("completed")) {
@@ -403,6 +444,18 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
         for (String s : data.getStringList("rewarded")) {
             parseUuid(s, rewardedPlayers);
         }
+        ConfigurationSection remindSec = data.getConfigurationSection("remind-at");
+        if (remindSec != null) {
+            for (String key : remindSec.getKeys(false)) {
+                try {
+                    UUID uuid = UUID.fromString(key);
+                    int targetMins = remindSec.getInt(key, -1);
+                    if (targetMins >= 0 && !completedPlayers.contains(uuid)) {
+                        remindAtMinutes.put(uuid, targetMins);
+                    }
+                } catch (IllegalArgumentException ignored) {}
+            }
+        }
     }
 
     private void saveData() {
@@ -410,6 +463,10 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
         data.set("completed", completedPlayers.stream().map(UUID::toString).sorted().toList());
         data.set("pending", pendingPlayers.stream().map(UUID::toString).sorted().toList());
         data.set("rewarded", rewardedPlayers.stream().map(UUID::toString).sorted().toList());
+        data.set("remind-at", null);
+        for (Map.Entry<UUID, Integer> entry : remindAtMinutes.entrySet()) {
+            data.set("remind-at." + entry.getKey(), entry.getValue());
+        }
         try {
             data.save(dataFile);
         } catch (IOException ex) {
@@ -438,8 +495,8 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
             if (mins >= 0 && mins < triggerMinutes) {
                 seenBelowThreshold.add(uuid);
             }
-            if (pendingPlayers.contains(uuid) && !completedPlayers.contains(uuid)) {
-                sendRemindMessage(player);
+            if (pendingPlayers.contains(uuid) && !completedPlayers.contains(uuid) && !remindAtMinutes.containsKey(uuid)) {
+                sendRemindMessage(player, msgRemindLater);
             }
         }, 100L); // 5 seconds after join
     }
@@ -455,15 +512,35 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
         if (!enabled) return;
         for (Player player : Bukkit.getOnlinePlayers()) {
             UUID uuid = player.getUniqueId();
-            if (completedPlayers.contains(uuid) || pendingPlayers.contains(uuid) || autoPromptedThisSession.contains(uuid)) {
-                continue;
-            }
-            if (skipAltAccounts && player.hasPermission("altaccount")) {
+            if (completedPlayers.contains(uuid)) {
                 continue;
             }
 
             int mins = getPlaytimeMinutes(player);
             if (mins < 0) continue;
+
+            // Check scheduled "Remind Me Later" playtime target first
+            Integer scheduledAt = remindAtMinutes.get(uuid);
+            if (scheduledAt != null) {
+                if (mins < scheduledAt) {
+                    continue;
+                }
+                if (!isSafeToOpenDialog(player)) {
+                    continue;
+                }
+                remindAtMinutes.remove(uuid);
+                autoPromptedThisSession.add(uuid);
+                saveData();
+                openSurveyDialog(player, false);
+                continue;
+            }
+
+            if (pendingPlayers.contains(uuid) || autoPromptedThisSession.contains(uuid)) {
+                continue;
+            }
+            if (skipAltAccounts && player.hasPermission("altaccount")) {
+                continue;
+            }
 
             if (mins < triggerMinutes) {
                 seenBelowThreshold.add(uuid);
@@ -476,12 +553,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
                 continue;
             }
 
-            // Don't interrupt players who are AFK, dead, sleeping, or inside another menu/container
-            if (isAfk(player) || player.isDead() || player.isSleeping()) {
-                continue;
-            }
-            InventoryType openType = player.getOpenInventory().getType();
-            if (openType != InventoryType.CRAFTING && openType != InventoryType.CREATIVE) {
+            if (!isSafeToOpenDialog(player)) {
                 continue;
             }
 
@@ -492,6 +564,14 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
 
             openSurveyDialog(player, false);
         }
+    }
+
+    private boolean isSafeToOpenDialog(Player player) {
+        if (isAfk(player) || player.isDead() || player.isSleeping()) {
+            return false;
+        }
+        InventoryType openType = player.getOpenInventory().getType();
+        return openType == InventoryType.CRAFTING || openType == InventoryType.CREATIVE;
     }
 
     // -------------------------------------------------------------------------
@@ -539,7 +619,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
                 .action(DialogAction.customClick(
                         (response, audience) -> {
                             if (audience instanceof Player p) {
-                                Bukkit.getScheduler().runTask(plugin, () -> sendRemindMessage(p));
+                                Bukkit.getScheduler().runTask(plugin, () -> openRemindLaterDialog(p, manualTrigger));
                             }
                         },
                         clickOpts
@@ -558,6 +638,88 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
 
         player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.5f, 1.15f);
         player.showDialog(dialog);
+    }
+
+    private void openRemindLaterDialog(Player player, boolean manualTrigger) {
+        List<DialogBody> bodies = new ArrayList<>();
+        for (String line : remindDialogBodyLines) {
+            bodies.add(DialogBody.plainMessage(color(line)));
+        }
+
+        NumberRangeDialogInput slider = DialogInput.numberRange(
+                        "remind_hours",
+                        color(remindSliderLabel),
+                        (float) remindMinHours,
+                        (float) remindMaxHours
+                )
+                .width(260)
+                .step((float) remindStepHours)
+                .initial((float) remindInitialHours)
+                .labelFormat(remindSliderFormat)
+                .build();
+
+        ClickCallback.Options clickOpts = ClickCallback.Options.builder()
+                .uses(1)
+                .lifetime(Duration.ofMinutes(15))
+                .build();
+
+        ActionButton confirmBtn = ActionButton.builder(color(remindConfirmLabel))
+                .tooltip(color("&7Schedule a playtime reminder for the survey."))
+                .width(130)
+                .action(DialogAction.customClick(
+                        (response, audience) -> {
+                            if (audience instanceof Player p) {
+                                Float picked = response.getFloat("remind_hours");
+                                int hours = picked != null ? Math.max(1, Math.round(picked)) : remindInitialHours;
+                                Bukkit.getScheduler().runTask(plugin, () -> scheduleReminder(p, hours));
+                            }
+                        },
+                        clickOpts
+                ))
+                .build();
+
+        ActionButton backBtn = ActionButton.builder(color(remindBackLabel))
+                .tooltip(color("&7Return to the survey."))
+                .width(130)
+                .action(DialogAction.customClick(
+                        (response, audience) -> {
+                            if (audience instanceof Player p) {
+                                Bukkit.getScheduler().runTask(plugin, () -> openSurveyDialog(p, manualTrigger));
+                            }
+                        },
+                        clickOpts
+                ))
+                .build();
+
+        Dialog remindDialog = Dialog.create(builder -> builder.empty()
+                .base(DialogBase.builder(color(remindDialogTitle))
+                        .canCloseWithEscape(true)
+                        .pause(false)
+                        .afterAction(DialogBase.DialogAfterAction.CLOSE)
+                        .body(bodies)
+                        .inputs(List.of(slider))
+                        .build())
+                .type(DialogType.confirmation(confirmBtn, backBtn)));
+
+        player.showDialog(remindDialog);
+    }
+
+    private void scheduleReminder(Player player, int hoursFromNow) {
+        UUID uuid = player.getUniqueId();
+        int currentMins = Math.max(0, getPlaytimeMinutes(player));
+        int targetMins = currentMins + (hoursFromNow * 60);
+
+        pendingPlayers.add(uuid);
+        remindAtMinutes.put(uuid, targetMins);
+        autoPromptedThisSession.remove(uuid);
+        saveData();
+
+        String unit = hoursFromNow == 1 ? "hour" : "hours";
+        String formatted = msgRemindScheduled
+                .replace("%hours%", String.valueOf(hoursFromNow))
+                .replace("%unit%", unit);
+        player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.2f);
+        sendRemindMessage(player, formatted);
     }
 
     private DialogInput buildDialogInput(QuestionDef q) {
@@ -654,6 +816,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
 
         completedPlayers.add(uuid);
         pendingPlayers.remove(uuid);
+        remindAtMinutes.remove(uuid);
         if (firstReward) {
             rewardedPlayers.add(uuid);
         }
@@ -705,13 +868,13 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
         }
     }
 
-    private void sendRemindMessage(Player player) {
+    private void sendRemindMessage(Player player, String rawMessage) {
         UUID uuid = player.getUniqueId();
         ClickCallback.Options opts = ClickCallback.Options.builder()
                 .uses(ClickCallback.UNLIMITED_USES)
                 .lifetime(Duration.ofHours(6))
                 .build();
-        Component msg = color(msgRemindLater)
+        Component msg = color(rawMessage)
                 .clickEvent(ClickEvent.callback(audience -> {
                     if (audience instanceof Player p && p.getUniqueId().equals(uuid)) {
                         if (completedPlayers.contains(uuid)) {
@@ -790,6 +953,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
                 completedPlayers.remove(uuid);
                 pendingPlayers.remove(uuid);
                 rewardedPlayers.remove(uuid);
+                remindAtMinutes.remove(uuid);
                 autoPromptedThisSession.remove(uuid);
                 saveData();
                 String name = target.getName() != null ? target.getName() : args[1];
