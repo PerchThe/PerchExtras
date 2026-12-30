@@ -644,10 +644,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
                     .build());
         }
 
-        // 3. Subtle Evergreen divider
-        bodies.add(DialogBody.plainMessage(color("&#48AB76⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯"), 360));
-
-        // 4. Question section icon + heading (snug width so icon + title sit dead-center!)
+        // 3. Question section icon + heading (snug width so icon + title sit dead-center!)
         if (q.heading() != null && !q.heading().isBlank()) {
             int headW = Math.min(300, Math.max(60, estimateMaxLineWidth(q.heading()) + 14));
             bodies.add(DialogBody.item(makeIcon(q.icon(), true))

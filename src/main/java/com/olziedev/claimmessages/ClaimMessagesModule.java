@@ -176,10 +176,6 @@ public class ClaimMessagesModule extends SpotPlugin implements Listener {
                 color("&7Supports colors (&#7db597&a&7, &#7db597&#48ab76&7), punctuation (&#7db597?&7, &#7db597...&7), &#7db597%owner%&7, and &#7db597%name%&7."),
                 320
         ));
-        bodies.add(DialogBody.plainMessage(
-                color("<gradient:#48ab76:#7db597>⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯</gradient>"),
-                320
-        ));
 
         // Live preview lines
         Component enterPrev = currentEnter.isBlank()

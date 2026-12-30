@@ -354,10 +354,6 @@ public class VoteModule extends SpotPlugin implements Listener {
                 color("&fSelect a site below to vote, or open the website."),
                 300
         ));
-        bodies.add(DialogBody.plainMessage(
-                color("<gradient:#48ab76:#7db597>⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯</gradient>"),
-                300
-        ));
 
         List<ActionButton> buttons = new ArrayList<>();
 

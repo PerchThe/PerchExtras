@@ -6,8 +6,6 @@ import io.papermc.paper.registry.data.dialog.ActionButton;
 import io.papermc.paper.registry.data.dialog.DialogBase;
 import io.papermc.paper.registry.data.dialog.action.DialogAction;
 import io.papermc.paper.registry.data.dialog.body.DialogBody;
-import io.papermc.paper.registry.data.dialog.input.DialogInput;
-import io.papermc.paper.registry.data.dialog.input.SingleOptionDialogInput;
 import io.papermc.paper.registry.data.dialog.type.DialogType;
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
 import net.kyori.adventure.text.Component;
@@ -34,6 +32,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataContainer;
@@ -42,6 +41,12 @@ import org.jetbrains.annotations.NotNull;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -49,22 +54,28 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 1:1 consolidation of PerchDescriptions with a Paper 26.3 Player Information Dialog
- * for editing Pronouns & Timezone on one clean, Evergreen-themed screen.
+ * 1:1 consolidation of PerchDescriptions with clean Evergreen-themed Paper 26.3 Dialogs:
+ * - Main Player Information screen with 1-click sub-pickers (2-column grids — no cycling 33 times!)
+ * - Automatic non-blocking IP timezone detection (cached per IP) pre-suggested when unset.
  * - Preserves exact legacy PDC keys (perchdescriptions:perchpronouns, perchdescriptions:perchtimezone).
  * - Preserves exact PAPI expansion (%perchdescriptions_pronouns%, %perchdescriptions_timezone%).
  * - Preserves LuckPerms pronoun parent groups (hehim, hethey, sheher, shethey, theythem, any, ask, itits).
  */
 public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Listener {
 
-    // Exact lowercase NamespacedKeys matching Bukkit's new NamespacedKey(PerchDescriptions, "perchPronouns"/"perchTimezone")
     private static final NamespacedKey PRONOUNS_KEY = new NamespacedKey("perchdescriptions", "perchpronouns");
     private static final NamespacedKey TIMEZONE_KEY = new NamespacedKey("perchdescriptions", "perchtimezone");
 
     private static final Pattern HEX_AMP_PATTERN = Pattern.compile("&#([0-9a-fA-F]{6})");
+    private static final Pattern JSON_TZ_PATTERN = Pattern.compile("\"timezone\"\\s*:\\s*\"([^\"]+)\"");
+    private static final Pattern JSON_OFFSET_PATTERN = Pattern.compile("\"offset\"\\s*:\\s*(-?\\d+)");
+
     private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.builder()
             .character('&')
             .hexColors()
@@ -72,10 +83,9 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
     private static final MiniMessage MINI = MiniMessage.miniMessage();
 
     private record PronounOption(String id, String value, String lpGroup, String display) {}
-    private record TimezoneOption(String id, String value, String display) {}
+    private record TimezoneOption(String id, String value, String shortLabel, String detail) {}
 
     private static final List<PronounOption> PRONOUN_OPTIONS = List.of(
-            new PronounOption("unset", "Not Set", null, "Not Set"),
             new PronounOption("he_him", "he/him", "hehim", "he/him"),
             new PronounOption("he_they", "he/they", "hethey", "he/they"),
             new PronounOption("she_her", "she/her", "sheher", "she/her"),
@@ -87,51 +97,53 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
     );
 
     private static final List<TimezoneOption> TIMEZONE_OPTIONS = List.of(
-            new TimezoneOption("unset", "Not Set", "Not Set"),
-            new TimezoneOption("MIT", "MIT", "MIT — Midway Islands"),
-            new TimezoneOption("HST", "HST", "HST — Hawaii"),
-            new TimezoneOption("AST", "AST", "AST — Alaska"),
-            new TimezoneOption("PST", "PST", "PST — Pacific (California)"),
-            new TimezoneOption("PNT", "PNT", "PNT — Phoenix"),
-            new TimezoneOption("MST", "MST", "MST — Mountain"),
-            new TimezoneOption("CST", "CST", "CST — Central (Chicago)"),
-            new TimezoneOption("EST", "EST", "EST — Eastern (New York)"),
-            new TimezoneOption("IET", "IET", "IET — Indiana Eastern"),
-            new TimezoneOption("PRT", "PRT", "PRT — Puerto Rico / USVI"),
-            new TimezoneOption("CNT", "CNT", "CNT — Canada Newfoundland"),
-            new TimezoneOption("BRT", "BRT", "BRT — Brasilia (Brazil)"),
-            new TimezoneOption("CAT", "CAT", "CAT — Central Africa"),
-            new TimezoneOption("UTC", "UTC", "UTC — Coordinated Universal (London)"),
-            new TimezoneOption("BST", "BST", "BST — British Summer (UK)"),
-            new TimezoneOption("CET", "CET", "CET — Central European (Netherlands)"),
-            new TimezoneOption("EET", "EET", "EET — Eastern European (Finland)"),
-            new TimezoneOption("ART", "ART", "ART — Egypt"),
-            new TimezoneOption("EAT", "EAT", "EAT — East Africa"),
-            new TimezoneOption("MET", "MET", "MET — Middle East"),
-            new TimezoneOption("NET", "NET", "NET — Near East"),
-            new TimezoneOption("PLT", "PLT", "PLT — Pakistan"),
-            new TimezoneOption("IST", "IST", "IST — India"),
-            new TimezoneOption("VST", "VST", "VST — Vietnam"),
-            new TimezoneOption("CTT", "CTT", "CTT — China / Taiwan"),
-            new TimezoneOption("AWST", "AWST", "AWST — Western Australia (Perth)"),
-            new TimezoneOption("JST", "JST", "JST — Japan"),
-            new TimezoneOption("KST", "KST", "KST — Korea"),
-            new TimezoneOption("ACT", "ACT", "ACT — Central Australia"),
-            new TimezoneOption("AET", "AET", "AET — Eastern Australia"),
-            new TimezoneOption("SST", "SST", "SST — Solomon Islands"),
-            new TimezoneOption("NST", "NST", "NST — New Zealand")
+            new TimezoneOption("MIT", "MIT", "MIT", "Midway Islands (UTC-11)"),
+            new TimezoneOption("HST", "HST", "HST", "Hawaii (UTC-10)"),
+            new TimezoneOption("AST", "AST", "AST", "Alaska (UTC-9)"),
+            new TimezoneOption("PST", "PST", "PST", "Pacific — California (UTC-8)"),
+            new TimezoneOption("PNT", "PNT", "PNT", "Phoenix (UTC-7)"),
+            new TimezoneOption("MST", "MST", "MST", "Mountain (UTC-7)"),
+            new TimezoneOption("CST", "CST", "CST", "Central — Chicago (UTC-6)"),
+            new TimezoneOption("EST", "EST", "EST", "Eastern — New York (UTC-5)"),
+            new TimezoneOption("IET", "IET", "IET", "Indiana Eastern (UTC-5)"),
+            new TimezoneOption("PRT", "PRT", "PRT", "Puerto Rico / Atlantic (UTC-4)"),
+            new TimezoneOption("CNT", "CNT", "CNT", "Newfoundland (UTC-3:30)"),
+            new TimezoneOption("BRT", "BRT", "BRT", "Brasilia — Brazil (UTC-3)"),
+            new TimezoneOption("UTC", "UTC", "UTC", "Coordinated Universal — London (UTC+0)"),
+            new TimezoneOption("BST", "BST", "BST", "British Summer — UK (UTC+1)"),
+            new TimezoneOption("CET", "CET", "CET", "Central European — Netherlands (UTC+1)"),
+            new TimezoneOption("CAT", "CAT", "CAT", "Central Africa (UTC+2)"),
+            new TimezoneOption("EET", "EET", "EET", "Eastern European — Finland (UTC+2)"),
+            new TimezoneOption("ART", "ART", "ART", "Egypt (UTC+2)"),
+            new TimezoneOption("EAT", "EAT", "EAT", "East Africa (UTC+3)"),
+            new TimezoneOption("MET", "MET", "MET", "Middle East (UTC+3:30)"),
+            new TimezoneOption("NET", "NET", "NET", "Near East (UTC+4)"),
+            new TimezoneOption("PLT", "PLT", "PLT", "Pakistan (UTC+5)"),
+            new TimezoneOption("IST", "IST", "IST", "India (UTC+5:30)"),
+            new TimezoneOption("VST", "VST", "VST", "Vietnam (UTC+7)"),
+            new TimezoneOption("CTT", "CTT", "CTT", "China / Taiwan (UTC+8)"),
+            new TimezoneOption("AWST", "AWST", "AWST", "Western Australia — Perth (UTC+8)"),
+            new TimezoneOption("JST", "JST", "JST", "Japan (UTC+9)"),
+            new TimezoneOption("KST", "KST", "KST", "Korea (UTC+9)"),
+            new TimezoneOption("ACT", "ACT", "ACT", "Central Australia (UTC+9:30)"),
+            new TimezoneOption("AET", "AET", "AET", "Eastern Australia (UTC+10)"),
+            new TimezoneOption("SST", "SST", "SST", "Solomon Islands (UTC+11)"),
+            new TimezoneOption("NST", "NST", "NST", "New Zealand (UTC+12)")
     );
 
-    private static final Map<String, PronounOption> PRONOUN_BY_ID = new LinkedHashMap<>();
     private static final Map<String, TimezoneOption> TIMEZONE_BY_ID = new LinkedHashMap<>();
 
     static {
-        for (PronounOption p : PRONOUN_OPTIONS) PRONOUN_BY_ID.put(p.id(), p);
         for (TimezoneOption t : TIMEZONE_OPTIONS) TIMEZONE_BY_ID.put(t.id(), t);
     }
 
     private YamlConfiguration config;
     private DescriptionsExpansion expansion;
+    private HttpClient httpClient;
+
+    // Cache IP -> detected TimezoneOption ID (or "" if lookup failed)
+    private final Map<String, String> ipTimezoneCache = new ConcurrentHashMap<>();
+    private final Map<UUID, String> playerDetectedTz = new ConcurrentHashMap<>();
 
     @Override
     public String getName() {
@@ -141,6 +153,9 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
     @Override
     public void onEnable() {
         loadConfig();
+        this.httpClient = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(3))
+                .build();
 
         PluginCommand pronounsCmd = this.plugin.getCommand("pronouns");
         if (pronounsCmd != null) pronounsCmd.setExecutor(this);
@@ -153,11 +168,17 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
             expansion = new DescriptionsExpansion();
             expansion.register();
         }
+
+        // Pre-detect timezones for already-online players on reload
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            detectTimezoneAsync(p, null);
+        }
     }
 
     @Override
     public void onDisable() {
         HandlerList.unregisterAll(this);
+        playerDetectedTz.clear();
         if (expansion != null) {
             try {
                 expansion.unregister();
@@ -167,21 +188,36 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
         }
     }
 
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        detectTimezoneAsync(event.getPlayer(), null);
+    }
+
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onCommandPreprocess(PlayerCommandPreprocessEvent event) {
         String lower = event.getMessage().trim().toLowerCase(Locale.ROOT);
         if (lower.equals("/pdesc") || lower.equals("/pronouns") || lower.equals("/timezone") || lower.equals("/profile")) {
             event.setCancelled(true);
-            openProfileDialog(event.getPlayer());
+            Player player = event.getPlayer();
+            if (!playerDetectedTz.containsKey(player.getUniqueId())) {
+                detectTimezoneAsync(player, () -> openProfileDialog(player, false));
+            } else {
+                openProfileDialog(player, false);
+            }
         }
     }
 
-    public void openProfileDialog(Player player) {
+    // -------------------------------------------------------------------------
+    // Main Profile Dialog + 1-Click Grid Pickers (No 33-click cycling!)
+    // -------------------------------------------------------------------------
+
+    public void openProfileDialog(Player player, boolean silent) {
         String currentPronouns = getField(player, "pronouns");
         String currentTimezone = getField(player, "timezone");
+        boolean tzUnset = isUnset(currentTimezone);
 
-        String initialPronounId = matchPronounId(currentPronouns);
-        String initialTimezoneId = matchTimezoneId(currentTimezone);
+        String detectedId = playerDetectedTz.get(player.getUniqueId());
+        TimezoneOption detectedOpt = (detectedId != null && !detectedId.isEmpty()) ? TIMEZONE_BY_ID.get(detectedId) : null;
 
         List<DialogBody> bodies = new ArrayList<>();
 
@@ -199,78 +235,87 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
                 color("&fYour pronouns and timezone can be viewed by hovering over your name in chat."),
                 310
         ));
-        bodies.add(DialogBody.plainMessage(
-                color("<gradient:#48ab76:#7db597>⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯</gradient>"),
-                310
-        ));
-
-        List<SingleOptionDialogInput.OptionEntry> pronounEntries = new ArrayList<>();
-        for (PronounOption opt : PRONOUN_OPTIONS) {
-            boolean selected = opt.id().equals(initialPronounId);
-            Component disp = opt.id().equals("unset")
-                    ? color("&7" + opt.display())
-                    : color("&#7db597" + opt.display());
-            pronounEntries.add(SingleOptionDialogInput.OptionEntry.create(opt.id(), disp, selected));
-        }
-
-        List<SingleOptionDialogInput.OptionEntry> tzEntries = new ArrayList<>();
-        for (TimezoneOption opt : TIMEZONE_OPTIONS) {
-            boolean selected = opt.id().equals(initialTimezoneId);
-            Component disp = opt.id().equals("unset")
-                    ? color("&7" + opt.display())
-                    : color("&#7db597" + opt.display());
-            tzEntries.add(SingleOptionDialogInput.OptionEntry.create(opt.id(), disp, selected));
-        }
-
-        SingleOptionDialogInput pronounInput = DialogInput.singleOption("pronouns", color("&#48ab76Pronouns"), pronounEntries)
-                .width(300)
-                .build();
-
-        SingleOptionDialogInput timezoneInput = DialogInput.singleOption("timezone", color("&#48ab76Timezone"), tzEntries)
-                .width(300)
-                .build();
 
         ClickCallback.Options opts = ClickCallback.Options.builder()
                 .uses(ClickCallback.UNLIMITED_USES)
                 .lifetime(Duration.ofMinutes(30))
                 .build();
 
-        ActionButton saveBtn = ActionButton.builder(color("&#48ab76Save Changes"))
-                .tooltip(color("&#48ab76Save Profile\n\n&#7db597Click here &fto save your pronouns and timezone."))
-                .width(146)
+        List<ActionButton> buttons = new ArrayList<>();
+
+        // Pronouns button -> opens 2-column picker
+        String pronounDisp = isUnset(currentPronouns) ? "&7Not Set" : "&#7db597" + currentPronouns;
+        buttons.add(ActionButton.builder(color("&fPronouns: " + pronounDisp + "  &8»"))
+                .tooltip(color("&#48ab76Set Your Pronouns\n&fCurrently set to: " + pronounDisp + "\n\n&#7db597Click here &fto choose your pronouns."))
+                .width(280)
                 .action(DialogAction.customClick((res, aud) -> {
-                    if (!(aud instanceof Player p)) return;
-                    String pId = res.getText("pronouns");
-                    String tId = res.getText("timezone");
-                    Bukkit.getScheduler().runTask(this.plugin, () -> {
-                        p.closeDialog();
-                        PronounOption pOpt = PRONOUN_BY_ID.getOrDefault(pId, PRONOUN_OPTIONS.get(0));
-                        TimezoneOption tOpt = TIMEZONE_BY_ID.getOrDefault(tId, TIMEZONE_OPTIONS.get(0));
-
-                        applyPronouns(p, pOpt);
-                        applyTimezone(p, tOpt);
-
-                        p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.5f, 1.25f);
-                        p.sendMessage(color("&8» &#48ab76Player information updated! &8(&7Pronouns: &#7db597"
-                                + pOpt.value() + " &8• &7Timezone: &#7db597" + tOpt.value() + "&8)"));
-                    });
+                    if (aud instanceof Player p) {
+                        Bukkit.getScheduler().runTask(this.plugin, () -> openPronounPickerDialog(p));
+                    }
                 }, opts))
-                .build();
+                .build());
 
-        ActionButton resetBtn = ActionButton.builder(color("&7Reset All"))
-                .tooltip(color("&#48ab76Reset Profile\n\n&#7db597Click here &fto clear your pronouns and timezone."))
-                .width(146)
+        // Timezone button -> opens 2-column picker (shows detected suggestion right on label when unset!)
+        String tzLabel;
+        String tzTooltip;
+        if (!tzUnset) {
+            tzLabel = "&fTimezone: &#7db597" + currentTimezone + "  &8»";
+            tzTooltip = "&#48ab76Set Your Timezone\n&fCurrently set to: &#7db597" + currentTimezone + "\n\n&#7db597Click here &fto choose a different timezone.";
+        } else if (detectedOpt != null) {
+            tzLabel = "&fTimezone: &#7db597" + detectedOpt.value() + " &7(Detected)  &8»";
+            tzTooltip = "&#48ab76Set Your Timezone\n&fDetected: &#7db597" + detectedOpt.value() + " &7(" + detectedOpt.detail() + ")\n&7Not saved yet.\n\n&#7db597Click here &fto pick from all timezones.";
+        } else {
+            tzLabel = "&fTimezone: &7Not Set  &8»";
+            tzTooltip = "&#48ab76Set Your Timezone\n&fCurrently set to: &7Not Set\n\n&#7db597Click here &fto choose your timezone.";
+        }
+
+        buttons.add(ActionButton.builder(color(tzLabel))
+                .tooltip(color(tzTooltip))
+                .width(280)
                 .action(DialogAction.customClick((res, aud) -> {
-                    if (!(aud instanceof Player p)) return;
-                    Bukkit.getScheduler().runTask(this.plugin, () -> {
-                        p.closeDialog();
-                        applyPronouns(p, PRONOUN_OPTIONS.get(0));
-                        applyTimezone(p, TIMEZONE_OPTIONS.get(0));
-                        p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.0f);
-                        p.sendMessage(color("&8» &fCleared your pronouns and timezone."));
-                    });
+                    if (aud instanceof Player p) {
+                        Bukkit.getScheduler().runTask(this.plugin, () -> openTimezonePickerDialog(p));
+                    }
                 }, opts))
-                .build();
+                .build());
+
+        // If timezone is unset and we auto-detected one, offer a 1-click Save Detected Timezone button!
+        if (tzUnset && detectedOpt != null) {
+            final TimezoneOption optToSave = detectedOpt;
+            buttons.add(ActionButton.builder(color("&#48ab76Use Detected Timezone (" + optToSave.value() + ")"))
+                    .tooltip(color("&#48ab76" + optToSave.value() + "\n&7" + optToSave.detail() + "\n\n&#7db597Click here &fto save this as your timezone."))
+                    .width(280)
+                    .action(DialogAction.customClick((res, aud) -> {
+                        if (aud instanceof Player p) {
+                            Bukkit.getScheduler().runTask(this.plugin, () -> {
+                                applyTimezone(p, optToSave);
+                                p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.5f, 1.25f);
+                                p.sendMessage(color("&8» &#48ab76Timezone set to &#7db597" + optToSave.value() + "&f."));
+                                openProfileDialog(p, true);
+                            });
+                        }
+                    }, opts))
+                    .build());
+        }
+
+        // Clear All button (only shown if at least one field is currently set)
+        if (!isUnset(currentPronouns) || !tzUnset) {
+            buttons.add(ActionButton.builder(color("&7Clear Pronouns & Timezone"))
+                    .tooltip(color("&#48ab76Clear Profile\n\n&#7db597Click here &fto unset both your pronouns and timezone."))
+                    .width(280)
+                    .action(DialogAction.customClick((res, aud) -> {
+                        if (aud instanceof Player p) {
+                            Bukkit.getScheduler().runTask(this.plugin, () -> {
+                                applyPronouns(p, null);
+                                applyTimezone(p, null);
+                                p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.0f);
+                                p.sendMessage(color("&8» &fCleared your pronouns and timezone."));
+                                openProfileDialog(p, true);
+                            });
+                        }
+                    }, opts))
+                    .build());
+        }
 
         ActionButton closeBtn = ActionButton.builder(color("&cClose"))
                 .tooltip(color("&#7db597Click here &fto close this menu."))
@@ -290,13 +335,344 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)
                         .body(bodies)
-                        .inputs(List.of(pronounInput, timezoneInput))
                         .build())
-                .type(DialogType.multiAction(List.of(saveBtn, resetBtn), closeBtn, 2)));
+                .type(DialogType.multiAction(buttons, closeBtn, 1)));
 
-        player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.4f, 1.15f);
+        if (!silent) {
+            player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.4f, 1.15f);
+        }
         player.showDialog(dialog);
     }
+
+    private void openPronounPickerDialog(Player player) {
+        String current = getField(player, "pronouns");
+        String currentId = matchPronounId(current);
+
+        List<DialogBody> bodies = List.of(
+                DialogBody.plainMessage(color("&fSelect your pronouns below."), 300)
+        );
+
+        ClickCallback.Options opts = ClickCallback.Options.builder()
+                .uses(ClickCallback.UNLIMITED_USES)
+                .lifetime(Duration.ofMinutes(30))
+                .build();
+
+        List<ActionButton> buttons = new ArrayList<>();
+        for (PronounOption opt : PRONOUN_OPTIONS) {
+            boolean active = opt.id().equals(currentId);
+            String label = active ? "&#48ab76✔ " + opt.display() : "&f" + opt.display();
+            String tip = active
+                    ? "&#48ab76" + opt.display() + "\n&aCurrently selected."
+                    : "&#48ab76" + opt.display() + "\n\n&#7db597Click here &fto set your pronouns.";
+            buttons.add(ActionButton.builder(color(label))
+                    .tooltip(color(tip))
+                    .width(136)
+                    .action(DialogAction.customClick((res, aud) -> {
+                        if (aud instanceof Player p) {
+                            Bukkit.getScheduler().runTask(this.plugin, () -> {
+                                applyPronouns(p, opt);
+                                p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.5f, 1.25f);
+                                p.sendMessage(color("&8» &#48ab76Pronouns set to &#7db597" + opt.value() + "&f."));
+                                openProfileDialog(p, true);
+                            });
+                        }
+                    }, opts))
+                    .build());
+        }
+
+        // Unset option
+        buttons.add(ActionButton.builder(color("&7Unset Pronouns"))
+                .tooltip(color("&#48ab76Unset Pronouns\n\n&#7db597Click here &fto clear your pronouns."))
+                .width(136)
+                .action(DialogAction.customClick((res, aud) -> {
+                    if (aud instanceof Player p) {
+                        Bukkit.getScheduler().runTask(this.plugin, () -> {
+                            applyPronouns(p, null);
+                            p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.0f);
+                            p.sendMessage(color("&8» &fCleared your pronouns."));
+                            openProfileDialog(p, true);
+                        });
+                    }
+                }, opts))
+                .build());
+
+        ActionButton backBtn = ActionButton.builder(color("&8« &cBack"))
+                .tooltip(color("&#7db597Click here &fto return to Player Information."))
+                .width(120)
+                .action(DialogAction.customClick((res, aud) -> {
+                    if (aud instanceof Player p) {
+                        Bukkit.getScheduler().runTask(this.plugin, () -> openProfileDialog(p, true));
+                    }
+                }, opts))
+                .build();
+
+        Dialog dialog = Dialog.create(b -> b.empty()
+                .base(DialogBase.builder(color("&8• &#48ab76Set Pronouns &8•"))
+                        .canCloseWithEscape(true)
+                        .pause(false)
+                        .afterAction(DialogBase.DialogAfterAction.NONE)
+                        .body(bodies)
+                        .build())
+                .type(DialogType.multiAction(buttons, backBtn, 2)));
+
+        player.showDialog(dialog);
+    }
+
+    private void openTimezonePickerDialog(Player player) {
+        String current = getField(player, "timezone");
+        String currentId = matchTimezoneId(current);
+        String detectedId = playerDetectedTz.get(player.getUniqueId());
+        TimezoneOption detectedOpt = (detectedId != null && !detectedId.isEmpty()) ? TIMEZONE_BY_ID.get(detectedId) : null;
+
+        List<DialogBody> bodies = new ArrayList<>();
+        if (detectedOpt != null) {
+            bodies.add(DialogBody.plainMessage(
+                    color("&fSelect your timezone below. &7(Detected: &#7db597" + detectedOpt.value() + "&7)"),
+                    320
+            ));
+        } else {
+            bodies.add(DialogBody.plainMessage(
+                    color("&fSelect your timezone below."),
+                    320
+            ));
+        }
+
+        ClickCallback.Options opts = ClickCallback.Options.builder()
+                .uses(ClickCallback.UNLIMITED_USES)
+                .lifetime(Duration.ofMinutes(30))
+                .build();
+
+        List<ActionButton> buttons = new ArrayList<>();
+
+        // Put detected timezone first if available
+        if (detectedOpt != null) {
+            boolean active = detectedOpt.id().equals(currentId);
+            String label = active
+                    ? "&#48ab76✔ " + detectedOpt.shortLabel() + " &7(Detected)"
+                    : "&#7db597★ " + detectedOpt.shortLabel() + " &7(Detected)";
+            buttons.add(ActionButton.builder(color(label))
+                    .tooltip(color("&#48ab76" + detectedOpt.shortLabel() + "\n&f" + detectedOpt.detail() + "\n\n&#7db597Click here &fto set your timezone."))
+                    .width(146)
+                    .action(DialogAction.customClick((res, aud) -> {
+                        if (aud instanceof Player p) {
+                            Bukkit.getScheduler().runTask(this.plugin, () -> {
+                                applyTimezone(p, detectedOpt);
+                                p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.5f, 1.25f);
+                                p.sendMessage(color("&8» &#48ab76Timezone set to &#7db597" + detectedOpt.value() + "&f."));
+                                openProfileDialog(p, true);
+                            });
+                        }
+                    }, opts))
+                    .build());
+        }
+
+        // Unset option right near the top
+        buttons.add(ActionButton.builder(color("&7Unset Timezone"))
+                .tooltip(color("&#48ab76Unset Timezone\n\n&#7db597Click here &fto clear your timezone."))
+                .width(146)
+                .action(DialogAction.customClick((res, aud) -> {
+                    if (aud instanceof Player p) {
+                        Bukkit.getScheduler().runTask(this.plugin, () -> {
+                            applyTimezone(p, null);
+                            p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.0f);
+                            p.sendMessage(color("&8» &fCleared your timezone."));
+                            openProfileDialog(p, true);
+                        });
+                    }
+                }, opts))
+                .build());
+
+        for (TimezoneOption opt : TIMEZONE_OPTIONS) {
+            if (detectedOpt != null && opt.id().equals(detectedOpt.id())) continue;
+            boolean active = opt.id().equals(currentId);
+            String label = active ? "&#48ab76✔ " + opt.shortLabel() : "&f" + opt.shortLabel();
+            String tip = active
+                    ? "&#48ab76" + opt.shortLabel() + "\n&f" + opt.detail() + "\n&aCurrently selected."
+                    : "&#48ab76" + opt.shortLabel() + "\n&f" + opt.detail() + "\n\n&#7db597Click here &fto set your timezone.";
+            buttons.add(ActionButton.builder(color(label))
+                    .tooltip(color(tip))
+                    .width(146)
+                    .action(DialogAction.customClick((res, aud) -> {
+                        if (aud instanceof Player p) {
+                            Bukkit.getScheduler().runTask(this.plugin, () -> {
+                                applyTimezone(p, opt);
+                                p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.5f, 1.25f);
+                                p.sendMessage(color("&8» &#48ab76Timezone set to &#7db597" + opt.value() + "&f."));
+                                openProfileDialog(p, true);
+                            });
+                        }
+                    }, opts))
+                    .build());
+        }
+
+        ActionButton backBtn = ActionButton.builder(color("&8« &cBack"))
+                .tooltip(color("&#7db597Click here &fto return to Player Information."))
+                .width(120)
+                .action(DialogAction.customClick((res, aud) -> {
+                    if (aud instanceof Player p) {
+                        Bukkit.getScheduler().runTask(this.plugin, () -> openProfileDialog(p, true));
+                    }
+                }, opts))
+                .build();
+
+        Dialog dialog = Dialog.create(b -> b.empty()
+                .base(DialogBase.builder(color("&8• &#48ab76Set Timezone &8•"))
+                        .canCloseWithEscape(true)
+                        .pause(false)
+                        .afterAction(DialogBase.DialogAfterAction.NONE)
+                        .body(bodies)
+                        .build())
+                .type(DialogType.multiAction(buttons, backBtn, 2)));
+
+        player.showDialog(dialog);
+    }
+
+    // -------------------------------------------------------------------------
+    // Async IP Timezone Auto-Detection (cached per IP, non-blocking)
+    // -------------------------------------------------------------------------
+
+    private void detectTimezoneAsync(Player player, Runnable onDoneMainThread) {
+        UUID uuid = player.getUniqueId();
+        InetSocketAddress sock = player.getAddress();
+        if (sock == null || sock.getAddress() == null) {
+            playerDetectedTz.put(uuid, "");
+            if (onDoneMainThread != null) onDoneMainThread.run();
+            return;
+        }
+        InetAddress addr = sock.getAddress();
+        if (addr.isAnyLocalAddress() || addr.isLoopbackAddress() || addr.isSiteLocalAddress()) {
+            playerDetectedTz.put(uuid, "");
+            if (onDoneMainThread != null) onDoneMainThread.run();
+            return;
+        }
+        String ip = addr.getHostAddress();
+        String cached = ipTimezoneCache.get(ip);
+        if (cached != null) {
+            playerDetectedTz.put(uuid, cached);
+            if (onDoneMainThread != null) onDoneMainThread.run();
+            return;
+        }
+
+        try {
+            HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create("http://ip-api.com/json/" + ip + "?fields=status,timezone,offset"))
+                    .timeout(Duration.ofSeconds(2))
+                    .GET()
+                    .build();
+            httpClient.sendAsync(req, HttpResponse.BodyHandlers.ofString())
+                    .whenComplete((resp, err) -> {
+                        String mapped = "";
+                        if (err == null && resp != null && resp.statusCode() == 200 && resp.body() != null && resp.body().contains("\"success\"")) {
+                            mapped = mapIanaToOptionId(resp.body());
+                        }
+                        ipTimezoneCache.put(ip, mapped);
+                        playerDetectedTz.put(uuid, mapped);
+                        if (onDoneMainThread != null) {
+                            Bukkit.getScheduler().runTask(this.plugin, () -> {
+                                Player online = Bukkit.getPlayer(uuid);
+                                if (online != null && online.isOnline()) {
+                                    onDoneMainThread.run();
+                                }
+                            });
+                        }
+                    });
+        } catch (Throwable ignored) {
+            playerDetectedTz.put(uuid, "");
+            if (onDoneMainThread != null) onDoneMainThread.run();
+        }
+    }
+
+    private static String mapIanaToOptionId(String json) {
+        String iana = "";
+        Matcher tm = JSON_TZ_PATTERN.matcher(json);
+        if (tm.find()) iana = tm.group(1);
+
+        int offsetSec = Integer.MIN_VALUE;
+        Matcher om = JSON_OFFSET_PATTERN.matcher(json);
+        if (om.find()) {
+            try { offsetSec = Integer.parseInt(om.group(1)); } catch (NumberFormatException ignored) {}
+        }
+
+        if (!iana.isEmpty()) {
+            // Specific IANA matches first
+            switch (iana) {
+                case "Pacific/Midway" -> { return "MIT"; }
+                case "Pacific/Honolulu" -> { return "HST"; }
+                case "America/Anchorage", "America/Juneau", "America/Sitka" -> { return "AST"; }
+                case "America/Phoenix" -> { return "PNT"; }
+                case "America/Indiana/Indianapolis" -> { return "IET"; }
+                case "America/Puerto_Rico" -> { return "PRT"; }
+                case "America/St_Johns" -> { return "CNT"; }
+                case "America/Sao_Paulo", "America/Argentina/Buenos_Aires" -> { return "BRT"; }
+                case "Europe/London", "Europe/Dublin", "Europe/Lisbon" -> {
+                    return offsetSec == 3600 ? "BST" : "UTC";
+                }
+                case "Africa/Cairo" -> { return "ART"; }
+                case "Asia/Karachi" -> { return "PLT"; }
+                case "Asia/Kolkata", "Asia/Calcutta" -> { return "IST"; }
+                case "Asia/Ho_Chi_Minh", "Asia/Bangkok", "Asia/Jakarta" -> { return "VST"; }
+                case "Asia/Shanghai", "Asia/Taipei", "Asia/Hong_Kong", "Asia/Singapore", "Asia/Manila" -> { return "CTT"; }
+                case "Australia/Perth" -> { return "AWST"; }
+                case "Asia/Tokyo" -> { return "JST"; }
+                case "Asia/Seoul" -> { return "KST"; }
+                case "Australia/Adelaide", "Australia/Darwin" -> { return "ACT"; }
+                case "Australia/Sydney", "Australia/Melbourne", "Australia/Brisbane", "Australia/Hobart" -> { return "AET"; }
+                case "Pacific/Guadalcanal" -> { return "SST"; }
+                case "Pacific/Auckland" -> { return "NST"; }
+                default -> {}
+            }
+
+            if (iana.startsWith("America/Los_Angeles") || iana.startsWith("America/Vancouver") || iana.startsWith("America/Tijuana")) return "PST";
+            if (iana.startsWith("America/Denver") || iana.startsWith("America/Edmonton") || iana.startsWith("America/Boise")) return "MST";
+            if (iana.startsWith("America/Chicago") || iana.startsWith("America/Winnipeg") || iana.startsWith("America/Mexico_City")) return "CST";
+            if (iana.startsWith("America/New_York") || iana.startsWith("America/Toronto") || iana.startsWith("America/Detroit") || iana.startsWith("America/Montreal")) return "EST";
+            if (iana.startsWith("Europe/Amsterdam") || iana.startsWith("Europe/Berlin") || iana.startsWith("Europe/Paris")
+                    || iana.startsWith("Europe/Brussels") || iana.startsWith("Europe/Madrid") || iana.startsWith("Europe/Rome")
+                    || iana.startsWith("Europe/Warsaw") || iana.startsWith("Europe/Stockholm") || iana.startsWith("Europe/Oslo")
+                    || iana.startsWith("Europe/Copenhagen") || iana.startsWith("Europe/Vienna") || iana.startsWith("Europe/Zurich")
+                    || iana.startsWith("Europe/Prague") || iana.startsWith("Europe/Budapest")) return "CET";
+            if (iana.startsWith("Europe/Helsinki") || iana.startsWith("Europe/Athens") || iana.startsWith("Europe/Bucharest")
+                    || iana.startsWith("Europe/Sofia") || iana.startsWith("Europe/Kyiv") || iana.startsWith("Europe/Tallinn")
+                    || iana.startsWith("Europe/Riga") || iana.startsWith("Europe/Vilnius")) return "EET";
+        }
+
+        // Clean UTC-offset fallback
+        if (offsetSec != Integer.MIN_VALUE) {
+            return switch (offsetSec) {
+                case -39600 -> "MIT";
+                case -36000 -> "HST";
+                case -32400 -> "AST";
+                case -28800 -> "PST";
+                case -25200 -> "MST";
+                case -21600 -> "CST";
+                case -18000 -> "EST";
+                case -14400 -> "PRT";
+                case -12600 -> "CNT";
+                case -10800 -> "BRT";
+                case 0 -> "UTC";
+                case 3600 -> "CET";
+                case 7200 -> "EET";
+                case 10800 -> "EAT";
+                case 12600 -> "MET";
+                case 14400 -> "NET";
+                case 18000 -> "PLT";
+                case 19800 -> "IST";
+                case 25200 -> "VST";
+                case 28800 -> "CTT";
+                case 32400 -> "JST";
+                case 34200 -> "ACT";
+                case 36000 -> "AET";
+                case 39600 -> "SST";
+                case 43200, 46800 -> "NST";
+                default -> "";
+            };
+        }
+        return "";
+    }
+
+    // -------------------------------------------------------------------------
+    // PDC & LuckPerms Persistence
+    // -------------------------------------------------------------------------
 
     private void applyPronouns(Player player, PronounOption option) {
         if (option == null || option.lpGroup() == null) {
@@ -309,7 +685,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
     }
 
     private void applyTimezone(Player player, TimezoneOption option) {
-        if (option == null || option.id().equals("unset")) {
+        if (option == null) {
             setField(player, "timezone", config.getString("messages.timezone.not-set", "Not Set"));
         } else {
             setField(player, "timezone", option.value());
@@ -335,28 +711,32 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
         }
     }
 
-    private static String matchPronounId(String raw) {
-        if (raw == null || raw.isBlank()) return "unset";
+    private static boolean isUnset(String raw) {
+        if (raw == null || raw.isBlank()) return true;
         String norm = raw.trim().toLowerCase(Locale.ROOT);
-        if (norm.equals("unset") || norm.equals("not set")) return "unset";
+        return norm.equals("unset") || norm.equals("not set");
+    }
+
+    private static String matchPronounId(String raw) {
+        if (isUnset(raw)) return "";
+        String norm = raw.trim().toLowerCase(Locale.ROOT);
         for (PronounOption opt : PRONOUN_OPTIONS) {
             if (opt.value().equalsIgnoreCase(norm) || (opt.lpGroup() != null && opt.lpGroup().equalsIgnoreCase(norm))) {
                 return opt.id();
             }
         }
-        return "unset";
+        return "";
     }
 
     private static String matchTimezoneId(String raw) {
-        if (raw == null || raw.isBlank()) return "unset";
+        if (isUnset(raw)) return "";
         String norm = raw.trim();
-        if (norm.equalsIgnoreCase("unset") || norm.equalsIgnoreCase("not set")) return "unset";
         for (TimezoneOption opt : TIMEZONE_OPTIONS) {
             if (opt.value().equalsIgnoreCase(norm)) {
                 return opt.id();
             }
         }
-        return "unset";
+        return "";
     }
 
     private void loadConfig() {
@@ -428,7 +808,11 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
         String baseCmd = command.getName().toLowerCase();
         if (args.length == 0 && sender instanceof Player player) {
-            openProfileDialog(player);
+            if (!playerDetectedTz.containsKey(player.getUniqueId())) {
+                detectTimezoneAsync(player, () -> openProfileDialog(player, false));
+            } else {
+                openProfileDialog(player, false);
+            }
             return true;
         }
         if (!sender.hasPermission("perchdescriptions." + baseCmd)) {
