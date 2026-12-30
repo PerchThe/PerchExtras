@@ -54,7 +54,7 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
             "swords", "axes", "archery", "spears", "acrobatics", "unarmed",
             "taming", "maces", "tridents", "crossbows",
             "mining", "woodcutting", "excavation", "herbalism", "fishing",
-            "alchemy", "repair", "salvage", "smelting"
+            "alchemy", "repair"
     );
 
     private EvergreenMcMMOExpansion expansion;
@@ -223,6 +223,7 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
                 leaderboardCache.put("overall", new ArrayList<>(overall));
             }
             for (PrimarySkillType skill : PrimarySkillType.values()) {
+                if (skill.isChildSkill()) continue;
                 try {
                     List<PlayerStat> list = mcMMO.getDatabaseManager().readLeaderboard(skill, 1, 10);
                     if (list != null) {
@@ -246,6 +247,7 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
                     map.put("overall", ov);
                 } catch (Throwable ignored) {}
                 for (PrimarySkillType skill : PrimarySkillType.values()) {
+                    if (skill.isChildSkill()) continue;
                     try {
                         int r = ExperienceAPI.getPlayerRankSkill(uuid, skill.name());
                         map.put(skill.name().toLowerCase(Locale.ROOT), r);
@@ -284,6 +286,19 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
         @Override
         public boolean persist() {
             return true;
+        }
+
+        @Override
+        public String onRequest(org.bukkit.OfflinePlayer offlinePlayer, @NotNull String rawParams) {
+            String params = rawParams.toLowerCase(Locale.ROOT);
+            // Global top_ placeholders work even without an online player
+            if (params.startsWith("top_")) {
+                return resolveTop(params.substring(4));
+            }
+            if (offlinePlayer != null && offlinePlayer.isOnline() && offlinePlayer.getPlayer() != null) {
+                return onPlaceholderRequest(offlinePlayer.getPlayer(), rawParams);
+            }
+            return "";
         }
 
         @Override
