@@ -160,7 +160,7 @@ public class VoteModule extends SpotPlugin implements Listener {
         def.set("web.sync-url", "https://evergreen.you/api/vote-sync");
         def.set("web.sync-secret", "");
         def.set("web.checklist-url", "https://evergreen.you/vote/?player=%player%");
-        def.set("dialog.title", "<bold><gradient:#48AB76:#7DB597>✦ Vote for Evergreen ✦</gradient></bold>");
+        def.set("dialog.title", "&8• &#48ab76Voting &8•");
 
         List<Map<String, Object>> defaultSites = new ArrayList<>();
         defaultSites.add(siteMap("msl", "Minecraft Server List", "voted.msl", "MCSL",
@@ -206,7 +206,7 @@ public class VoteModule extends SpotPlugin implements Listener {
         this.syncUrl = config.getString("web.sync-url", "https://evergreen.you/api/vote-sync").trim();
         this.syncSecret = config.getString("web.sync-secret", "").trim();
         this.webChecklistUrl = config.getString("web.checklist-url", "https://evergreen.you/vote/?player=%player%").trim();
-        this.dialogTitle = config.getString("dialog.title", "<bold><gradient:#48AB76:#7DB597>✦ Vote for Evergreen ✦</gradient></bold>");
+        this.dialogTitle = config.getString("dialog.title", "&8• &#48ab76Voting &8•");
 
         List<VoteSite> loaded = new ArrayList<>();
         for (Map<?, ?> raw : config.getMapList("sites")) {
@@ -336,10 +336,10 @@ public class VoteModule extends SpotPlugin implements Listener {
             dots.append(done ? "&#48ab76✔" : "&7○");
         }
         String countText = (votedCount == sites.size() && !sites.isEmpty())
-                ? "&#48ab76All " + votedCount + "/" + sites.size() + " Voted Today!"
-                : "&#7db597" + votedCount + " &7/ &f" + sites.size() + " Voted Today";
+                ? "&aAll " + votedCount + "/" + sites.size() + " Voted Today!"
+                : "&#7db597" + votedCount + "&7/&f" + sites.size() + " &fVoted Today";
         String summaryLine = dots + "   &8•   " + countText
-                + (totalVotes > 0 ? "   &8•   &7Total: &#7db597" + totalVotes : "");
+                + (totalVotes > 0 ? "   &8•   &fVotes: &#7db597" + totalVotes : "");
 
         int summaryW = Math.min(340, Math.max(120, estimateTextWidth(summaryLine) + 16));
         bodies.add(DialogBody.item(makeGlowingIcon(Material.TRIPWIRE_HOOK))
@@ -351,11 +351,11 @@ public class VoteModule extends SpotPlugin implements Listener {
                 .build());
 
         bodies.add(DialogBody.plainMessage(
-                color("&7Click a site below to vote, or open the website."),
+                color("&fSelect a site below to vote, or open the website."),
                 300
         ));
         bodies.add(DialogBody.plainMessage(
-                color("&#48AB76⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯"),
+                color("<gradient:#48ab76:#7db597>⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯</gradient>"),
                 300
         ));
 
@@ -366,13 +366,13 @@ public class VoteModule extends SpotPlugin implements Listener {
             String encodedName = URLEncoder.encode(player.getName(), StandardCharsets.UTF_8);
             String fullWebUrl = webChecklistUrl.replace("%player%", encodedName);
             buttons.add(ActionButton.builder(color("&#7db597Open Website"))
-                    .tooltip(color("&fOpens your live vote tracker at &aevergreen.you/vote&f."))
+                    .tooltip(color("&#48ab76Voting Website\n\n&#7db597Click here &fto open the website."))
                     .width(260)
                     .action(DialogAction.staticAction(ClickEvent.openUrl(fullWebUrl)))
                     .build());
         }
 
-        // Direct buttons for all 5 vote sites (clean, non-bold styling)
+        // Direct buttons for all 5 vote sites (matching Evergreen DeluxeMenus design language)
         for (int i = 0; i < sites.size(); i++) {
             VoteSite site = sites.get(i);
             long exp = expiries.getOrDefault(site.id(), 0L);
@@ -383,10 +383,15 @@ public class VoteModule extends SpotPlugin implements Listener {
             if (voted) {
                 String rem = formatDuration(exp - now);
                 label = color("&#48ab76✔ &7" + site.name() + "  &8(" + rem + ")");
-                tooltip = color("&aYou already voted on " + site.name() + "!\n&fVote again in &#7db597" + rem + "\n&8Click to open site anyway.");
+                tooltip = color("&#48ab76" + site.name()
+                        + "\n&aYou already voted on this site!"
+                        + "\n&fYou can vote again in &#7db597" + rem + "&f."
+                        + "\n\n&#7db597Click here &fto open the site anyway.");
             } else {
-                label = color("&f" + site.name() + "  &#7db597»");
-                tooltip = color("&fClick to open &a" + site.name() + " &fdirectly in your browser!\n&7" + site.resetNote());
+                label = color("&f" + site.name() + "  &8»");
+                tooltip = color("&#48ab76" + site.name()
+                        + "\n&7" + site.resetNote()
+                        + "\n\n&#7db597Click here &fto vote on this site.");
             }
 
             buttons.add(ActionButton.builder(label)
@@ -398,12 +403,20 @@ public class VoteModule extends SpotPlugin implements Listener {
 
         UUID uuid = player.getUniqueId();
         ClickCallback.Options closeOpts = ClickCallback.Options.builder()
-                .uses(1)
-                .lifetime(Duration.ofMinutes(15))
+                .uses(ClickCallback.UNLIMITED_USES)
+                .lifetime(Duration.ofHours(1))
                 .build();
-        ActionButton closeBtn = ActionButton.builder(color("&7Close"))
+        ActionButton closeBtn = ActionButton.builder(color("&cClose"))
+                .tooltip(color("&#7db597Click here &fto close this menu."))
                 .width(120)
-                .action(DialogAction.customClick((res, aud) -> openVoteDialogs.remove(uuid), closeOpts))
+                .action(DialogAction.customClick((res, aud) -> {
+                    openVoteDialogs.remove(uuid);
+                    if (aud instanceof Player p) {
+                        Bukkit.getScheduler().runTask(plugin, p::closeDialog);
+                    } else {
+                        aud.closeDialog();
+                    }
+                }, closeOpts))
                 .build();
 
         Dialog dialog = Dialog.create(builder -> builder.empty()
