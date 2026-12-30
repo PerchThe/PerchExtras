@@ -1,5 +1,6 @@
 package com.olziedev.restartbossbar;
 
+import com.olziedev.playereffects.PlayerEffectsModule;
 import com.olziedev.spotextras.api.SpotPlugin;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
@@ -323,7 +324,9 @@ public class RestartBossbarModule extends SpotPlugin implements Listener {
                 default -> 1.00f;
             };
             for (Player p : Bukkit.getOnlinePlayers()) {
-                p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.22f, pitch);
+                if (PlayerEffectsModule.isSoundEnabled(p, PlayerEffectsModule.SoundPref.RESTART)) {
+                    p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.22f, pitch);
+                }
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.olziedev.menusounds;
 
+import com.olziedev.playereffects.PlayerEffectsModule;
 import com.olziedev.spotextras.api.SpotPlugin;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
@@ -88,8 +89,10 @@ public class MenuSoundsModule extends SpotPlugin implements Listener {
         if (prev != null && (now - prev) < DEBOUNCE_MS) return;
         lastClickAt.put(uuid, now);
 
-        // Very subtle, soft UI click only for the clicking player
-        player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.18f, 1.35f);
+        // Very subtle, soft UI click only for the clicking player (respecting Sound Effects preference)
+        if (PlayerEffectsModule.isSoundEnabled(player, PlayerEffectsModule.SoundPref.MENU)) {
+            player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.18f, 1.35f);
+        }
     }
 
     private static boolean isBlankFillerPane(ItemStack item) {

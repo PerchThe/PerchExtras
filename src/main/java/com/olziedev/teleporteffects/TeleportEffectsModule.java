@@ -1,5 +1,6 @@
 package com.olziedev.teleporteffects;
 
+import com.olziedev.playereffects.PlayerEffectsModule;
 import com.olziedev.spotextras.api.SpotPlugin;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -115,8 +116,12 @@ public class TeleportEffectsModule extends SpotPlugin implements Listener {
             Player online = Bukkit.getPlayer(uuid);
             if (online == null || !online.isOnline()) return;
             Location loc = online.getLocation();
-            online.spawnParticle(Particle.END_ROD, loc.clone().add(0, 0.35, 0), 8, 0.45, 0.25, 0.45, 0.05);
-            online.playSound(loc, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.85f, 1.4f);
+            if (PlayerEffectsModule.isParticleEnabled(online, PlayerEffectsModule.ParticlePref.TELEPORT)) {
+                online.spawnParticle(Particle.END_ROD, loc.clone().add(0, 0.35, 0), 8, 0.45, 0.25, 0.45, 0.05);
+            }
+            if (PlayerEffectsModule.isSoundEnabled(online, PlayerEffectsModule.SoundPref.TELEPORT)) {
+                online.playSound(loc, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.85f, 1.4f);
+            }
         }, 2L);
     }
 }

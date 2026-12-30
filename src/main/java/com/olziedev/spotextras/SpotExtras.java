@@ -44,6 +44,7 @@ import com.olziedev.celebrations.MilestoneCelebrationModule;
 import com.olziedev.claimmessages.ClaimMessagesModule;
 import com.olziedev.loginnudges.LoginNudgesModule;
 import com.olziedev.menusounds.MenuSoundsModule;
+import com.olziedev.playereffects.PlayerEffectsModule;
 import com.olziedev.restartbossbar.RestartBossbarModule;
 import com.olziedev.rtpcooldown.RtpCooldownModule;
 import com.olziedev.survey.SurveyModule;
@@ -133,6 +134,7 @@ public class SpotExtras extends JavaPlugin {
                 new VoteModule(),
                 new ClaimMessagesModule(),
                 new LoginNudgesModule(),
+                new PlayerEffectsModule(),
                 new TeleportEffectsModule(),
                 new MenuSoundsModule(),
                 new RestartBossbarModule(),

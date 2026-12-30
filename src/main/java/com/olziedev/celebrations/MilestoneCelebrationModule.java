@@ -1,5 +1,6 @@
 package com.olziedev.celebrations;
 
+import com.olziedev.playereffects.PlayerEffectsModule;
 import com.olziedev.spotextras.api.SpotPlugin;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
@@ -171,11 +172,11 @@ public class MilestoneCelebrationModule extends SpotPlugin implements Listener {
         if (prev != null && (now - prev) < 5000L) return;
         cooldowns.put(uuid, now);
 
-        // Soft, warm opening chime
+        // Soft, warm opening chime (per viewer who has celebration sounds enabled)
         Location base = player.getLocation();
         World world = base.getWorld();
         if (world == null) return;
-        world.playSound(base, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.55f, 1.15f);
+        playSoundForViewers(base, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.55f, 1.15f);
 
         // Launch 3 staggered quiet visual particle fireworks around the player
         launchQuietFirework(player, 0L, -1.1, 0.9, 3.6, EVERGREEN_PALETTE[0], EVERGREEN_PALETTE[2]);
@@ -194,7 +195,7 @@ public class MilestoneCelebrationModule extends SpotPlugin implements Listener {
             if (world == null) return;
 
             // Gentle launch whoosh (very quiet)
-            world.playSound(origin, Sound.ENTITY_FIREWORK_ROCKET_LAUNCH, 0.2f, 1.35f);
+            playSoundForViewers(origin, Sound.ENTITY_FIREWORK_ROCKET_LAUNCH, 0.2f, 1.35f);
 
             new BukkitRunnable() {
                 int step = 0;
@@ -205,29 +206,28 @@ public class MilestoneCelebrationModule extends SpotPlugin implements Listener {
                     if (step < riseSteps) {
                         double y = (peakHeight / riseSteps) * (step + 1);
                         Location cur = origin.clone().add(0, y, 0);
-                        world.spawnParticle(Particle.FIREWORK, cur, 3, 0.04, 0.04, 0.04, 0.01);
-                        world.spawnParticle(Particle.END_ROD, cur, 1, 0.02, 0.02, 0.02, 0.0);
+                        spawnParticleForViewers(cur, Particle.FIREWORK, 3, 0.04, 0.04, 0.04, 0.01, null);
+                        spawnParticleForViewers(cur, Particle.END_ROD, 1, 0.02, 0.02, 0.02, 0.0, null);
                         step++;
                         return;
                     }
 
                     // Quiet spherical firework burst (pure particles — no loud explosion!)
                     Location burst = origin.clone().add(0, peakHeight, 0);
-                    spawnQuietBurst(world, burst, primary, secondary);
-                    world.playSound(burst, Sound.ENTITY_FIREWORK_ROCKET_TWINKLE, 0.25f, 1.25f);
-                    world.playSound(burst, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.45f, 1.55f);
+                    spawnQuietBurst(burst, primary, secondary);
+                    playSoundForViewers(burst, Sound.ENTITY_FIREWORK_ROCKET_TWINKLE, 0.25f, 1.25f);
+                    playSoundForViewers(burst, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.45f, 1.55f);
                     cancel();
                 }
             }.runTaskTimer(this.plugin, 0L, 1L);
         }, delayTicks);
     }
 
-    private static void spawnQuietBurst(World world, Location center, Color primary, Color secondary) {
+    private static void spawnQuietBurst(Location center, Color primary, Color secondary) {
         ThreadLocalRandom rng = ThreadLocalRandom.current();
         Particle.DustOptions dust1 = new Particle.DustOptions(primary, 1.25f);
         Particle.DustOptions dust2 = new Particle.DustOptions(secondary, 1.1f);
 
-        // Fibonacci-ish sphere of colorful dust + soft sparkle glints
         int points = 34;
         for (int i = 0; i < points; i++) {
             double u = rng.nextDouble();
@@ -239,10 +239,35 @@ public class MilestoneCelebrationModule extends SpotPlugin implements Listener {
             double dy = r * Math.cos(phi);
             double dz = r * Math.sin(phi) * Math.sin(theta);
             Location pt = center.clone().add(dx, dy, dz);
-            world.spawnParticle(Particle.DUST, pt, 1, 0.04, 0.04, 0.04, 0.0, (i % 2 == 0) ? dust1 : dust2);
+            spawnParticleForViewers(pt, Particle.DUST, 1, 0.04, 0.04, 0.04, 0.0, (i % 2 == 0) ? dust1 : dust2);
         }
-        world.spawnParticle(Particle.FIREWORK, center, 16, 0.15, 0.15, 0.15, 0.12);
-        world.spawnParticle(Particle.END_ROD, center, 10, 0.2, 0.2, 0.2, 0.08);
+        spawnParticleForViewers(center, Particle.FIREWORK, 16, 0.15, 0.15, 0.15, 0.12, null);
+        spawnParticleForViewers(center, Particle.END_ROD, 10, 0.2, 0.2, 0.2, 0.08, null);
+    }
+
+    private static void spawnParticleForViewers(Location loc, Particle particle, int count,
+                                                double ox, double oy, double oz, double extra, Object data) {
+        World world = loc.getWorld();
+        if (world == null) return;
+        for (Player viewer : world.getPlayers()) {
+            if (viewer.getLocation().distanceSquared(loc) > 48.0 * 48.0) continue;
+            if (!PlayerEffectsModule.isParticleEnabled(viewer, PlayerEffectsModule.ParticlePref.CELEBRATION)) continue;
+            if (data != null) {
+                viewer.spawnParticle(particle, loc, count, ox, oy, oz, extra, data);
+            } else {
+                viewer.spawnParticle(particle, loc, count, ox, oy, oz, extra);
+            }
+        }
+    }
+
+    private static void playSoundForViewers(Location loc, Sound sound, float vol, float pitch) {
+        World world = loc.getWorld();
+        if (world == null) return;
+        for (Player viewer : world.getPlayers()) {
+            if (viewer.getLocation().distanceSquared(loc) > 32.0 * 32.0) continue;
+            if (!PlayerEffectsModule.isSoundEnabled(viewer, PlayerEffectsModule.SoundPref.CELEBRATION)) continue;
+            viewer.playSound(loc, sound, vol, pitch);
+        }
     }
 
     private static Component color(String raw) {
