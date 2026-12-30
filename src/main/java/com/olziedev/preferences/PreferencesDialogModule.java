@@ -30,7 +30,10 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
@@ -38,6 +41,9 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 /**
@@ -56,6 +62,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
 
     private static volatile PreferencesDialogModule activeInstance;
     private Command registeredCmd;
+    private final Map<UUID, Long> lastGuiCloseMs = new ConcurrentHashMap<>();
 
     @Override
     public String getName() {
@@ -88,18 +95,25 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
             ) {
                 @Override
                 public boolean execute(CommandSender sender, String label, String[] args) {
-                    if (!(sender instanceof Player player)) {
-                        sender.sendMessage("Only players can open Preferences.");
+                    Player target;
+                    if (args.length >= 1 && !(sender instanceof Player)) {
+                        target = Bukkit.getPlayerExact(args[0]);
+                        if (target == null) {
+                            sender.sendMessage("Player not found: " + args[0]);
+                            return true;
+                        }
+                    } else if (sender instanceof Player p) {
+                        target = p;
+                        if (!p.hasPermission("deluxemenus.open")) {
+                            p.sendMessage(color("&cYou don't have permission to do that!"));
+                            return true;
+                        }
+                    } else {
+                        sender.sendMessage("Usage: /preferences <player>");
                         return true;
                     }
-                    if (!player.hasPermission("deluxemenus.open")) {
-                        player.sendMessage(color("&cYou don't have permission to do that!"));
-                        return true;
-                    }
-                    // Defer 1 tick so any closing chest GUI (e.g. DeluxeMenus [close] + [player] preferences) finishes first
-                    Bukkit.getScheduler().runTask(PreferencesDialogModule.this.plugin, () -> {
-                        if (player.isOnline()) openDialog(player, false);
-                    });
+                    // Defer 3 ticks so any closing chest GUI (e.g. DeluxeMenus [close] + [player] preferences) finishes first
+                    scheduleOpenAfterGuiClose(target, 3L);
                     return true;
                 }
             };
@@ -135,6 +149,29 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
         return activeInstance;
     }
 
+    private void scheduleOpenAfterGuiClose(Player player, long delayTicks) {
+        if (player.getOpenInventory().getTopInventory().getType() != InventoryType.CRAFTING) {
+            player.closeInventory();
+        }
+        Bukkit.getScheduler().runTaskLater(this.plugin, () -> {
+            if (player.isOnline()) {
+                openDialog(player, false);
+            }
+        }, delayTicks);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onInventoryClose(InventoryCloseEvent event) {
+        if (event.getInventory().getType() != InventoryType.CRAFTING) {
+            lastGuiCloseMs.put(event.getPlayer().getUniqueId(), System.currentTimeMillis());
+        }
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        lastGuiCloseMs.remove(event.getPlayer().getUniqueId());
+    }
+
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onCommandPreprocess(PlayerCommandPreprocessEvent event) {
         String lower = event.getMessage().trim().toLowerCase(Locale.ROOT);
@@ -145,7 +182,16 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
                 player.sendMessage(color("&cYou don't have permission to do that!"));
                 return;
             }
-            openDialog(player, false);
+            // If triggered from inside a chest GUI (or right after DeluxeMenus [close] ran synchronously),
+            // wait 3 ticks so any container-close packet finishes on the client BEFORE showDialog()!
+            boolean inGui = player.getOpenInventory().getTopInventory().getType() != InventoryType.CRAFTING;
+            long lastClose = lastGuiCloseMs.getOrDefault(player.getUniqueId(), 0L);
+            boolean justClosedGui = (System.currentTimeMillis() - lastClose) < 250L;
+            if (inGui || justClosedGui) {
+                scheduleOpenAfterGuiClose(player, 3L);
+            } else {
+                openDialog(player, false);
+            }
         }
     }
 
