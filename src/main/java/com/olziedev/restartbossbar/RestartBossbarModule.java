@@ -15,26 +15,44 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.server.ServerCommandEvent;
 import org.bukkit.scheduler.BukkitTask;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /**
- * Displays a calm, completely silent Evergreen-green bossbar countdown during the final 60 seconds
- * before scheduled or manual server restarts.
- * Automatically hooks Bloom's scheduled MyCommand restart commands AND supports /restartbar <seconds|cancel>.
+ * Manages:
+ * 1. Calm, completely silent Evergreen-green bossbar countdown during the final 60s before restarts.
+ * 2. Full /admin startrestart <time> & /admin cancelrestart lifecycle (chat milestones + silent bossbar + clean shutdown).
+ * 3. Automatic hook for Bloom's scheduled MyCommand restart commands.
  */
 public class RestartBossbarModule extends SpotPlugin implements Listener {
 
     private static final int DEFAULT_FINAL_WINDOW_SEC = 60;
+    private static final int[] CHAT_MILESTONES_SEC = {
+            3600, 1800, 900, 600, 300, 180, 120, 60, 30, 10, 5, 4, 3, 2, 1
+    };
+
     private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.builder()
             .character('&')
             .hexColors()
             .build();
+
+    private static volatile RestartBossbarModule activeInstance;
 
     private BossBar activeBar;
     private BukkitTask delayedStartTask;
     private BukkitTask tickTask;
     private long endTimeMs;
     private long totalDurationMs;
+
+    // Active /admin startrestart state
+    private boolean restartScheduled = false;
+    private long scheduledRestartAtMs = 0L;
+    private final List<BukkitTask> scheduledRestartTasks = new ArrayList<>();
+
+    public static RestartBossbarModule getActiveInstance() {
+        return activeInstance;
+    }
 
     @Override
     public String getName() {
@@ -43,11 +61,15 @@ public class RestartBossbarModule extends SpotPlugin implements Listener {
 
     @Override
     public void onEnable() {
+        activeInstance = this;
         Bukkit.getPluginManager().registerEvents(this, this.plugin);
     }
 
     @Override
     public void onDisable() {
+        if (activeInstance == this) {
+            activeInstance = null;
+        }
         HandlerList.unregisterAll(this);
         cancelAll();
     }
@@ -81,8 +103,8 @@ public class RestartBossbarModule extends SpotPlugin implements Listener {
                 return;
             }
             if (parts[1].equalsIgnoreCase("cancel") || parts[1].equalsIgnoreCase("stop") || parts[1].equalsIgnoreCase("off")) {
-                cancelAll();
-                player.sendMessage(color("&8» &#48ab76Restart countdown bossbar cancelled."));
+                cancelBarOnly();
+                player.sendMessage(color("&8» &#48ab76Restart countdown bossbar hidden."));
                 return;
             }
             try {
@@ -99,12 +121,113 @@ public class RestartBossbarModule extends SpotPlugin implements Listener {
             return;
         }
 
-        // Also mirror if an admin manually runs the restart countdown commands
         if (lower.startsWith("/serverrestartannouncement5minbefore")
                 || lower.startsWith("/restartcountdown")) {
             handleRestartCommand(raw.substring(1));
         }
     }
+
+    // -------------------------------------------------------------------------
+    // /admin startrestart <time> & /admin cancelrestart
+    // -------------------------------------------------------------------------
+
+    public boolean isRestartScheduled() {
+        return restartScheduled;
+    }
+
+    public int getRemainingRestartSeconds() {
+        if (!restartScheduled) return 0;
+        long rem = Math.max(0L, scheduledRestartAtMs - System.currentTimeMillis());
+        return (int) Math.ceil(rem / 1000.0);
+    }
+
+    public void startScheduledRestart(int totalSeconds, String initiator) {
+        cancelAll();
+        this.restartScheduled = true;
+        this.scheduledRestartAtMs = System.currentTimeMillis() + (totalSeconds * 1000L);
+
+        // Immediate announcement
+        broadcastRestartMessage(formatHumanDuration(totalSeconds));
+
+        // Schedule intermediate chat milestones strictly below totalSeconds
+        for (int milestone : CHAT_MILESTONES_SEC) {
+            if (milestone < totalSeconds) {
+                long delayTicks = (long) (totalSeconds - milestone) * 20L;
+                final int secLeft = milestone;
+                scheduledRestartTasks.add(Bukkit.getScheduler().runTaskLater(this.plugin, () -> {
+                    if (!restartScheduled) return;
+                    broadcastRestartMessage(formatHumanDuration(secLeft));
+                }, delayTicks));
+            }
+        }
+
+        // Silent bossbar during final 60s (or immediately if totalSeconds <= 60)
+        if (totalSeconds <= DEFAULT_FINAL_WINDOW_SEC) {
+            startCountdown(totalSeconds);
+        } else {
+            long bossbarDelayTicks = (long) (totalSeconds - DEFAULT_FINAL_WINDOW_SEC) * 20L;
+            delayedStartTask = Bukkit.getScheduler().runTaskLater(this.plugin, () -> {
+                delayedStartTask = null;
+                if (restartScheduled) {
+                    startCountdown(DEFAULT_FINAL_WINDOW_SEC);
+                }
+            }, bossbarDelayTicks);
+        }
+
+        // Clean shutdown at t=0 (Pterodactyl automatically restarts the container cleanly)
+        scheduledRestartTasks.add(Bukkit.getScheduler().runTaskLater(this.plugin, () -> {
+            if (!restartScheduled) return;
+            showRestartingNow();
+            Bukkit.broadcast(Component.empty());
+            Bukkit.broadcast(color("&cSERVER &8| &7Restarting now... See you shortly!"));
+            Bukkit.broadcast(Component.empty());
+            getLogger().info("[Restart] Executing scheduled restart initiated by " + initiator + ".");
+            Bukkit.getScheduler().runTaskLater(this.plugin, Bukkit::shutdown, 20L);
+        }, (long) totalSeconds * 20L));
+    }
+
+    public boolean cancelScheduledRestart(String initiator) {
+        if (!restartScheduled && activeBar == null && delayedStartTask == null) {
+            return false;
+        }
+        boolean wasRealRestart = this.restartScheduled;
+        cancelAll();
+        if (wasRealRestart) {
+            Bukkit.broadcast(Component.empty());
+            Bukkit.broadcast(color("&cSERVER &8| &7The scheduled server restart has been &#48ab76cancelled&7."));
+            Bukkit.broadcast(Component.empty());
+            getLogger().info("[Restart] Scheduled restart cancelled by " + initiator + ".");
+        }
+        return true;
+    }
+
+    private static void broadcastRestartMessage(String timeText) {
+        boolean spaced = !timeText.endsWith("seconds") || timeText.equals("30 seconds") || timeText.equals("10 seconds") || timeText.equals("5 seconds") || timeText.equals("1 second");
+        if (spaced) Bukkit.broadcast(Component.empty());
+        Bukkit.broadcast(color("&cSERVER &8| &7Evergreen will be restarting in &f" + timeText + "&7!"));
+        if (spaced) Bukkit.broadcast(Component.empty());
+    }
+
+    public static String formatHumanDuration(int totalSeconds) {
+        if (totalSeconds >= 3600 && totalSeconds % 3600 == 0) {
+            int h = totalSeconds / 3600;
+            return h == 1 ? "1 hour" : h + " hours";
+        }
+        if (totalSeconds >= 60 && totalSeconds % 60 == 0) {
+            int m = totalSeconds / 60;
+            return m == 1 ? "1 minute" : m + " minutes";
+        }
+        if (totalSeconds >= 60) {
+            int m = totalSeconds / 60;
+            int s = totalSeconds % 60;
+            return m + "m " + s + "s";
+        }
+        return totalSeconds == 1 ? "1 second" : totalSeconds + " seconds";
+    }
+
+    // -------------------------------------------------------------------------
+    // Bloom Scheduled Command Hook & Bossbar Lifecycle
+    // -------------------------------------------------------------------------
 
     private void handleRestartCommand(String rawCommand) {
         if (rawCommand == null || rawCommand.isBlank()) return;
@@ -115,7 +238,6 @@ public class RestartBossbarModule extends SpotPlugin implements Listener {
         String name = parts[0].toLowerCase(Locale.ROOT);
 
         if (name.equals("serverrestartannouncement5minbefore")) {
-            // Schedule the 60s final bossbar to appear 240s later (with 60s remaining before restart)
             cancelDelayedStart();
             delayedStartTask = Bukkit.getScheduler().runTaskLater(this.plugin, () -> {
                 delayedStartTask = null;
@@ -150,7 +272,6 @@ public class RestartBossbarModule extends SpotPlugin implements Listener {
             startCountdown(secondsRemaining);
             return;
         }
-        // Keep existing totalDurationMs for smooth progress bar; just sync endTimeMs to exact schedule
         this.endTimeMs = now + (secondsRemaining * 1000L);
         if (this.totalDurationMs < secondsRemaining * 1000L) {
             this.totalDurationMs = secondsRemaining * 1000L;
@@ -159,13 +280,13 @@ public class RestartBossbarModule extends SpotPlugin implements Listener {
     }
 
     public void startCountdown(int seconds) {
-        cancelAll();
+        cancelBarOnly();
         long now = System.currentTimeMillis();
         this.totalDurationMs = Math.max(1000L, seconds * 1000L);
         this.endTimeMs = now + this.totalDurationMs;
 
         this.activeBar = BossBar.bossBar(
-                formatTitle(seconds),
+                formatBarTitle(seconds),
                 1.0f,
                 BossBar.Color.GREEN,
                 BossBar.Overlay.PROGRESS
@@ -174,7 +295,6 @@ public class RestartBossbarModule extends SpotPlugin implements Listener {
             p.showBossBar(activeBar);
         }
 
-        // Update every 5 ticks (0.25s) for smooth progress bar movement, completely silent
         this.tickTask = Bukkit.getScheduler().runTaskTimer(this.plugin, this::updateBarVisuals, 5L, 5L);
     }
 
@@ -188,7 +308,7 @@ public class RestartBossbarModule extends SpotPlugin implements Listener {
             activeBar = BossBar.bossBar(
                     color("&8• &#48ab76Restarting now... See you shortly! &8•"),
                     0.0f,
-                    BossBar.Color.GREEN,
+                    BossBar.Color.YELLOW,
                     BossBar.Overlay.PROGRESS
             );
             for (Player p : Bukkit.getOnlinePlayers()) {
@@ -206,20 +326,21 @@ public class RestartBossbarModule extends SpotPlugin implements Listener {
         long remainingMs = Math.max(0L, endTimeMs - System.currentTimeMillis());
         if (remainingMs <= 0L) {
             showRestartingNow();
-            // Auto-hide after 15s if this was a manual test (not an actual power restart)
-            Bukkit.getScheduler().runTaskLater(this.plugin, this::cancelAll, 300L);
+            if (!restartScheduled) {
+                Bukkit.getScheduler().runTaskLater(this.plugin, this::cancelBarOnly, 300L);
+            }
             return;
         }
 
         int sec = (int) Math.ceil(remainingMs / 1000.0);
         float progress = Math.max(0.0f, Math.min(1.0f, (float) remainingMs / (float) totalDurationMs));
 
-        activeBar.name(formatTitle(sec));
+        activeBar.name(formatBarTitle(sec));
         activeBar.progress(progress);
         activeBar.color(sec <= 10 ? BossBar.Color.YELLOW : BossBar.Color.GREEN);
     }
 
-    private Component formatTitle(int sec) {
+    private Component formatBarTitle(int sec) {
         String timeStr;
         if (sec >= 60) {
             int m = sec / 60;
@@ -239,7 +360,7 @@ public class RestartBossbarModule extends SpotPlugin implements Listener {
         }
     }
 
-    private void cancelAll() {
+    public void cancelBarOnly() {
         cancelDelayedStart();
         if (tickTask != null) {
             tickTask.cancel();
@@ -251,6 +372,16 @@ public class RestartBossbarModule extends SpotPlugin implements Listener {
             }
             activeBar = null;
         }
+    }
+
+    public void cancelAll() {
+        this.restartScheduled = false;
+        this.scheduledRestartAtMs = 0L;
+        for (BukkitTask t : scheduledRestartTasks) {
+            try { t.cancel(); } catch (Throwable ignored) {}
+        }
+        scheduledRestartTasks.clear();
+        cancelBarOnly();
     }
 
     private static Component color(String raw) {

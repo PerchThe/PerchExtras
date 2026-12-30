@@ -197,7 +197,12 @@ commands:
     permission: perchmapgrid.reload
     aliases: [evergreenmapgrid]
   survey:
-    description: Open or manage the 13-hour Evergreen player survey.
+    description: Open or manage the 24-hour Evergreen player survey.
     usage: /survey [open|send|reset|reload] [player]
     permission: perchextras.survey.admin
+    permission-message: §cYou do not have permission to use this command.
+  admin:
+    description: Unified Evergreen admin utilities and restart scheduler.
+    usage: /admin <startrestart|cancelrestart|restartbar|celebrate|survey|vote|links|...>
+    permission: evergreen.admin
     permission-message: §cYou do not have permission to use this command.
