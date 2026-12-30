@@ -22,6 +22,9 @@ import net.luckperms.api.node.Node;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.Sound;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.defaults.BukkitCommand;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -52,6 +55,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
     private static final MiniMessage MINI = MiniMessage.miniMessage();
 
     private static volatile PreferencesDialogModule activeInstance;
+    private Command registeredCmd;
 
     @Override
     public String getName() {
@@ -62,6 +66,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
     public void onEnable() {
         activeInstance = this;
         Bukkit.getPluginManager().registerEvents(this, this.plugin);
+        registerPreferencesCommand();
     }
 
     @Override
@@ -69,7 +74,61 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
         if (activeInstance == this) {
             activeInstance = null;
         }
+        unregisterPreferencesCommand();
         HandlerList.unregisterAll(this);
+    }
+
+    private void registerPreferencesCommand() {
+        try {
+            BukkitCommand cmd = new BukkitCommand(
+                    "preferences",
+                    "Open the Evergreen Preferences menu",
+                    "/preferences",
+                    List.of("toggle", "settings")
+            ) {
+                @Override
+                public boolean execute(CommandSender sender, String label, String[] args) {
+                    if (!(sender instanceof Player player)) {
+                        sender.sendMessage("Only players can open Preferences.");
+                        return true;
+                    }
+                    if (!player.hasPermission("deluxemenus.open")) {
+                        player.sendMessage(color("&cYou don't have permission to do that!"));
+                        return true;
+                    }
+                    // Defer 1 tick so any closing chest GUI (e.g. DeluxeMenus [close] + [player] preferences) finishes first
+                    Bukkit.getScheduler().runTask(PreferencesDialogModule.this.plugin, () -> {
+                        if (player.isOnline()) openDialog(player, false);
+                    });
+                    return true;
+                }
+            };
+            var map = Bukkit.getCommandMap();
+            map.register("perchextras", cmd);
+            var known = map.getKnownCommands();
+            known.put("preferences", cmd);
+            known.put("toggle", cmd);
+            known.put("settings", cmd);
+            registeredCmd = cmd;
+            try {
+                Bukkit.getServer().getClass().getMethod("syncCommands").invoke(Bukkit.getServer());
+            } catch (Throwable ignored) {}
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                p.updateCommands();
+            }
+        } catch (Throwable t) {
+            getLogger().warn("[PreferencesDialog] Failed to register /preferences command: " + t.getMessage());
+        }
+    }
+
+    private void unregisterPreferencesCommand() {
+        if (registeredCmd == null) return;
+        try {
+            var known = Bukkit.getCommandMap().getKnownCommands();
+            known.values().removeIf(c -> c == registeredCmd);
+            registeredCmd.unregister(Bukkit.getCommandMap());
+        } catch (Throwable ignored) {}
+        registeredCmd = null;
     }
 
     public static PreferencesDialogModule getInstance() {
@@ -152,7 +211,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
                 "Manage your sidebar scoreboard style and active modules.",
                 opts, p -> {
                     p.closeDialog();
-                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "dm open sbselect " + p.getName());
+                    p.performCommand("sb");
                 }));
 
         String hlColor = papi(player, "%perchshopfinder_colour%");

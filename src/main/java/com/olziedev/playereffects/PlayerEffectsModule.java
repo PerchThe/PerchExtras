@@ -492,8 +492,17 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
             Class<?> apiCls = Class.forName("dev.esophose.playerparticles.api.PlayerParticlesAPI", true, pp.getClass().getClassLoader());
             Object api = apiCls.getMethod("getInstance").invoke(null);
             if (api == null) return;
-            Method toggle = apiCls.getMethod("togglePlayerParticleVisibility", Player.class, boolean.class);
-            toggle.invoke(api, player, self);
+            Object pPlayer = apiCls.getMethod("getPPlayer", Player.class).invoke(api, player);
+            if (pPlayer == null) return;
+
+            String getterName = self ? "canSeeOwnParticles" : "canSeeParticles";
+            boolean currentlyVisible = (Boolean) pPlayer.getClass().getMethod(getterName).invoke(pPlayer);
+            // PlayerParticlesAPI boolean parameter means `hidden` (true = hide, false = show)
+            boolean setHidden = currentlyVisible;
+
+            String toggleMethodName = self ? "togglePlayerParticleSelfVisibility" : "togglePlayerParticleVisibility";
+            Method toggle = apiCls.getMethod(toggleMethodName, Player.class, boolean.class);
+            toggle.invoke(api, player, setHidden);
         } catch (Throwable t) {
             getLogger().warn("[PlayerEffects] Failed toggling PlayerParticles visibility: " + t.getMessage());
         }
