@@ -14,8 +14,8 @@ import com.gmail.nossr50.skills.spears.SpearsManager;
 import com.gmail.nossr50.util.player.UserManager;
 import com.gmail.nossr50.util.random.ProbabilityUtil;
 import com.gmail.nossr50.util.skills.CombatUtils;
-import com.gmail.nossr50.util.skills.PerksUtils;
 import com.gmail.nossr50.util.skills.RankUtils;
+import com.gmail.nossr50.util.skills.SkillUtils;
 import com.olziedev.spotextras.api.SpotPlugin;
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
 import org.bukkit.Bukkit;
@@ -582,8 +582,14 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
             // --- Taming ---
             case "taming_gore" -> fmtSubSkillPct(mmo, SubSkillType.TAMING_GORE);
             case "taming_sharpened_claws" -> "+" + ONE_DEC.format(mmo.getTamingManager().sharpenedClaws());
-            case "taming_thick_fur" -> "50% dmg reduction";
-            case "taming_shock_proof" -> "83% blast reduction";
+            case "taming_thick_fur" -> {
+                double mod = Math.max(1.0, adv.getThickFurModifier());
+                yield PCT_FMT.format((1.0 - (1.0 / mod)) * 100.0) + "% dmg reduction";
+            }
+            case "taming_shock_proof" -> {
+                double mod = Math.max(1.0, adv.getShockProofModifier());
+                yield PCT_FMT.format((1.0 - (1.0 / mod)) * 100.0) + "% blast reduction";
+            }
             case "taming_fast_food" -> PCT_FMT.format(adv.getFastFoodChance()) + "%";
             case "taming_holy_hound" -> "Heals from poison/magic";
             case "taming_pummel" -> PCT_FMT.format(adv.getPummelChance()) + "%";
@@ -613,12 +619,9 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
         };
     }
 
-    private int abilityDurationSec(Player player, PrimarySkillType skill, SuperAbilityType ability) {
-        int level = safeLevel(player, skill);
-        int baseLen = mcMMO.p.getAdvancedConfig().getAbilityLength();
-        int cap = mcMMO.p.getAdvancedConfig().getAbilityLengthCap();
-        int ticks = Math.min(cap > 0 ? cap : Integer.MAX_VALUE, baseLen + (level / 50));
-        return PerksUtils.handleActivationPerks(player, ticks, ability.getMaxLength());
+    private String abilityDurationSec(Player player, PrimarySkillType skill, SuperAbilityType ability) {
+        String[] vals = SkillUtils.calculateLengthDisplayValues(player, safeLevel(player, skill), skill);
+        return (vals != null && vals.length > 0 && vals[0] != null) ? vals[0] : "2";
     }
 
     private int computeXpPercent(Player player, PrimarySkillType skill) {
