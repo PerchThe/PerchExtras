@@ -643,7 +643,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
         List<DialogBody> bodies = new ArrayList<>();
         if (detectedOpt != null) {
             bodies.add(DialogBody.plainMessage(
-                    color("&fSelect your timezone below. &7(Detected: &#7db597" + detectedOpt.value() + "&7)"),
+                    color("&fSelect your timezone below. &7(Detected: &#7db597" + detectedOpt.value() + " " + utcTag(detectedOpt) + "&7)"),
                     320
             ));
         } else {
@@ -664,17 +664,20 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
         if (detectedOpt != null) {
             boolean active = detectedOpt.id().equals(currentId);
             String label = active
-                    ? "&#48ab76✔ " + detectedOpt.shortLabel() + " &7(Detected)"
-                    : "&#7db597★ " + detectedOpt.shortLabel() + " &7(Detected)";
+                    ? "&#48ab76✔ " + detectedOpt.shortLabel() + " &7" + utcTag(detectedOpt)
+                    : "&#7db597★ " + detectedOpt.shortLabel() + " &7" + utcTag(detectedOpt);
+            String detectedTip = active
+                    ? "&#48ab76" + detectedOpt.shortLabel() + " &7(Auto-Detected)\n&f" + detectedOpt.detail() + "\n&aCurrently selected."
+                    : "&#48ab76" + detectedOpt.shortLabel() + " &7(Auto-Detected)\n&f" + detectedOpt.detail() + "\n\n&#7db597Click here &fto set your timezone.";
             buttons.add(ActionButton.builder(color(label))
-                    .tooltip(color("&#48ab76" + detectedOpt.shortLabel() + "\n&f" + detectedOpt.detail() + "\n\n&#7db597Click here &fto set your timezone."))
-                    .width(146)
+                    .tooltip(color(detectedTip))
+                    .width(156)
                     .action(DialogAction.customClick((res, aud) -> {
                         if (aud instanceof Player p) {
                             Bukkit.getScheduler().runTask(this.plugin, () -> {
                                 applyTimezone(p, detectedOpt);
                                 p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.5f, 1.25f);
-                                p.sendMessage(color("&8» &#48ab76Timezone set to &#7db597" + detectedOpt.value() + "&f."));
+                                p.sendMessage(color("&8» &#48ab76Timezone set to &#7db597" + detectedOpt.value() + " &7" + utcTag(detectedOpt) + "&f."));
                                 openProfileDialog(p, true, fromPreferences);
                             });
                         }
@@ -685,7 +688,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
         // Unset option right near the top
         buttons.add(ActionButton.builder(color("&7Unset Timezone"))
                 .tooltip(color("&#48ab76Unset Timezone\n\n&#7db597Click here &fto clear your timezone."))
-                .width(146)
+                .width(156)
                 .action(DialogAction.customClick((res, aud) -> {
                     if (aud instanceof Player p) {
                         Bukkit.getScheduler().runTask(this.plugin, () -> {
@@ -701,19 +704,21 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
         for (TimezoneOption opt : TIMEZONE_OPTIONS) {
             if (detectedOpt != null && opt.id().equals(detectedOpt.id())) continue;
             boolean active = opt.id().equals(currentId);
-            String label = active ? "&#48ab76✔ " + opt.shortLabel() : "&f" + opt.shortLabel();
+            String label = active
+                    ? "&#48ab76✔ " + opt.shortLabel() + " &7" + utcTag(opt)
+                    : "&f" + opt.shortLabel() + " &7" + utcTag(opt);
             String tip = active
                     ? "&#48ab76" + opt.shortLabel() + "\n&f" + opt.detail() + "\n&aCurrently selected."
                     : "&#48ab76" + opt.shortLabel() + "\n&f" + opt.detail() + "\n\n&#7db597Click here &fto set your timezone.";
             buttons.add(ActionButton.builder(color(label))
                     .tooltip(color(tip))
-                    .width(146)
+                    .width(156)
                     .action(DialogAction.customClick((res, aud) -> {
                         if (aud instanceof Player p) {
                             Bukkit.getScheduler().runTask(this.plugin, () -> {
                                 applyTimezone(p, opt);
                                 p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.5f, 1.25f);
-                                p.sendMessage(color("&8» &#48ab76Timezone set to &#7db597" + opt.value() + "&f."));
+                                p.sendMessage(color("&8» &#48ab76Timezone set to &#7db597" + opt.value() + " &7" + utcTag(opt) + "&f."));
                                 openProfileDialog(p, true, fromPreferences);
                             });
                         }
@@ -741,6 +746,14 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
                 .type(DialogType.multiAction(buttons, backBtn, 2)));
 
         player.showDialog(dialog);
+    }
+
+    private static String utcTag(TimezoneOption opt) {
+        if (opt == null || opt.detail() == null) return "";
+        int start = opt.detail().lastIndexOf("(UTC");
+        if (start < 0) return "";
+        int end = opt.detail().indexOf(')', start);
+        return end > start ? opt.detail().substring(start, end + 1) : "";
     }
 
     // -------------------------------------------------------------------------
