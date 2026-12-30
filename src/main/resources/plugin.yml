@@ -203,6 +203,6 @@ commands:
     permission-message: §cYou do not have permission to use this command.
   admin:
     description: Unified Evergreen admin utilities and restart scheduler.
-    usage: /admin <startrestart|cancelrestart|restartbar|celebrate|survey|vote|links|...>
+    usage: /admin <startrestart|cancelrestart|celebrate|survey|vote|locatorrange|...>
     permission: evergreen.admin
     permission-message: §cYou do not have permission to use this command.

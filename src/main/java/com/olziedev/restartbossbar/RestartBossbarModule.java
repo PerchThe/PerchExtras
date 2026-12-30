@@ -88,40 +88,10 @@ public class RestartBossbarModule extends SpotPlugin implements Listener {
         handleRestartCommand(event.getCommand());
     }
 
-    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlayerCommand(PlayerCommandPreprocessEvent event) {
         String raw = event.getMessage().trim();
         String lower = raw.toLowerCase(Locale.ROOT);
-        Player player = event.getPlayer();
-
-        if (lower.equals("/restartbar") || lower.startsWith("/restartbar ")) {
-            if (!player.isOp() && !player.hasPermission("evergreen.admin") && !player.hasPermission("perchextras.survey.admin")) {
-                return;
-            }
-            event.setCancelled(true);
-            String[] parts = raw.split("\\s+");
-            if (parts.length < 2) {
-                player.sendMessage(color("&8» &fUsage: &#7db597/restartbar <seconds|cancel>"));
-                return;
-            }
-            if (parts[1].equalsIgnoreCase("cancel") || parts[1].equalsIgnoreCase("stop") || parts[1].equalsIgnoreCase("off")) {
-                cancelBarOnly();
-                player.sendMessage(color("&8» &#48ab76Restart countdown bossbar hidden."));
-                return;
-            }
-            try {
-                int sec = Integer.parseInt(parts[1]);
-                if (sec <= 0 || sec > 3600) {
-                    player.sendMessage(color("&8» &cSeconds must be between 1 and 3600."));
-                    return;
-                }
-                startCountdown(sec);
-                player.sendMessage(color("&8» &#48ab76Started silent restart bossbar for &f" + sec + "s&7."));
-            } catch (NumberFormatException e) {
-                player.sendMessage(color("&8» &cInvalid number of seconds."));
-            }
-            return;
-        }
 
         if (lower.startsWith("/serverrestartannouncement5minbefore")
                 || lower.startsWith("/restartcountdown")) {

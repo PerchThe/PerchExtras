@@ -27,8 +27,8 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * Unified /admin hub command combining all Evergreen custom admin commands
- * (including /admin startrestart <time> and /admin cancelrestart) with full tab-completion.
+ * Clean, unified /admin hub command for Evergreen's custom admin actions
+ * (including /admin startrestart <time> and /admin cancelrestart).
  */
 public class AdminCommandModule extends SpotPlugin implements CommandExecutor, TabCompleter {
 
@@ -42,15 +42,10 @@ public class AdminCommandModule extends SpotPlugin implements CommandExecutor, T
     private static final List<String> SUBCOMMANDS = List.of(
             "startrestart",
             "cancelrestart",
-            "restartbar",
             "celebrate",
             "survey",
             "vote",
-            "links",
-            "mapgrid",
             "locatorrange",
-            "slime",
-            "purpurextras",
             "bulkmapart",
             "armorstandcmd",
             "snowball",
@@ -104,28 +99,21 @@ public class AdminCommandModule extends SpotPlugin implements CommandExecutor, T
         switch (sub) {
             case "startrestart" -> handleStartRestart(sender, rest);
             case "cancelrestart" -> handleCancelRestart(sender);
-            case "restartbar" -> handleRestartBar(sender, rest);
             case "celebrate" -> handleCelebrate(sender, rest);
             case "survey" -> dispatch(sender, "survey" + (joinedRest.isEmpty() ? "" : " " + joinedRest));
             case "vote" -> {
-                if (rest.length == 0) {
-                    sender.sendMessage(color("&8» &fUsage: &#7db597/admin vote <reload|sync>"));
+                if (rest.length == 0 || !rest[0].equalsIgnoreCase("sync")) {
+                    sender.sendMessage(color("&8» &fUsage: &#7db597/admin vote sync"));
                 } else {
-                    dispatch(sender, "vote " + joinedRest);
+                    dispatch(sender, "vote sync");
                 }
             }
-            case "links" -> dispatch(sender, "evergreenlinks " + (joinedRest.isEmpty() ? "reload" : joinedRest));
-            case "mapgrid" -> dispatch(sender, "mapgrid " + (joinedRest.isEmpty() ? "reload" : joinedRest));
             case "locatorrange" -> dispatch(sender, "locatorrange" + (joinedRest.isEmpty() ? "" : " " + joinedRest));
-            case "slime" -> dispatch(sender, "slimereload");
-            case "purpurextras" -> dispatch(sender, "purpurextras " + (joinedRest.isEmpty() ? "version" : joinedRest));
             case "bulkmapart" -> dispatch(sender, "bulkmapart" + (joinedRest.isEmpty() ? "" : " " + joinedRest));
             case "armorstandcmd" -> dispatch(sender, "armorstandcommand" + (joinedRest.isEmpty() ? "" : " " + joinedRest));
             case "snowball" -> dispatch(sender, "specialsnowball" + (joinedRest.isEmpty() ? "" : " " + joinedRest));
             case "runall" -> dispatch(sender, "runcommandall" + (joinedRest.isEmpty() ? "" : " " + joinedRest));
-            default -> {
-                sender.sendMessage(color("&8» &cUnknown subcommand &#7db597" + args[0] + "&c. Use &#7db597/admin help&c."));
-            }
+            default -> sender.sendMessage(color("&8» &cUnknown subcommand &#7db597" + args[0] + "&c. Use &#7db597/admin help&c."));
         }
         return true;
     }
@@ -176,28 +164,6 @@ public class AdminCommandModule extends SpotPlugin implements CommandExecutor, T
         sender.sendMessage(color("&8» &#48ab76Cancelled the scheduled restart."));
     }
 
-    private void handleRestartBar(CommandSender sender, String[] args) {
-        RestartBossbarModule restartMod = RestartBossbarModule.getActiveInstance();
-        if (restartMod == null) return;
-        if (args.length == 0) {
-            sender.sendMessage(color("&8» &fUsage: &#7db597/admin restartbar <time|cancel>"));
-            return;
-        }
-        if (args[0].equalsIgnoreCase("cancel") || args[0].equalsIgnoreCase("off") || args[0].equalsIgnoreCase("stop")) {
-            restartMod.cancelBarOnly();
-            sender.sendMessage(color("&8» &#48ab76Restart bossbar hidden."));
-            return;
-        }
-        int sec = parseDurationSeconds(String.join("", args));
-        if (sec <= 0 || sec > 3600) {
-            sender.sendMessage(color("&8» &cInvalid duration (use 1s–1h)."));
-            return;
-        }
-        restartMod.startCountdown(sec);
-        sender.sendMessage(color("&8» &#48ab76Showing silent restart bossbar for &f"
-                + RestartBossbarModule.formatHumanDuration(sec) + "&7 (no shutdown)."));
-    }
-
     private void handleCelebrate(CommandSender sender, String[] args) {
         Player target;
         if (args.length >= 1) {
@@ -230,16 +196,11 @@ public class AdminCommandModule extends SpotPlugin implements CommandExecutor, T
         sender.sendMessage(color("&8• &#48ab76Evergreen Admin Commands &8•"));
         sendHelpRow(sender, "/admin startrestart <time>", "Schedule a full server restart (5m, 60s, 30s...)");
         sendHelpRow(sender, "/admin cancelrestart", "Abort an active scheduled restart");
-        sendHelpRow(sender, "/admin restartbar <time|cancel>", "Preview/show the silent countdown bossbar");
         sendHelpRow(sender, "/admin celebrate [player]", "Trigger the quiet firework celebration");
-        sendHelpRow(sender, "/admin survey <open|send|reset|reload> [player]", "Manage the 24h new player survey");
-        sendHelpRow(sender, "/admin vote <reload|sync>", "Reload vote config or sync website statuses");
-        sendHelpRow(sender, "/admin links reload", "Reload & re-push personalized server links");
-        sendHelpRow(sender, "/admin mapgrid reload", "Reload the squaremap Map Grid overlay");
+        sendHelpRow(sender, "/admin survey <open|send|reset> [player]", "Manage the 24h new player survey");
+        sendHelpRow(sender, "/admin vote sync", "Sync online players' vote statuses to the website");
         sendHelpRow(sender, "/admin locatorrange <blocks>", "Set global locator bar range");
-        sendHelpRow(sender, "/admin slime reload", "Reload SlimeChunkChecker config");
-        sendHelpRow(sender, "/admin purpurextras <reload|version>", "Reload PurpurExtras settings");
-        sendHelpRow(sender, "/admin bulkmapart <amount|reload>", "Duplicate held map-art container");
+        sendHelpRow(sender, "/admin bulkmapart <amount>", "Duplicate held map-art container");
         sendHelpRow(sender, "/admin armorstandcmd <...>", "Manage armor stand commands");
         sendHelpRow(sender, "/admin snowball <player> <type|all> [amt]", "Give special event snowballs");
         sendHelpRow(sender, "/admin runall <command>", "Run a command for all online players");
@@ -290,14 +251,11 @@ public class AdminCommandModule extends SpotPlugin implements CommandExecutor, T
         if (args.length == 2) {
             return switch (sub) {
                 case "startrestart" -> filterPrefix(List.of("30s", "60s", "2m", "5m", "10m", "15m"), args[1]);
-                case "restartbar" -> filterPrefix(List.of("15s", "30s", "60s", "cancel"), args[1]);
                 case "celebrate" -> filterPrefix(onlinePlayerNames(), args[1]);
-                case "survey" -> filterPrefix(List.of("open", "send", "reset", "reload"), args[1]);
-                case "vote" -> filterPrefix(List.of("reload", "sync"), args[1]);
-                case "links", "mapgrid", "slime" -> filterPrefix(List.of("reload"), args[1]);
-                case "purpurextras" -> filterPrefix(List.of("reload", "version"), args[1]);
-                case "bulkmapart" -> filterPrefix(List.of("reload", "1", "16", "64"), args[1]);
-                case "armorstandcmd" -> filterPrefix(List.of("addcmd", "clear", "info", "edit", "reload", "config"), args[1]);
+                case "survey" -> filterPrefix(List.of("open", "send", "reset"), args[1]);
+                case "vote" -> filterPrefix(List.of("sync"), args[1]);
+                case "bulkmapart" -> filterPrefix(List.of("1", "16", "64"), args[1]);
+                case "armorstandcmd" -> filterPrefix(List.of("addcmd", "clear", "info", "edit", "config"), args[1]);
                 case "snowball" -> filterPrefix(onlinePlayerNames(), args[1]);
                 case "locatorrange" -> filterPrefix(List.of("100", "250", "500"), args[1]);
                 default -> Collections.emptyList();
