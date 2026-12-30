@@ -69,6 +69,7 @@ public class WarpCategoryDialogModule extends SpotPlugin implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onCommandPreprocess(PlayerCommandPreprocessEvent event) {
+        if (Bukkit.getPluginManager().isPluginEnabled("EvergreenWarps")) return;
         String raw = event.getMessage().trim();
         String lower = raw.toLowerCase(Locale.ROOT);
         if (lower.equals("/categorizewarp") || lower.startsWith("/categorizewarp ")) {
