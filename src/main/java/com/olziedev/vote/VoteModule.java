@@ -9,9 +9,11 @@ import io.papermc.paper.registry.data.dialog.body.DialogBody;
 import io.papermc.paper.registry.data.dialog.type.DialogType;
 import me.clip.placeholderapi.PlaceholderAPI;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickCallback;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.luckperms.api.LuckPerms;
 import net.luckperms.api.LuckPermsProvider;
 import net.luckperms.api.event.EventSubscription;
@@ -32,7 +34,10 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.EventExecutor;
@@ -55,6 +60,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
 /**
  * Replaces the old DeluxeMenus /vote chest GUI with a Paper 26.3 Dialog API menu
@@ -64,6 +71,8 @@ public class VoteModule extends SpotPlugin implements Listener {
 
     private static final String ADMIN_PERM = "perchextras.vote.admin";
     private static final String FALLBACK_ADMIN_PERM = "perchextras.survey.admin";
+    private static final long OPEN_DIALOG_TTL_MS = 10 * 60 * 1000L;
+    private static final Pattern HEX_AMP_PATTERN = Pattern.compile("&#([0-9a-fA-F]{6})");
 
     private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.builder()
             .character('&')
@@ -77,6 +86,8 @@ public class VoteModule extends SpotPlugin implements Listener {
 
     private final List<EventSubscription<?>> lpSubscriptions = new ArrayList<>();
     private final Listener votifierDummyListener = new Listener() {};
+    private final Map<UUID, Long> openVoteDialogs = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> lastLiveRefresh = new ConcurrentHashMap<>();
 
     private boolean enabled;
     private String syncUrl;
@@ -134,6 +145,8 @@ public class VoteModule extends SpotPlugin implements Listener {
             } catch (Throwable ignored) {}
         }
         lpSubscriptions.clear();
+        openVoteDialogs.clear();
+        lastLiveRefresh.clear();
     }
 
     // -------------------------------------------------------------------------
@@ -259,12 +272,48 @@ public class VoteModule extends SpotPlugin implements Listener {
         }, 60L);
     }
 
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        openVoteDialogs.remove(event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onMove(PlayerMoveEvent event) {
+        UUID uuid = event.getPlayer().getUniqueId();
+        if (openVoteDialogs.isEmpty() || !openVoteDialogs.containsKey(uuid)) return;
+        if (event.getFrom().getX() != event.getTo().getX()
+                || event.getFrom().getZ() != event.getTo().getZ()
+                || event.getFrom().getYaw() != event.getTo().getYaw()
+                || event.getFrom().getPitch() != event.getTo().getPitch()) {
+            openVoteDialogs.remove(uuid);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onInteract(PlayerInteractEvent event) {
+        openVoteDialogs.remove(event.getPlayer().getUniqueId());
+    }
+
+    private boolean isVoteDialogOpen(UUID uuid) {
+        Long openedAt = openVoteDialogs.get(uuid);
+        if (openedAt == null) return false;
+        if (System.currentTimeMillis() - openedAt > OPEN_DIALOG_TTL_MS) {
+            openVoteDialogs.remove(uuid);
+            return false;
+        }
+        return true;
+    }
+
     // -------------------------------------------------------------------------
     // Paper 26.3 Direct-Link Vote Dialog
     // -------------------------------------------------------------------------
 
     public void openVoteDialog(Player player) {
-        Map<String, Long> expiries = readPlayerSiteExpiries(player.getUniqueId());
+        openVoteDialog(player, null, false);
+    }
+
+    private void openVoteDialog(Player player, Map<String, Long> overrideExpiries, boolean isLiveRefresh) {
+        Map<String, Long> expiries = overrideExpiries != null ? overrideExpiries : readPlayerSiteExpiries(player.getUniqueId());
         long now = System.currentTimeMillis();
         int votedCount = 0;
         for (VoteSite site : sites) {
@@ -279,7 +328,7 @@ public class VoteModule extends SpotPlugin implements Listener {
 
         List<DialogBody> bodies = new ArrayList<>();
 
-        // Progress dots + summary
+        // Progress dots + summary (snug width so icon + text sit dead-center)
         StringBuilder dots = new StringBuilder();
         for (int i = 0; i < sites.size(); i++) {
             if (i > 0) dots.append(" ");
@@ -287,13 +336,14 @@ public class VoteModule extends SpotPlugin implements Listener {
             dots.append(done ? "&#48ab76✔" : "&7○");
         }
         String countText = (votedCount == sites.size() && !sites.isEmpty())
-                ? "&#55FF99&lAll " + votedCount + "/" + sites.size() + " Voted Today!"
+                ? "&#48ab76All " + votedCount + "/" + sites.size() + " Voted Today!"
                 : "&#7db597" + votedCount + " &7/ &f" + sites.size() + " Voted Today";
         String summaryLine = dots + "   &8•   " + countText
                 + (totalVotes > 0 ? "   &8•   &7Total: &#7db597" + totalVotes : "");
 
+        int summaryW = Math.min(340, Math.max(120, estimateTextWidth(summaryLine) + 16));
         bodies.add(DialogBody.item(makeGlowingIcon(Material.TRIPWIRE_HOOK))
-                .description(DialogBody.plainMessage(color(summaryLine), 300))
+                .description(DialogBody.plainMessage(color(summaryLine), summaryW))
                 .showDecorations(false)
                 .showTooltip(false)
                 .width(20)
@@ -301,28 +351,28 @@ public class VoteModule extends SpotPlugin implements Listener {
                 .build());
 
         bodies.add(DialogBody.plainMessage(
-                color("&fClick any site below to open its voting page directly, or use the live web checklist!"),
-                320
+                color("&7Click a site below to vote, or open the website."),
+                300
         ));
         bodies.add(DialogBody.plainMessage(
-                color("&#48AB76⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯"),
-                320
+                color("&#48AB76⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯"),
+                300
         ));
 
         List<ActionButton> buttons = new ArrayList<>();
 
-        // Featured button: Live Web Checklist with player's IGN pre-filled
+        // Clean Open Website button pre-filled with the player's IGN
         if (!webChecklistUrl.isEmpty()) {
             String encodedName = URLEncoder.encode(player.getName(), StandardCharsets.UTF_8);
             String fullWebUrl = webChecklistUrl.replace("%player%", encodedName);
-            buttons.add(ActionButton.builder(color("&#55FF99&l★ Open Live Checklist (evergreen.you/vote)"))
-                    .tooltip(color("&fOpens your live auto-updating vote checklist in your browser!\n&7Shows every site's countdown & updates automatically as you vote."))
-                    .width(290)
+            buttons.add(ActionButton.builder(color("&#7db597Open Website"))
+                    .tooltip(color("&fOpens your live vote tracker at &aevergreen.you/vote&f."))
+                    .width(260)
                     .action(DialogAction.staticAction(ClickEvent.openUrl(fullWebUrl)))
                     .build());
         }
 
-        // Direct buttons for all 5 vote sites
+        // Direct buttons for all 5 vote sites (clean, non-bold styling)
         for (int i = 0; i < sites.size(); i++) {
             VoteSite site = sites.get(i);
             long exp = expiries.getOrDefault(site.id(), 0L);
@@ -332,22 +382,28 @@ public class VoteModule extends SpotPlugin implements Listener {
             Component tooltip;
             if (voted) {
                 String rem = formatDuration(exp - now);
-                label = color("&#48ab76✔ &7" + (i + 1) + ". " + site.name() + "  &8(" + rem + ")");
+                label = color("&#48ab76✔ &7" + site.name() + "  &8(" + rem + ")");
                 tooltip = color("&aYou already voted on " + site.name() + "!\n&fVote again in &#7db597" + rem + "\n&8Click to open site anyway.");
             } else {
-                label = color("&#7db597" + (i + 1) + ". &f" + site.name() + "  &#55FF99&l[Vote »]");
+                label = color("&f" + site.name() + "  &#7db597»");
                 tooltip = color("&fClick to open &a" + site.name() + " &fdirectly in your browser!\n&7" + site.resetNote());
             }
 
             buttons.add(ActionButton.builder(label)
                     .tooltip(tooltip)
-                    .width(290)
+                    .width(260)
                     .action(DialogAction.staticAction(ClickEvent.openUrl(site.url())))
                     .build());
         }
 
+        UUID uuid = player.getUniqueId();
+        ClickCallback.Options closeOpts = ClickCallback.Options.builder()
+                .uses(1)
+                .lifetime(Duration.ofMinutes(15))
+                .build();
         ActionButton closeBtn = ActionButton.builder(color("&7Close"))
                 .width(120)
+                .action(DialogAction.customClick((res, aud) -> openVoteDialogs.remove(uuid), closeOpts))
                 .build();
 
         Dialog dialog = Dialog.create(builder -> builder.empty()
@@ -359,7 +415,13 @@ public class VoteModule extends SpotPlugin implements Listener {
                         .build())
                 .type(DialogType.multiAction(buttons, closeBtn, 1)));
 
-        player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.45f, 1.2f);
+        openVoteDialogs.put(uuid, now);
+        if (isLiveRefresh) {
+            lastLiveRefresh.put(uuid, now);
+            player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.5f, 1.35f);
+        } else {
+            player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.4f, 1.15f);
+        }
         player.showDialog(dialog);
     }
 
@@ -408,7 +470,7 @@ public class VoteModule extends SpotPlugin implements Listener {
                     long nextResetMs = computeNextUtcResetMillis(matched.resetUtcHour());
                     Player online = Bukkit.getPlayerExact(username);
                     if (online != null) {
-                        // Delay 1s so SuperbVote's hasvotedservice LP permission applies first, then sync full state
+                        // Delay 1s so SuperbVote's hasvotedservice LP permission applies first, then sync & live-refresh open Dialog!
                         Bukkit.getScheduler().runTaskLater(plugin, () -> {
                             if (online.isOnline()) {
                                 Map<String, Long> map = readPlayerSiteExpiries(online.getUniqueId());
@@ -416,8 +478,12 @@ public class VoteModule extends SpotPlugin implements Listener {
                                     map.put(matched.id(), nextResetMs);
                                 }
                                 syncPlayerPayloadAsync(online.getName(), online.getUniqueId(), readTotalVotes(online), map);
+                                if (isVoteDialogOpen(online.getUniqueId())
+                                        && (System.currentTimeMillis() - lastLiveRefresh.getOrDefault(online.getUniqueId(), 0L)) > 3000L) {
+                                    openVoteDialog(online, map, true);
+                                }
                             }
-                        }, 20L);
+                        }, 15L);
                     } else {
                         Map<String, Long> partial = new LinkedHashMap<>();
                         partial.put(matched.id(), nextResetMs);
@@ -532,6 +598,9 @@ public class VoteModule extends SpotPlugin implements Listener {
             Player online = Bukkit.getPlayer(uuid);
             int totalVotes = online != null ? readTotalVotes(online) : -1;
             syncPlayerPayloadAsync(finalName, uuid, totalVotes, expiries);
+            if (online != null && online.isOnline() && isVoteDialogOpen(uuid)) {
+                openVoteDialog(online, expiries, true);
+            }
         });
     }
 
@@ -622,6 +691,25 @@ public class VoteModule extends SpotPlugin implements Listener {
         if (h > 0) return h + "h " + m + "m";
         if (m > 0) return m + "m " + s + "s";
         return s + "s";
+    }
+
+    private static int estimateTextWidth(String raw) {
+        if (raw == null || raw.isEmpty()) return 0;
+        String cleaned = HEX_AMP_PATTERN.matcher(raw).replaceAll("");
+        cleaned = cleaned.replaceAll("(?i)[&\u00A7][0-9a-fk-or]", "");
+        String plain = PlainTextComponentSerializer.plainText().serialize(color(cleaned));
+        int w = 0;
+        for (int i = 0; i < plain.length(); i++) {
+            char c = plain.charAt(i);
+            w += switch (c) {
+                case 'i', '!', '.', ',', ':', ';', '|' -> 2;
+                case '\'', 'l', '`' -> 3;
+                case 'I', 't', ' ', '[', ']' -> 4;
+                case '"', '*', '(', ')', '{', '}', '<', '>', 'f', 'k' -> 5;
+                default -> 6;
+            };
+        }
+        return w;
     }
 
     private static Component color(String raw) {

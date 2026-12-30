@@ -234,7 +234,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
         if (configFile.exists()) return;
         YamlConfiguration def = new YamlConfiguration();
         def.set("enabled", true);
-        def.set("trigger-hours", 13.0);
+        def.set("trigger-hours", 24.0);
         def.set("catchup-window-minutes", 60);
         def.set("check-interval-seconds", 60);
         def.set("skip-alt-accounts", false);
@@ -245,7 +245,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
         def.set("dialog.title", "<bold><gradient:#48AB76:#7DB597>✦ New Player Survey ✦</gradient></bold>");
         def.set("dialog.welcome-icon", "TRIPWIRE_HOOK");
         def.set("dialog.welcome-banner",
-                "&fThanks for spending &#7db597&l13 hours &fon &#48ab76&lEvergreen&f!\n"
+                "&fThanks for spending &#7db597&l1 day &fon &#48ab76&lEvergreen&f!\n"
                         + "&fFinish 4 quick questions for &#48ab76&l1 Evergreen Key &f& &#F06CB5&l1 Tag Key&f!");
         def.set("dialog.next-button", "&#55FF99&lNext »");
         def.set("dialog.back-button", "&f« Back");
@@ -355,7 +355,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
     private void loadConfig() {
         this.config = YamlConfiguration.loadConfiguration(configFile);
         this.enabled = config.getBoolean("enabled", true);
-        double hours = config.getDouble("trigger-hours", 13.0);
+        double hours = config.getDouble("trigger-hours", 24.0);
         this.triggerMinutes = Math.max(1, (int) Math.round(hours * 60.0));
         this.catchupWindowMinutes = Math.max(0, config.getInt("catchup-window-minutes", 60));
         this.checkIntervalSeconds = Math.max(15, config.getInt("check-interval-seconds", 60));
