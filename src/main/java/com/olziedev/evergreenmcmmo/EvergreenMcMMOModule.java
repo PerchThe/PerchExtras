@@ -16,9 +16,26 @@ import com.gmail.nossr50.util.random.ProbabilityUtil;
 import com.gmail.nossr50.util.skills.CombatUtils;
 import com.gmail.nossr50.util.skills.RankUtils;
 import com.gmail.nossr50.util.skills.SkillUtils;
+import com.olziedev.mcmmotoggles.McMMOTogglesModule;
+import com.olziedev.playereffects.PlayerEffectsModule;
 import com.olziedev.spotextras.api.SpotPlugin;
+import io.papermc.paper.dialog.Dialog;
+import io.papermc.paper.registry.data.dialog.ActionButton;
+import io.papermc.paper.registry.data.dialog.DialogBase;
+import io.papermc.paper.registry.data.dialog.action.DialogAction;
+import io.papermc.paper.registry.data.dialog.body.DialogBody;
+import io.papermc.paper.registry.data.dialog.type.DialogType;
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickCallback;
+import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.Sound;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -26,18 +43,25 @@ import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.scheduler.BukkitTask;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.File;
 import java.text.DecimalFormat;
 import java.text.NumberFormat;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
 /**
  * Evergreen's native mcMMO GUI backend & PlaceholderAPI expansion (%evergreenmcmmo_*%).
@@ -48,6 +72,19 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
 
     private static final DecimalFormat PCT_FMT = new DecimalFormat("0.##");
     private static final DecimalFormat ONE_DEC = new DecimalFormat("0.#");
+    private static final Pattern HEX_AMP_PATTERN = Pattern.compile("&#([0-9a-fA-F]{6})");
+    private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.builder()
+            .character('&')
+            .hexColors()
+            .build();
+    private static final MiniMessage MINI = MiniMessage.miniMessage();
+
+    private static final List<String> FISHING_RARITIES = List.of(
+            "COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC"
+    );
+
+    private record ExcavationDrop(String itemName, int amount, int xp, double chance, int reqLevel, List<String> blocks) {}
+    private record FishingDrop(String itemName, int amount, int xp, String rarity) {}
 
     private static final List<String> LEADERBOARD_ORDER = List.of(
             "overall",
@@ -132,6 +169,27 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
         if (parts.length == 0) return;
 
         String cmd = parts[0];
+        if (cmd.equals("/mcmmotoggle")) {
+            event.setCancelled(true);
+            Player player = event.getPlayer();
+            if (parts.length < 2) return;
+            McMMOTogglesModule toggles = McMMOTogglesModule.getInstance();
+            McMMOTogglesModule.AbilityPref pref = McMMOTogglesModule.parsePref(parts[1]);
+            if (toggles == null || pref == null) return;
+            boolean next = toggles.toggle(player, pref);
+            if (PlayerEffectsModule.isSoundEnabled(player, PlayerEffectsModule.SoundPref.MENU)) {
+                player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.2f, next ? 1.35f : 1.05f);
+            }
+            player.sendActionBar(color("&8» &#48ab76" + pref.label + " &fis now " + (next ? "&aEnabled" : "&cDisabled") + "&f."));
+            if (parts.length >= 3) {
+                String retSkill = normalizeSkillMenuKey(parts[2]);
+                if (retSkill != null) {
+                    openDm(player, "skills_" + retSkill);
+                }
+            }
+            return;
+        }
+
         if (!cmd.equals("/skills") && !cmd.equals("/mcmmogui") && !cmd.equals("/mgui") && !cmd.equals("/mmogui")) {
             return;
         }
@@ -149,6 +207,17 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
         }
 
         String sub = parts[1];
+        if (sub.equals("treasures") || sub.equals("treasure") || sub.equals("drops")) {
+            String target = parts.length >= 3 ? parts[2] : "excavation";
+            if (target.equals("fishing")) {
+                String rarity = parts.length >= 4 ? parts[3].toUpperCase(Locale.ROOT) : "COMMON";
+                openFishingTreasuresDialog(player, rarity, false);
+            } else {
+                openExcavationTreasuresDialog(player, false);
+            }
+            return;
+        }
+
         if (sub.equals("top") || sub.equals("leaderboard") || sub.equals("rank")) {
             String arg = parts.length >= 3 ? parts[2] : "overall";
             if (arg.equals("next")) {
@@ -379,6 +448,14 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
                     SubSkillType sst = parseSubSkill(params.substring(8));
                     if (sst == null) return "0";
                     return RankUtils.getRank(player, sst) + "/" + RankUtils.getHighestRank(sst);
+                }
+
+                // Synced mcMMO ability toggles (live from McMMOTogglesModule PDC)
+                if (params.startsWith("toggle_")) {
+                    McMMOTogglesModule toggles = McMMOTogglesModule.getInstance();
+                    McMMOTogglesModule.AbilityPref pref = McMMOTogglesModule.parsePref(params.substring(7));
+                    if (toggles == null || pref == null) return "&#48ab76✔ Enabled";
+                    return toggles.isEnabled(player, pref) ? "&#48ab76✔ Enabled" : "&c✖ Disabled";
                 }
 
                 // Live ability stat formulas: stat_<key>
@@ -708,5 +785,324 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
     private static String fmtSubSkillPct(McMMOPlayer mmo, SubSkillType subSkill) {
         double frac = ProbabilityUtil.chanceOfSuccessPercentage(mmo, subSkill, false);
         return PCT_FMT.format(Math.min(100.0, frac * 100.0)) + "%";
+    }
+
+    // -------------------------------------------------------------------------
+    // Excavation & Fishing Treasure Drop Preview Dialogs (live from mcMMO configs)
+    // -------------------------------------------------------------------------
+
+    public void openExcavationTreasuresDialog(Player player, boolean silent) {
+        int level = safeLevel(player, PrimarySkillType.EXCAVATION);
+        List<ExcavationDrop> drops = loadExcavationTreasures();
+
+        List<DialogBody> bodies = new ArrayList<>();
+        String headerLine = "&#48ab76Excavation &fTreasure Drops  &8•  &7Lv. &#7db597" + fmtInt(level);
+        int headerW = Math.min(350, Math.max(180, estimateTextWidth(headerLine) + 16));
+        bodies.add(DialogBody.item(makeGlowingIcon(Material.DIAMOND_SHOVEL))
+                .description(DialogBody.plainMessage(color(headerLine), headerW))
+                .showDecorations(false)
+                .showTooltip(false)
+                .width(20)
+                .height(20)
+                .build());
+
+        bodies.add(DialogBody.plainMessage(
+                color("&fTreasures found while digging with Excavation (&#48ab76✔ &f= unlocked at your level)."),
+                340
+        ));
+
+        if (drops.isEmpty()) {
+            bodies.add(DialogBody.plainMessage(color("&7No Excavation treasures configured in mcMMO/treasures.yml."), 320));
+        } else {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < drops.size(); i++) {
+                ExcavationDrop d = drops.get(i);
+                boolean unlocked = level >= d.reqLevel();
+                String status = unlocked ? "&#48ab76✔" : "&7✖";
+                String nameColor = unlocked ? "&f" : "&7";
+                String amtStr = d.amount() > 1 ? " &7x" + d.amount() : "";
+                String blockStr = formatBlockSummary(d.blocks());
+                sb.append(status).append(" ")
+                        .append(nameColor).append(d.itemName()).append(amtStr)
+                        .append(" &8• &#7db597").append(PCT_FMT.format(d.chance())).append("%")
+                        .append(" &8• &7Lv.").append(d.reqLevel())
+                        .append(" &8(").append(blockStr).append(")");
+                if (i + 1 < drops.size()) sb.append("\n");
+            }
+            bodies.add(DialogBody.plainMessage(color(sb.toString()), 350));
+        }
+
+        ClickCallback.Options opts = ClickCallback.Options.builder()
+                .uses(ClickCallback.UNLIMITED_USES)
+                .lifetime(Duration.ofMinutes(20))
+                .build();
+
+        List<ActionButton> buttons = new ArrayList<>();
+        buttons.add(ActionButton.builder(color("&8« &#7db597Back to Excavation"))
+                .tooltip(color("&#7db597Click here &fto return to the Excavation skill menu."))
+                .width(220)
+                .action(DialogAction.customClick((res, aud) -> {
+                    if (aud instanceof Player p) {
+                        Bukkit.getScheduler().runTask(this.plugin, () -> {
+                            p.closeDialog();
+                            openDm(p, "skills_excavation");
+                        });
+                    }
+                }, opts))
+                .build());
+
+        ActionButton closeBtn = ActionButton.builder(color("&cClose"))
+                .tooltip(color("&#7db597Click here &fto close."))
+                .width(120)
+                .action(DialogAction.customClick((res, aud) -> {
+                    if (aud instanceof Player p) {
+                        Bukkit.getScheduler().runTask(this.plugin, p::closeDialog);
+                    } else {
+                        aud.closeDialog();
+                    }
+                }, opts))
+                .build();
+
+        Dialog dialog = Dialog.create(b -> b.empty()
+                .base(DialogBase.builder(color("&8• &#48ab76Excavation Treasures &8•"))
+                        .canCloseWithEscape(true)
+                        .pause(false)
+                        .afterAction(DialogBase.DialogAfterAction.NONE)
+                        .body(bodies)
+                        .build())
+                .type(DialogType.multiAction(buttons, closeBtn, 1)));
+
+        if (!silent && PlayerEffectsModule.isSoundEnabled(player, PlayerEffectsModule.SoundPref.MENU)) {
+            player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.2f, 1.3f);
+        }
+        player.showDialog(dialog);
+    }
+
+    public void openFishingTreasuresDialog(Player player, String selectedRarity, boolean silent) {
+        String rarity = FISHING_RARITIES.contains(selectedRarity) ? selectedRarity : "COMMON";
+        int level = safeLevel(player, PrimarySkillType.FISHING);
+        McMMOPlayer mmo = UserManager.getPlayer(player);
+        int tier = (mmo != null) ? mmo.getFishingManager().getLootTier() : 1;
+
+        Map<String, List<FishingDrop>> byRarity = loadFishingTreasures();
+        List<FishingDrop> drops = byRarity.getOrDefault(rarity, Collections.emptyList());
+
+        List<DialogBody> bodies = new ArrayList<>();
+        String headerLine = "&#48ab76Fishing &fTreasures  &8•  &7Lv. &#7db597" + fmtInt(level) + " &8(Tier " + tier + ")";
+        int headerW = Math.min(350, Math.max(180, estimateTextWidth(headerLine) + 16));
+        bodies.add(DialogBody.item(makeGlowingIcon(Material.FISHING_ROD))
+                .description(DialogBody.plainMessage(color(headerLine), headerW))
+                .showDecorations(false)
+                .showTooltip(false)
+                .width(20)
+                .height(20)
+                .build());
+
+        String rColor = rarityColor(rarity);
+        String rLabel = prettifyCategory(rarity);
+        bodies.add(DialogBody.plainMessage(
+                color("&fShowing " + rColor + rLabel + " &ffishing treasures (" + drops.size() + " items). Pick a rarity tier below."),
+                340
+        ));
+
+        if (drops.isEmpty()) {
+            bodies.add(DialogBody.plainMessage(color("&7No " + rLabel + " treasures configured."), 320));
+        } else {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < drops.size(); i++) {
+                FishingDrop d = drops.get(i);
+                String amtStr = d.amount() > 1 ? " &7x" + d.amount() : "";
+                sb.append("&8• ").append(rColor).append(d.itemName()).append(amtStr)
+                        .append(" &8(+#7db597".replace("#", "&#")).append(fmtInt(d.xp())).append(" XP&8)");
+                if (i + 1 < drops.size()) sb.append("\n");
+            }
+            bodies.add(DialogBody.plainMessage(color(sb.toString()), 340));
+        }
+
+        ClickCallback.Options opts = ClickCallback.Options.builder()
+                .uses(ClickCallback.UNLIMITED_USES)
+                .lifetime(Duration.ofMinutes(20))
+                .build();
+
+        List<ActionButton> buttons = new ArrayList<>();
+        for (String r : FISHING_RARITIES) {
+            int count = byRarity.getOrDefault(r, Collections.emptyList()).size();
+            boolean active = r.equals(rarity);
+            String rc = rarityColor(r);
+            String lbl = active ? "&#48ab76✔ " + prettifyCategory(r) : rc + prettifyCategory(r) + " &7(" + count + ")";
+            buttons.add(ActionButton.builder(color(lbl))
+                    .tooltip(color(rc + prettifyCategory(r) + " Treasures\n&7" + count + " configured drops\n\n&#7db597Click here &fto view."))
+                    .width(102)
+                    .action(DialogAction.customClick((res, aud) -> {
+                        if (aud instanceof Player p) {
+                            Bukkit.getScheduler().runTask(this.plugin, () -> {
+                                if (PlayerEffectsModule.isSoundEnabled(p, PlayerEffectsModule.SoundPref.MENU)) {
+                                    p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.2f, 1.35f);
+                                }
+                                openFishingTreasuresDialog(p, r, true);
+                            });
+                        }
+                    }, opts))
+                    .build());
+        }
+
+        buttons.add(ActionButton.builder(color("&8« &#7db597Back to Fishing"))
+                .tooltip(color("&#7db597Click here &fto return to the Fishing skill menu."))
+                .width(102)
+                .action(DialogAction.customClick((res, aud) -> {
+                    if (aud instanceof Player p) {
+                        Bukkit.getScheduler().runTask(this.plugin, () -> {
+                            p.closeDialog();
+                            openDm(p, "skills_fishing");
+                        });
+                    }
+                }, opts))
+                .build());
+
+        ActionButton closeBtn = ActionButton.builder(color("&cClose"))
+                .tooltip(color("&#7db597Click here &fto close."))
+                .width(120)
+                .action(DialogAction.customClick((res, aud) -> {
+                    if (aud instanceof Player p) {
+                        Bukkit.getScheduler().runTask(this.plugin, p::closeDialog);
+                    } else {
+                        aud.closeDialog();
+                    }
+                }, opts))
+                .build();
+
+        Dialog dialog = Dialog.create(b -> b.empty()
+                .base(DialogBase.builder(color("&8• &#48ab76Fishing Treasures &8•"))
+                        .canCloseWithEscape(true)
+                        .pause(false)
+                        .afterAction(DialogBase.DialogAfterAction.NONE)
+                        .body(bodies)
+                        .build())
+                .type(DialogType.multiAction(buttons, closeBtn, 3)));
+
+        if (!silent && PlayerEffectsModule.isSoundEnabled(player, PlayerEffectsModule.SoundPref.MENU)) {
+            player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.2f, 1.3f);
+        }
+        player.showDialog(dialog);
+    }
+
+    private List<ExcavationDrop> loadExcavationTreasures() {
+        List<ExcavationDrop> out = new ArrayList<>();
+        try {
+            File f = new File(this.plugin.getDataFolder().getParentFile(), "mcMMO/treasures.yml");
+            if (!f.exists()) return out;
+            YamlConfiguration yml = YamlConfiguration.loadConfiguration(f);
+            ConfigurationSection sec = yml.getConfigurationSection("Excavation");
+            if (sec == null) return out;
+            boolean retro = mcMMO.isRetroModeEnabled();
+            for (String key : sec.getKeys(false)) {
+                ConfigurationSection item = sec.getConfigurationSection(key);
+                if (item == null) continue;
+                int amt = item.getInt("Amount", 1);
+                int xp = item.getInt("XP", 0);
+                double chance = item.getDouble("Drop_Chance", 0.0);
+                int req = retro
+                        ? item.getInt("Level_Requirement.Retro_Mode", item.getInt("Level_Requirement.Standard_Mode", 0) * 10)
+                        : item.getInt("Level_Requirement.Standard_Mode", 0);
+                List<String> blocks = item.getStringList("Drops_From");
+                out.add(new ExcavationDrop(prettyMatName(key), amt, xp, chance, req, blocks));
+            }
+            out.sort(Comparator.comparingInt(ExcavationDrop::reqLevel).thenComparing(ExcavationDrop::itemName));
+        } catch (Throwable ignored) {}
+        return out;
+    }
+
+    private Map<String, List<FishingDrop>> loadFishingTreasures() {
+        Map<String, List<FishingDrop>> map = new LinkedHashMap<>();
+        for (String r : FISHING_RARITIES) map.put(r, new ArrayList<>());
+        try {
+            File f = new File(this.plugin.getDataFolder().getParentFile(), "mcMMO/fishing_treasures.yml");
+            if (!f.exists()) return map;
+            YamlConfiguration yml = YamlConfiguration.loadConfiguration(f);
+            ConfigurationSection sec = yml.getConfigurationSection("Fishing");
+            if (sec == null) return map;
+            for (String key : sec.getKeys(false)) {
+                ConfigurationSection item = sec.getConfigurationSection(key);
+                if (item == null) continue;
+                int amt = item.getInt("Amount", 1);
+                int xp = item.getInt("XP", 0);
+                String rar = item.getString("Rarity", "COMMON").toUpperCase(Locale.ROOT);
+                map.computeIfAbsent(rar, k -> new ArrayList<>())
+                        .add(new FishingDrop(prettyMatName(key), amt, xp, rar));
+            }
+        } catch (Throwable ignored) {}
+        return map;
+    }
+
+    private static String formatBlockSummary(List<String> blocks) {
+        if (blocks == null || blocks.isEmpty()) return "Any";
+        if (blocks.size() >= 8) return "Most diggable blocks";
+        List<String> clean = new ArrayList<>();
+        for (int i = 0; i < Math.min(3, blocks.size()); i++) {
+            clean.add(prettyMatName(blocks.get(i)));
+        }
+        String joined = String.join(", ", clean);
+        return blocks.size() > 3 ? joined + " +" + (blocks.size() - 3) : joined;
+    }
+
+    private static String prettyMatName(String raw) {
+        if (raw == null || raw.isBlank()) return "Unknown";
+        String[] parts = raw.trim().toLowerCase(Locale.ROOT).split("_");
+        StringBuilder sb = new StringBuilder();
+        for (String p : parts) {
+            if (p.isEmpty()) continue;
+            if (!sb.isEmpty()) sb.append(' ');
+            sb.append(Character.toUpperCase(p.charAt(0))).append(p.substring(1));
+        }
+        return sb.toString();
+    }
+
+    private static String rarityColor(String rarity) {
+        return switch (rarity) {
+            case "COMMON" -> "&f";
+            case "UNCOMMON" -> "&#7db597";
+            case "RARE" -> "&b";
+            case "EPIC" -> "&d";
+            case "LEGENDARY" -> "&6";
+            case "MYTHIC" -> "&c";
+            default -> "&f";
+        };
+    }
+
+    private static ItemStack makeGlowingIcon(Material mat) {
+        ItemStack stack = new ItemStack(mat);
+        ItemMeta meta = stack.getItemMeta();
+        if (meta != null) {
+            meta.setEnchantmentGlintOverride(true);
+            stack.setItemMeta(meta);
+        }
+        return stack;
+    }
+
+    private static int estimateTextWidth(String raw) {
+        if (raw == null || raw.isEmpty()) return 0;
+        String cleaned = HEX_AMP_PATTERN.matcher(raw).replaceAll("");
+        cleaned = cleaned.replaceAll("(?i)[&\u00A7][0-9a-fk-or]", "");
+        String plain = PlainTextComponentSerializer.plainText().serialize(color(cleaned));
+        int w = 0;
+        for (int i = 0; i < plain.length(); i++) {
+            char c = plain.charAt(i);
+            w += switch (c) {
+                case 'i', '!', '.', ',', ':', ';', '|' -> 2;
+                case '\'', 'l', '`' -> 3;
+                case 'I', 't', ' ', '[', ']' -> 4;
+                case '"', '*', '(', ')', '{', '}', '<', '>', 'f', 'k' -> 5;
+                default -> 6;
+            };
+        }
+        return w;
+    }
+
+    private static Component color(String raw) {
+        if (raw == null || raw.isEmpty()) return Component.empty();
+        if (raw.contains("<") && raw.contains(">") && !raw.contains("&")) {
+            return MINI.deserialize(raw);
+        }
+        return LEGACY.deserialize(raw);
     }
 }

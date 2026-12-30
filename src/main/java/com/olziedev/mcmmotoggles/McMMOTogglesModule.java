@@ -129,6 +129,21 @@ public class McMMOTogglesModule extends SpotPlugin implements Listener {
         return val == null || val == (byte) 1;
     }
 
+    public boolean toggle(Player player, AbilityPref pref) {
+        boolean next = !isEnabled(player, pref);
+        setEnabled(player, pref, next);
+        return next;
+    }
+
+    public static AbilityPref parsePref(String name) {
+        if (name == null || name.isBlank()) return null;
+        try {
+            return AbilityPref.valueOf(name.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
     private void setEnabled(Player player, AbilityPref pref, boolean enabled) {
         player.getPersistentDataContainer().set(
                 new NamespacedKey("evergreen", pref.keyName),
