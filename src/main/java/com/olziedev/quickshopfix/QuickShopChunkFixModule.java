@@ -18,7 +18,6 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -26,21 +25,22 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Eliminates QuickShop-Hikari's PacketEvents CHUNK_DATA GC storm at high view distances.
  *
- * In QuickShop-Hikari 6.3.x with `display-protocol: packetevents`, PacketFactoryv1_21$1
- * constructs `new WrapperPlayServerChunkData(event)` on every outgoing CHUNK_DATA packet
- * (deserializing all 24 chunk sections, palettes, bit-storages, heightmaps, and block entities
- * into heap garbage) ONLY to read chunkX and chunkZ.
+ * In QuickShop-Hikari 6.3.x with `display-protocol: packetevents`:
+ * 1. `PacketFactoryv1_21$1.onPacketSend` constructs `new WrapperPlayServerChunkData(event)` on
+ *    every outgoing CHUNK_DATA packet (deserializing all 24 chunk sections, palettes, bit-storages,
+ *    heightmaps, and block entities into heap garbage) ONLY to read chunkX and chunkZ.
+ * 2. `PacketFactoryv1_21.registerSendChunk()` drops the returned `PacketListenerCommon` without
+ *    storing it in `chunkSendingPacketAdapter`, so QuickShop's own `unregisterSendChunk()` is a no-op.
  *
- * This module cleanly calls QuickShop's own `packetFactory.unregisterSendChunk()` and handles
- * shop display spawning via Paper's native zero-allocation `PlayerChunkLoadEvent`, restoring
- * QuickShop's original listener cleanly if PerchExtras is unloaded.
+ * This module locates and cleanly unregisters QuickShop's `PacketFactoryv1_21$1` / `v1_20$1`
+ * listener(s) through PacketEvents' own `EventManager.unregisterListener(...)`, then handles
+ * virtual shop display spawning via Paper's native zero-allocation `PlayerChunkLoadEvent`.
  */
 public class QuickShopChunkFixModule extends SpotPlugin implements Listener {
 
     private volatile boolean hooked = false;
     private Object packetFactoryRef;
     private Method registerSendChunkMethod;
-    private Method unregisterSendChunkMethod;
 
     // Cached reflection handles (zero lookup cost per chunk)
     private ConcurrentHashMap<Object, ConcurrentHashMap<Integer, Object>> chunksMappingRef;
@@ -59,7 +59,6 @@ public class QuickShopChunkFixModule extends SpotPlugin implements Listener {
     @Override
     public void onEnable() {
         Bukkit.getPluginManager().registerEvents(this, this.plugin);
-        // Defer 1 tick so QuickShop-Hikari has definitely finished initializing VirtualDisplayItemManager
         Bukkit.getScheduler().runTask(this.plugin, this::tryHook);
     }
 
@@ -88,36 +87,37 @@ public class QuickShopChunkFixModule extends SpotPlugin implements Listener {
     private synchronized void tryHook() {
         if (hooked) return;
         Plugin qs = Bukkit.getPluginManager().getPlugin("QuickShop-Hikari");
-        if (qs == null || !qs.isEnabled()) return;
+        if (qs == null || !qs.isEnabled()) {
+            getLogger().info("QuickShop-Hikari not enabled; skipping.");
+            return;
+        }
 
         try {
             ClassLoader cl = qs.getClass().getClassLoader();
             Class<?> mgrClass = Class.forName("com.ghostchu.quickshop.shop.display.virtual.VirtualDisplayItemManager", false, cl);
-            Method instanceMethod = mgrClass.getMethod("instance");
-            Object mgr = instanceMethod.invoke(null);
-            if (mgr == null) return;
+            Object mgr = mgrClass.getMethod("instance").invoke(null);
+            if (mgr == null) {
+                getLogger().info("VirtualDisplayItemManager.instance() is null; skipping.");
+                return;
+            }
 
             Field factoryField = mgrClass.getDeclaredField("packetFactory");
             factoryField.setAccessible(true);
             Object factory = factoryField.get(mgr);
-            if (factory == null) return;
+            if (factory == null) {
+                getLogger().info("VirtualDisplayItemManager.packetFactory is null; skipping.");
+                return;
+            }
 
             String factoryName = factory.getClass().getName();
             if (!factoryName.startsWith("com.ghostchu.quickshop.shop.display.virtual.packet.packetevents.PacketFactory")) {
-                // Only hook the PacketEvents virtual display factory (do nothing for ProtocolLib or other modes)
+                getLogger().info("QuickShop factory is " + factoryName + " (not PacketEvents); skipping.");
                 return;
             }
 
-            Method getAdapter = factory.getClass().getMethod("getChunkSendingPacketAdapter");
-            if (getAdapter.invoke(factory) == null) {
-                return;
-            }
-
-            Method unreg = factory.getClass().getMethod("unregisterSendChunk");
+            // Prepare all reflection handles BEFORE unregistering anything
             Method reg = factory.getClass().getMethod("registerSendChunk");
-
-            Method chunksMappingMethod = mgrClass.getMethod("chunksMapping");
-            Object rawMap = chunksMappingMethod.invoke(mgr);
+            Object rawMap = mgrClass.getMethod("chunksMapping").invoke(mgr);
             if (!(rawMap instanceof ConcurrentHashMap<?, ?>)) return;
 
             Class<?> shopChunkClass = Class.forName("com.ghostchu.quickshop.shop.SimpleShopChunk", false, cl);
@@ -130,12 +130,20 @@ public class QuickShopChunkFixModule extends SpotPlugin implements Listener {
             Method sendDestroy = vdiClass.getMethod("sendDestroyPacket", Player.class);
             Method sendFake = vdiClass.getMethod("sendFakeItem", Player.class);
 
-            // All handles verified — now swap out QuickShop's heavy PacketEvents CHUNK_DATA listener
-            unreg.invoke(factory);
+            // Locate QuickShop's CHUNK_DATA listener(s) inside PacketEvents EventManager
+            Class<?> peHandlerClass = Class.forName("com.ghostchu.quickshop.shop.display.virtual.packet.PacketEventsHandler", false, cl);
+            Object peHandler = peHandlerClass.getMethod("instance").invoke(null);
+            Object peApi = peHandlerClass.getMethod("internal").invoke(peHandler);
+            Object eventManager = peApi.getClass().getMethod("getEventManager").invoke(peApi);
+
+            int removed = unregisterQuickShopChunkListeners(eventManager);
+            if (removed == 0) {
+                getLogger().info("No QuickShop PacketEvents CHUNK_DATA listener found in EventManager; skipping.");
+                return;
+            }
 
             this.packetFactoryRef = factory;
             this.registerSendChunkMethod = reg;
-            this.unregisterSendChunkMethod = unreg;
             this.chunksMappingRef = (ConcurrentHashMap<Object, ConcurrentHashMap<Integer, Object>>) rawMap;
             this.simpleShopChunkCtor = ctor;
             this.mIsSpawned = isSpawned;
@@ -145,11 +153,74 @@ public class QuickShopChunkFixModule extends SpotPlugin implements Listener {
             this.mSendFakeItem = sendFake;
             this.hooked = true;
 
-            getLogger().info("[QuickShopChunkFix] Replaced QuickShop-Hikari's PacketEvents CHUNK_DATA listener with zero-allocation Paper PlayerChunkLoadEvent.");
+            getLogger().info("Unregistered " + removed + " QuickShop-Hikari PacketEvents CHUNK_DATA listener(s); switched to zero-allocation Paper PlayerChunkLoadEvent.");
         } catch (Throwable t) {
-            getLogger().warn("[QuickShopChunkFix] Skipped hook (safe fallback to QuickShop default): " + t.getClass().getSimpleName() + ": " + t.getMessage());
+            getLogger().warn("Skipped hook (safe fallback to QuickShop default): " + t.getClass().getSimpleName() + ": " + t.getMessage());
             clearHandles();
         }
+    }
+
+    private int unregisterQuickShopChunkListeners(Object eventManager) throws Exception {
+        Class<?> emClass = eventManager.getClass();
+        Field serverListenersField = findField(emClass, "serverListeners");
+        if (serverListenersField == null) return 0;
+        serverListenersField.setAccessible(true);
+        Object container = serverListenersField.get(eventManager);
+        if (container == null) return 0;
+
+        Field listenersField = findField(container.getClass(), "listeners");
+        if (listenersField == null) return 0;
+        listenersField.setAccessible(true);
+        Object[] listeners = (Object[]) listenersField.get(container);
+        if (listeners == null) return 0;
+
+        Method unregMethod = null;
+        for (Method m : emClass.getMethods()) {
+            if (m.getName().equals("unregisterListener") && m.getParameterCount() == 1) {
+                unregMethod = m;
+                break;
+            }
+        }
+        if (unregMethod == null) return 0;
+
+        List<Object> targets = new ArrayList<>();
+        for (Object plc : listeners) {
+            if (plc == null) continue;
+            String targetClassName = unwrapListenerClassName(plc);
+            if (targetClassName.equals("com.ghostchu.quickshop.shop.display.virtual.packet.packetevents.PacketFactoryv1_21$1")
+                    || targetClassName.equals("com.ghostchu.quickshop.shop.display.virtual.packet.packetevents.PacketFactoryv1_20$1")) {
+                targets.add(plc);
+            }
+        }
+
+        int removed = 0;
+        for (Object plc : targets) {
+            unregMethod.invoke(eventManager, plc);
+            removed++;
+        }
+        return removed;
+    }
+
+    private static String unwrapListenerClassName(Object plc) {
+        String name = plc.getClass().getName();
+        if (name.equals("com.github.retrooper.packetevents.event.PacketListener$1")) {
+            try {
+                Field f = plc.getClass().getDeclaredField("this$0");
+                f.setAccessible(true);
+                Object inner = f.get(plc);
+                if (inner != null) return inner.getClass().getName();
+            } catch (Throwable ignored) {}
+        }
+        return name;
+    }
+
+    private static Field findField(Class<?> cls, String name) {
+        for (Class<?> c = cls; c != null; c = c.getSuperclass()) {
+            try {
+                return c.getDeclaredField(name);
+            } catch (NoSuchFieldException ignored) {}
+        }
+        return null;
     }
 
     private synchronized void restoreOriginalListener() {
@@ -158,7 +229,7 @@ public class QuickShopChunkFixModule extends SpotPlugin implements Listener {
         if (qs != null && qs.isEnabled() && packetFactoryRef != null && registerSendChunkMethod != null) {
             try {
                 registerSendChunkMethod.invoke(packetFactoryRef);
-                getLogger().info("[QuickShopChunkFix] Restored QuickShop-Hikari's original CHUNK_DATA listener.");
+                getLogger().info("Restored QuickShop-Hikari's original CHUNK_DATA listener.");
             } catch (Throwable ignored) {}
         }
     }
@@ -167,7 +238,6 @@ public class QuickShopChunkFixModule extends SpotPlugin implements Listener {
         hooked = false;
         packetFactoryRef = null;
         registerSendChunkMethod = null;
-        unregisterSendChunkMethod = null;
         chunksMappingRef = null;
         simpleShopChunkCtor = null;
         mIsSpawned = null;
