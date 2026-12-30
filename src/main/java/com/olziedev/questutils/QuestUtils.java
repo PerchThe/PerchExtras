@@ -25,6 +25,10 @@ public class QuestUtils extends SpotPlugin {
 
     @Override
     public void onDisable() {
-        // Quests manages BukkitTaskType listeners across reloads and shutdowns.
+        try {
+            QuestUtilsRegistrar.unregisterAll(this);
+        } catch (Throwable ex) {
+            this.getLogger().warn("Failed cleaning up QuestUtils listeners on disable: " + ex.getMessage());
+        }
     }
 }
