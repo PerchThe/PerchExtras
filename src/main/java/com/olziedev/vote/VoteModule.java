@@ -1,0 +1,647 @@
+package com.olziedev.vote;
+
+import com.olziedev.spotextras.api.SpotPlugin;
+import io.papermc.paper.dialog.Dialog;
+import io.papermc.paper.registry.data.dialog.ActionButton;
+import io.papermc.paper.registry.data.dialog.DialogBase;
+import io.papermc.paper.registry.data.dialog.action.DialogAction;
+import io.papermc.paper.registry.data.dialog.body.DialogBody;
+import io.papermc.paper.registry.data.dialog.type.DialogType;
+import me.clip.placeholderapi.PlaceholderAPI;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import net.luckperms.api.LuckPerms;
+import net.luckperms.api.LuckPermsProvider;
+import net.luckperms.api.event.EventSubscription;
+import net.luckperms.api.event.node.NodeAddEvent;
+import net.luckperms.api.event.node.NodeRemoveEvent;
+import net.luckperms.api.model.user.User;
+import net.luckperms.api.node.Node;
+import net.luckperms.api.node.NodeType;
+import net.luckperms.api.node.types.PermissionNode;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.Sound;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
+import org.bukkit.event.Event;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.plugin.EventExecutor;
+
+import java.io.File;
+import java.io.IOException;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Replaces the old DeluxeMenus /vote chest GUI with a Paper 26.3 Dialog API menu
+ * that opens voting links directly and syncs live per-site cooldowns to evergreen.you/vote.
+ */
+public class VoteModule extends SpotPlugin implements Listener {
+
+    private static final String ADMIN_PERM = "perchextras.vote.admin";
+    private static final String FALLBACK_ADMIN_PERM = "perchextras.survey.admin";
+
+    private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.builder()
+            .character('&')
+            .hexColors()
+            .build();
+    private static final MiniMessage MINI = MiniMessage.miniMessage();
+
+    private File configFile;
+    private YamlConfiguration config;
+    private HttpClient httpClient;
+
+    private final List<EventSubscription<?>> lpSubscriptions = new ArrayList<>();
+    private final Listener votifierDummyListener = new Listener() {};
+
+    private boolean enabled;
+    private String syncUrl;
+    private String syncSecret;
+    private String webChecklistUrl;
+    private String dialogTitle;
+    private List<VoteSite> sites = new ArrayList<>();
+
+    private record VoteSite(
+            String id,
+            String name,
+            String permission,
+            String serviceName,
+            String url,
+            String resetNote,
+            int resetUtcHour
+    ) {}
+
+    @Override
+    public String getName() {
+        return "Vote";
+    }
+
+    @Override
+    public void onEnable() {
+        File folder = getDataFolder();
+        if (!folder.exists()) {
+            folder.mkdirs();
+        }
+        this.configFile = new File(folder, "config.yml");
+        this.httpClient = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(3))
+                .build();
+
+        ensureDefaultConfig();
+        loadConfig();
+
+        Bukkit.getPluginManager().registerEvents(this, plugin);
+        hookLuckPermsEvents();
+        hookVotifierEvent();
+
+        // Batch-sync currently online players shortly after startup/reload
+        Bukkit.getScheduler().runTaskLater(plugin, this::syncAllOnlinePlayers, 40L);
+
+        getLogger().info("Vote module enabled (" + sites.size() + " sites, web sync=" + (!syncUrl.isEmpty() && !syncSecret.isEmpty()) + ").");
+    }
+
+    @Override
+    public void onDisable() {
+        HandlerList.unregisterAll(this);
+        HandlerList.unregisterAll(votifierDummyListener);
+        for (EventSubscription<?> sub : lpSubscriptions) {
+            try {
+                sub.close();
+            } catch (Throwable ignored) {}
+        }
+        lpSubscriptions.clear();
+    }
+
+    // -------------------------------------------------------------------------
+    // Configuration
+    // -------------------------------------------------------------------------
+
+    private void ensureDefaultConfig() {
+        if (configFile.exists()) return;
+        YamlConfiguration def = new YamlConfiguration();
+        def.set("enabled", true);
+        def.set("web.sync-url", "https://evergreen.you/api/vote-sync");
+        def.set("web.sync-secret", "");
+        def.set("web.checklist-url", "https://evergreen.you/vote/?player=%player%");
+        def.set("dialog.title", "<bold><gradient:#48AB76:#7DB597>✦ Vote for Evergreen ✦</gradient></bold>");
+
+        List<Map<String, Object>> defaultSites = new ArrayList<>();
+        defaultSites.add(siteMap("msl", "Minecraft Server List", "voted.msl", "MCSL",
+                "https://minecraft-server-list.com/server/496140/vote/?ref=evergreen.you",
+                "Resets daily at 23:00 UTC", 23));
+        defaultSites.add(siteMap("pmc", "Planet Minecraft", "voted.pmc", "PlanetMinecraft.com",
+                "https://www.planetminecraft.com/server/the-perch/vote/?ref=evergreen.you",
+                "Resets daily at 04:00 UTC", 4));
+        defaultSites.add(siteMap("buzz", "Minecraft Buzz", "voted.buzz", "Minecraft.Buzz",
+                "https://minecraft.buzz/vote/12946?ref=evergreen.you",
+                "Resets daily at 04:00 UTC", 4));
+        defaultSites.add(siteMap("ms", "Minecraft Servers", "voted.ms", "MinecraftServers.org",
+                "https://minecraftservers.org/vote/670400?ref=evergreen.you",
+                "Resets daily at 00:00 UTC", 0));
+        defaultSites.add(siteMap("mp", "Minecraft MP", "voted.mp", "Minecraft-MP.com",
+                "https://minecraft-mp.com/server/339299/vote/?ref=evergreen.you",
+                "Resets daily at 04:00 UTC", 4));
+        def.set("sites", defaultSites);
+
+        try {
+            def.save(configFile);
+        } catch (IOException ex) {
+            getLogger().error("Failed saving default Vote config.yml", ex);
+        }
+    }
+
+    private static Map<String, Object> siteMap(String id, String name, String perm, String service,
+                                               String url, String resetNote, int resetUtcHour) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", id);
+        m.put("name", name);
+        m.put("permission", perm);
+        m.put("service", service);
+        m.put("url", url);
+        m.put("reset-note", resetNote);
+        m.put("reset-utc-hour", resetUtcHour);
+        return m;
+    }
+
+    private void loadConfig() {
+        this.config = YamlConfiguration.loadConfiguration(configFile);
+        this.enabled = config.getBoolean("enabled", true);
+        this.syncUrl = config.getString("web.sync-url", "https://evergreen.you/api/vote-sync").trim();
+        this.syncSecret = config.getString("web.sync-secret", "").trim();
+        this.webChecklistUrl = config.getString("web.checklist-url", "https://evergreen.you/vote/?player=%player%").trim();
+        this.dialogTitle = config.getString("dialog.title", "<bold><gradient:#48AB76:#7DB597>✦ Vote for Evergreen ✦</gradient></bold>");
+
+        List<VoteSite> loaded = new ArrayList<>();
+        for (Map<?, ?> raw : config.getMapList("sites")) {
+            String id = str(raw.get("id"), "").trim().toLowerCase(Locale.ROOT);
+            if (id.isEmpty()) continue;
+            loaded.add(new VoteSite(
+                    id,
+                    str(raw.get("name"), id),
+                    str(raw.get("permission"), "voted." + id).toLowerCase(Locale.ROOT),
+                    str(raw.get("service"), ""),
+                    str(raw.get("url"), ""),
+                    str(raw.get("reset-note"), "Resets daily"),
+                    intVal(raw.get("reset-utc-hour"), 0)
+            ));
+        }
+        this.sites = loaded;
+    }
+
+    // -------------------------------------------------------------------------
+    // Command Handling (/vote, /votelinks) & Join Sync
+    // -------------------------------------------------------------------------
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onCommandPreprocess(PlayerCommandPreprocessEvent event) {
+        if (!enabled) return;
+        String raw = event.getMessage().trim();
+        String lower = raw.toLowerCase(Locale.ROOT);
+
+        if (lower.equals("/vote") || lower.equals("/votelinks")) {
+            event.setCancelled(true);
+            openVoteDialog(event.getPlayer());
+            return;
+        }
+
+        if (lower.startsWith("/vote ")) {
+            String arg = lower.substring(6).trim();
+            Player player = event.getPlayer();
+            if (arg.equals("reload") && hasAdminPerm(player)) {
+                event.setCancelled(true);
+                loadConfig();
+                syncAllOnlinePlayers();
+                player.sendMessage(color("&8» &#48ab76Reloaded Vote config & synced online players to the website."));
+            } else if (arg.equals("sync") && hasAdminPerm(player)) {
+                event.setCancelled(true);
+                syncAllOnlinePlayers();
+                player.sendMessage(color("&8» &#48ab76Synced all online players' vote statuses to evergreen.you/vote."));
+            }
+        }
+    }
+
+    private boolean hasAdminPerm(Player p) {
+        return p.hasPermission(ADMIN_PERM) || p.hasPermission(FALLBACK_ADMIN_PERM) || p.isOp();
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        if (!enabled) return;
+        Player player = event.getPlayer();
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (player.isOnline()) {
+                syncPlayerAsync(player);
+            }
+        }, 60L);
+    }
+
+    // -------------------------------------------------------------------------
+    // Paper 26.3 Direct-Link Vote Dialog
+    // -------------------------------------------------------------------------
+
+    public void openVoteDialog(Player player) {
+        Map<String, Long> expiries = readPlayerSiteExpiries(player.getUniqueId());
+        long now = System.currentTimeMillis();
+        int votedCount = 0;
+        for (VoteSite site : sites) {
+            if (expiries.getOrDefault(site.id(), 0L) > now) {
+                votedCount++;
+            }
+        }
+        int totalVotes = readTotalVotes(player);
+
+        // Push fresh status to evergreen.you right as they open /vote
+        syncPlayerPayloadAsync(player.getName(), player.getUniqueId(), totalVotes, expiries);
+
+        List<DialogBody> bodies = new ArrayList<>();
+
+        // Progress dots + summary
+        StringBuilder dots = new StringBuilder();
+        for (int i = 0; i < sites.size(); i++) {
+            if (i > 0) dots.append(" ");
+            boolean done = expiries.getOrDefault(sites.get(i).id(), 0L) > now;
+            dots.append(done ? "&#48ab76✔" : "&7○");
+        }
+        String countText = (votedCount == sites.size() && !sites.isEmpty())
+                ? "&#55FF99&lAll " + votedCount + "/" + sites.size() + " Voted Today!"
+                : "&#7db597" + votedCount + " &7/ &f" + sites.size() + " Voted Today";
+        String summaryLine = dots + "   &8•   " + countText
+                + (totalVotes > 0 ? "   &8•   &7Total: &#7db597" + totalVotes : "");
+
+        bodies.add(DialogBody.item(makeGlowingIcon(Material.TRIPWIRE_HOOK))
+                .description(DialogBody.plainMessage(color(summaryLine), 300))
+                .showDecorations(false)
+                .showTooltip(false)
+                .width(20)
+                .height(20)
+                .build());
+
+        bodies.add(DialogBody.plainMessage(
+                color("&fClick any site below to open its voting page directly, or use the live web checklist!"),
+                320
+        ));
+        bodies.add(DialogBody.plainMessage(
+                color("&#48AB76⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯"),
+                320
+        ));
+
+        List<ActionButton> buttons = new ArrayList<>();
+
+        // Featured button: Live Web Checklist with player's IGN pre-filled
+        if (!webChecklistUrl.isEmpty()) {
+            String encodedName = URLEncoder.encode(player.getName(), StandardCharsets.UTF_8);
+            String fullWebUrl = webChecklistUrl.replace("%player%", encodedName);
+            buttons.add(ActionButton.builder(color("&#55FF99&l★ Open Live Checklist (evergreen.you/vote)"))
+                    .tooltip(color("&fOpens your live auto-updating vote checklist in your browser!\n&7Shows every site's countdown & updates automatically as you vote."))
+                    .width(290)
+                    .action(DialogAction.staticAction(ClickEvent.openUrl(fullWebUrl)))
+                    .build());
+        }
+
+        // Direct buttons for all 5 vote sites
+        for (int i = 0; i < sites.size(); i++) {
+            VoteSite site = sites.get(i);
+            long exp = expiries.getOrDefault(site.id(), 0L);
+            boolean voted = exp > now;
+
+            Component label;
+            Component tooltip;
+            if (voted) {
+                String rem = formatDuration(exp - now);
+                label = color("&#48ab76✔ &7" + (i + 1) + ". " + site.name() + "  &8(" + rem + ")");
+                tooltip = color("&aYou already voted on " + site.name() + "!\n&fVote again in &#7db597" + rem + "\n&8Click to open site anyway.");
+            } else {
+                label = color("&#7db597" + (i + 1) + ". &f" + site.name() + "  &#55FF99&l[Vote »]");
+                tooltip = color("&fClick to open &a" + site.name() + " &fdirectly in your browser!\n&7" + site.resetNote());
+            }
+
+            buttons.add(ActionButton.builder(label)
+                    .tooltip(tooltip)
+                    .width(290)
+                    .action(DialogAction.staticAction(ClickEvent.openUrl(site.url())))
+                    .build());
+        }
+
+        ActionButton closeBtn = ActionButton.builder(color("&7Close"))
+                .width(120)
+                .build();
+
+        Dialog dialog = Dialog.create(builder -> builder.empty()
+                .base(DialogBase.builder(color(dialogTitle))
+                        .canCloseWithEscape(true)
+                        .pause(false)
+                        .afterAction(DialogBase.DialogAfterAction.NONE)
+                        .body(bodies)
+                        .build())
+                .type(DialogType.multiAction(buttons, closeBtn, 1)));
+
+        player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.45f, 1.2f);
+        player.showDialog(dialog);
+    }
+
+    // -------------------------------------------------------------------------
+    // Live LuckPerms & NuVotifier Hooks -> Push to evergreen.you/api/vote-sync
+    // -------------------------------------------------------------------------
+
+    private void hookLuckPermsEvents() {
+        if (!Bukkit.getPluginManager().isPluginEnabled("LuckPerms")) return;
+        try {
+            LuckPerms lp = LuckPermsProvider.get();
+            lpSubscriptions.add(lp.getEventBus().subscribe(plugin, NodeAddEvent.class, e -> {
+                if (e.isUser() && isTrackedVoteNode(e.getNode())) {
+                    User u = (User) e.getTarget();
+                    syncLuckPermsUserAsync(u);
+                }
+            }));
+            lpSubscriptions.add(lp.getEventBus().subscribe(plugin, NodeRemoveEvent.class, e -> {
+                if (e.isUser() && isTrackedVoteNode(e.getNode())) {
+                    User u = (User) e.getTarget();
+                    syncLuckPermsUserAsync(u);
+                }
+            }));
+        } catch (Throwable t) {
+            getLogger().warn("[Vote] Could not subscribe to LuckPerms events: " + t.getMessage());
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private void hookVotifierEvent() {
+        try {
+            Class<? extends Event> votifierClass = (Class<? extends Event>) Class.forName("com.vexsoftware.votifier.model.VotifierEvent");
+            EventExecutor executor = (listener, event) -> {
+                if (!votifierClass.isInstance(event)) return;
+                try {
+                    Object vote = votifierClass.getMethod("getVote").invoke(event);
+                    if (vote == null) return;
+                    String username = String.valueOf(vote.getClass().getMethod("getUsername").invoke(vote)).trim();
+                    String service = String.valueOf(vote.getClass().getMethod("getServiceName").invoke(vote)).trim();
+                    if (username.isEmpty() || service.isEmpty()) return;
+
+                    VoteSite matched = matchSiteByService(service);
+                    if (matched == null) return;
+
+                    // Compute immediate reset timestamp so even offline queued votes update the website live!
+                    long nextResetMs = computeNextUtcResetMillis(matched.resetUtcHour());
+                    Player online = Bukkit.getPlayerExact(username);
+                    if (online != null) {
+                        // Delay 1s so SuperbVote's hasvotedservice LP permission applies first, then sync full state
+                        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                            if (online.isOnline()) {
+                                Map<String, Long> map = readPlayerSiteExpiries(online.getUniqueId());
+                                if (map.getOrDefault(matched.id(), 0L) <= System.currentTimeMillis()) {
+                                    map.put(matched.id(), nextResetMs);
+                                }
+                                syncPlayerPayloadAsync(online.getName(), online.getUniqueId(), readTotalVotes(online), map);
+                            }
+                        }, 20L);
+                    } else {
+                        Map<String, Long> partial = new LinkedHashMap<>();
+                        partial.put(matched.id(), nextResetMs);
+                        syncPlayerPayloadAsync(username, null, -1, partial);
+                    }
+                } catch (Throwable ignored) {}
+            };
+            Bukkit.getPluginManager().registerEvent(votifierClass, votifierDummyListener, EventPriority.MONITOR, executor, plugin, true);
+        } catch (ClassNotFoundException ignored) {
+            // NuVotifier not present
+        } catch (Throwable t) {
+            getLogger().warn("[Vote] Could not hook VotifierEvent: " + t.getMessage());
+        }
+    }
+
+    private boolean isTrackedVoteNode(Node node) {
+        if (node == null) return false;
+        String key = node.getKey().toLowerCase(Locale.ROOT);
+        for (VoteSite s : sites) {
+            if (key.equals(s.permission())) return true;
+        }
+        return false;
+    }
+
+    private VoteSite matchSiteByService(String serviceName) {
+        for (VoteSite s : sites) {
+            if (!s.serviceName().isEmpty() && s.serviceName().equalsIgnoreCase(serviceName)) {
+                return s;
+            }
+        }
+        return null;
+    }
+
+    private static long computeNextUtcResetMillis(int utcHour) {
+        ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
+        ZonedDateTime reset = now.withHour(Math.max(0, Math.min(23, utcHour)))
+                .withMinute(0).withSecond(0).withNano(0);
+        if (!reset.isAfter(now)) {
+            reset = reset.plusDays(1);
+        }
+        return reset.toInstant().toEpochMilli();
+    }
+
+    private Map<String, Long> readPlayerSiteExpiries(UUID uuid) {
+        Map<String, Long> result = new LinkedHashMap<>();
+        for (VoteSite s : sites) {
+            result.put(s.id(), 0L);
+        }
+        if (uuid == null || !Bukkit.getPluginManager().isPluginEnabled("LuckPerms")) {
+            return result;
+        }
+        try {
+            User user = LuckPermsProvider.get().getUserManager().getUser(uuid);
+            if (user == null) return result;
+            return extractExpiriesFromUser(user);
+        } catch (Throwable ignored) {
+            return result;
+        }
+    }
+
+    private Map<String, Long> extractExpiriesFromUser(User user) {
+        Map<String, Long> result = new LinkedHashMap<>();
+        for (VoteSite s : sites) {
+            result.put(s.id(), 0L);
+        }
+        long now = System.currentTimeMillis();
+        for (PermissionNode node : user.getNodes(NodeType.PERMISSION)) {
+            if (!node.getValue() || node.hasExpired()) continue;
+            String key = node.getPermission().toLowerCase(Locale.ROOT);
+            for (VoteSite s : sites) {
+                if (key.equals(s.permission())) {
+                    Instant exp = node.getExpiry();
+                    if (exp != null) {
+                        long expMs = exp.toEpochMilli();
+                        if (expMs > now && expMs > result.getOrDefault(s.id(), 0L)) {
+                            result.put(s.id(), expMs);
+                        }
+                    } else {
+                        // Permanent permission edge case -> treat as 24h from now
+                        result.put(s.id(), now + 86_400_000L);
+                    }
+                }
+            }
+        }
+        return result;
+    }
+
+    private int readTotalVotes(Player player) {
+        if (player == null || !Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) return -1;
+        try {
+            String raw = PlaceholderAPI.setPlaceholders(player, "%superbvote_votes%");
+            if (raw == null || raw.contains("%")) return -1;
+            String digits = raw.replaceAll("[^0-9]", "");
+            return digits.isEmpty() ? -1 : Integer.parseInt(digits);
+        } catch (Throwable ignored) {
+            return -1;
+        }
+    }
+
+    private void syncLuckPermsUserAsync(User user) {
+        if (user == null) return;
+        String name = user.getUsername();
+        UUID uuid = user.getUniqueId();
+        if (name == null || name.isBlank()) {
+            Player online = Bukkit.getPlayer(uuid);
+            if (online != null) name = online.getName();
+        }
+        if (name == null || name.isBlank()) return;
+        Map<String, Long> expiries = extractExpiriesFromUser(user);
+        final String finalName = name;
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            Player online = Bukkit.getPlayer(uuid);
+            int totalVotes = online != null ? readTotalVotes(online) : -1;
+            syncPlayerPayloadAsync(finalName, uuid, totalVotes, expiries);
+        });
+    }
+
+    private void syncPlayerAsync(Player player) {
+        Map<String, Long> expiries = readPlayerSiteExpiries(player.getUniqueId());
+        int totalVotes = readTotalVotes(player);
+        syncPlayerPayloadAsync(player.getName(), player.getUniqueId(), totalVotes, expiries);
+    }
+
+    private void syncAllOnlinePlayers() {
+        if (!canSync()) return;
+        List<String> entries = new ArrayList<>();
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            entries.add(buildPlayerJson(p.getName(), p.getUniqueId(), readTotalVotes(p), readPlayerSiteExpiries(p.getUniqueId())));
+        }
+        if (entries.isEmpty()) return;
+        String json = "{\"players\":[" + String.join(",", entries) + "]}";
+        postSyncJsonAsync(json);
+    }
+
+    private void syncPlayerPayloadAsync(String playerName, UUID uuid, int totalVotes, Map<String, Long> expiries) {
+        if (!canSync() || playerName == null || playerName.isBlank()) return;
+        postSyncJsonAsync(buildPlayerJson(playerName, uuid, totalVotes, expiries));
+    }
+
+    private boolean canSync() {
+        return enabled && syncUrl != null && !syncUrl.isEmpty() && syncSecret != null && !syncSecret.isEmpty();
+    }
+
+    private String buildPlayerJson(String playerName, UUID uuid, int totalVotes, Map<String, Long> expiries) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"player\":\"").append(escapeJson(playerName)).append("\"");
+        if (uuid != null) {
+            sb.append(",\"uuid\":\"").append(uuid).append("\"");
+        }
+        if (totalVotes >= 0) {
+            sb.append(",\"totalVotes\":").append(totalVotes);
+        }
+        sb.append(",\"sites\":{");
+        boolean first = true;
+        for (Map.Entry<String, Long> e : expiries.entrySet()) {
+            if (!first) sb.append(',');
+            first = false;
+            sb.append("\"").append(escapeJson(e.getKey())).append("\":").append(e.getValue());
+        }
+        sb.append("}}");
+        return sb.toString();
+    }
+
+    private void postSyncJsonAsync(String json) {
+        try {
+            HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create(syncUrl))
+                    .timeout(Duration.ofSeconds(4))
+                    .header("Content-Type", "application/json")
+                    .header("Authorization", "Bearer " + syncSecret)
+                    .POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8))
+                    .build();
+            httpClient.sendAsync(req, HttpResponse.BodyHandlers.discarding())
+                    .exceptionally(ex -> {
+                        getLogger().warn("[Vote] Web sync failed: " + ex.getMessage());
+                        return null;
+                    });
+        } catch (Throwable t) {
+            getLogger().warn("[Vote] Failed to dispatch web sync: " + t.getMessage());
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Helpers
+    // -------------------------------------------------------------------------
+
+    private static ItemStack makeGlowingIcon(Material mat) {
+        ItemStack stack = new ItemStack(mat);
+        ItemMeta meta = stack.getItemMeta();
+        if (meta != null) {
+            meta.setEnchantmentGlintOverride(true);
+            stack.setItemMeta(meta);
+        }
+        return stack;
+    }
+
+    private static String formatDuration(long ms) {
+        long sec = Math.max(0L, ms / 1000L);
+        long h = sec / 3600L;
+        long m = (sec % 3600L) / 60L;
+        long s = sec % 60L;
+        if (h > 0) return h + "h " + m + "m";
+        if (m > 0) return m + "m " + s + "s";
+        return s + "s";
+    }
+
+    private static Component color(String raw) {
+        if (raw == null || raw.isEmpty()) return Component.empty();
+        if (raw.contains("<") && raw.contains(">") && !raw.contains("&")) {
+            return MINI.deserialize(raw);
+        }
+        return LEGACY.deserialize(raw);
+    }
+
+    private static String escapeJson(String s) {
+        return s == null ? "" : s.replace("\\", "\\\\").replace("\"", "\\\"");
+    }
+
+    private static String str(Object o, String def) {
+        return o == null ? def : String.valueOf(o);
+    }
+
+    private static int intVal(Object o, int def) {
+        if (o instanceof Number n) return n.intValue();
+        try { return o == null ? def : Integer.parseInt(String.valueOf(o)); } catch (Exception e) { return def; }
+    }
+}
