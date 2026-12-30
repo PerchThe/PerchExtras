@@ -1,5 +1,7 @@
 package com.olziedev.perchdescriptions;
 
+import com.olziedev.playereffects.PlayerEffectsModule;
+import com.olziedev.preferences.PreferencesDialogModule;
 import com.olziedev.spotextras.api.SpotPlugin;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
@@ -7,6 +9,7 @@ import io.papermc.paper.registry.data.dialog.DialogBase;
 import io.papermc.paper.registry.data.dialog.action.DialogAction;
 import io.papermc.paper.registry.data.dialog.body.DialogBody;
 import io.papermc.paper.registry.data.dialog.type.DialogType;
+import me.clip.placeholderapi.PlaceholderAPI;
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
@@ -20,6 +23,7 @@ import net.luckperms.api.node.types.InheritanceNode;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.Sound;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -35,6 +39,7 @@ import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import org.jetbrains.annotations.NotNull;
@@ -49,6 +54,9 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.time.Duration;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -137,6 +145,8 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
         for (TimezoneOption t : TIMEZONE_OPTIONS) TIMEZONE_BY_ID.put(t.id(), t);
     }
 
+    private static volatile PerchDescriptions activeInstance;
+
     private YamlConfiguration config;
     private DescriptionsExpansion expansion;
     private HttpClient httpClient;
@@ -145,6 +155,10 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
     private final Map<String, String> ipTimezoneCache = new ConcurrentHashMap<>();
     private final Map<UUID, String> playerDetectedTz = new ConcurrentHashMap<>();
 
+    public static PerchDescriptions getInstance() {
+        return activeInstance;
+    }
+
     @Override
     public String getName() {
         return "PerchDescriptions";
@@ -152,6 +166,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
 
     @Override
     public void onEnable() {
+        activeInstance = this;
         loadConfig();
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(3))
@@ -177,6 +192,9 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
 
     @Override
     public void onDisable() {
+        if (activeInstance == this) {
+            activeInstance = null;
+        }
         HandlerList.unregisterAll(this);
         playerDetectedTz.clear();
         if (expansion != null) {
@@ -195,15 +213,193 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onCommandPreprocess(PlayerCommandPreprocessEvent event) {
-        String lower = event.getMessage().trim().toLowerCase(Locale.ROOT);
-        if (lower.equals("/pdesc") || lower.equals("/pronouns") || lower.equals("/timezone") || lower.equals("/profile")) {
+        String raw = event.getMessage().trim();
+        String lower = raw.toLowerCase(Locale.ROOT);
+        Player player = event.getPlayer();
+
+        if (lower.equals("/pdesc") || lower.equals("/pronouns") || lower.equals("/timezone")
+                || lower.equals("/profile") || lower.equals("/playerinfo")) {
             event.setCancelled(true);
-            Player player = event.getPlayer();
-            if (!playerDetectedTz.containsKey(player.getUniqueId())) {
-                detectTimezoneAsync(player, () -> openProfileDialog(player, false));
-            } else {
-                openProfileDialog(player, false);
+            openSelfOrDetect(player, false);
+            return;
+        }
+
+        if (lower.startsWith("/playerinfo ") || lower.startsWith("/playerinfoother ")) {
+            event.setCancelled(true);
+            String[] parts = raw.split("\\s+");
+            if (parts.length < 2 || parts[1].isBlank()) {
+                openSelfOrDetect(player, false);
+                return;
             }
+            String targetName = parts[1].trim();
+            if (targetName.equalsIgnoreCase(player.getName())) {
+                openSelfOrDetect(player, false);
+            } else {
+                openOtherPlayerInfoDialog(player, targetName);
+            }
+        }
+    }
+
+    private void openSelfOrDetect(Player player, boolean fromPreferences) {
+        if (!playerDetectedTz.containsKey(player.getUniqueId())) {
+            detectTimezoneAsync(player, () -> openProfileDialog(player, false, fromPreferences));
+        } else {
+            openProfileDialog(player, false, fromPreferences);
+        }
+    }
+
+    public void openOtherPlayerInfoDialog(Player viewer, String targetName) {
+        Player onlineTarget = Bukkit.getPlayerExact(targetName);
+        if (onlineTarget == null) {
+            onlineTarget = Bukkit.getPlayer(targetName);
+        }
+        OfflinePlayer offlineTarget = onlineTarget != null ? onlineTarget : Bukkit.getOfflinePlayerIfCached(targetName);
+        if (offlineTarget == null) {
+            viewer.sendMessage(color("&8» &cPlayer &#7db597" + targetName + " &cwas not found."));
+            return;
+        }
+
+        String resolvedName = offlineTarget.getName() != null ? offlineTarget.getName() : targetName;
+        String pronouns;
+        String timezone;
+        if (onlineTarget != null) {
+            pronouns = getField(onlineTarget, "pronouns");
+            timezone = getField(onlineTarget, "timezone");
+        } else {
+            pronouns = papiOther(viewer, resolvedName, "perchdescriptions_pronouns");
+            timezone = papiOther(viewer, resolvedName, "perchdescriptions_timezone");
+        }
+        if (isUnset(pronouns)) pronouns = "Not Set";
+        if (isUnset(timezone)) timezone = "Not Set";
+
+        String localTimeLine = "";
+        if (!isUnset(timezone)) {
+            String localTime = computeCurrentTimeForTimezone(timezone);
+            if (localTime != null) {
+                localTimeLine = " &7(" + localTime + ")";
+            }
+        }
+
+        String rank = papiOther(viewer, resolvedName, "luckperms_prefix");
+        String days = papiOther(viewer, resolvedName, "jetsantiafkpro_timeplayed_days");
+        String hours = papiOther(viewer, resolvedName, "jetsantiafkpro_timeplayed_hours");
+        String mins = papiOther(viewer, resolvedName, "jetsantiafkpro_timeplayed_minutes");
+        String votes = papiOther(viewer, resolvedName, "superbvote_votes");
+        String statusDot = onlineTarget != null ? "&a● Online" : "&7● Offline";
+
+        List<DialogBody> bodies = new ArrayList<>();
+
+        ItemStack head = new ItemStack(Material.PLAYER_HEAD);
+        if (head.getItemMeta() instanceof SkullMeta skull) {
+            skull.setOwningPlayer(offlineTarget);
+            head.setItemMeta(skull);
+        }
+
+        String headerLine = "&#48ab76" + resolvedName + "'s &fPlayer Information  " + statusDot;
+        int headerW = Math.min(340, Math.max(160, estimateTextWidth(headerLine) + 16));
+        bodies.add(DialogBody.item(head)
+                .description(DialogBody.plainMessage(color(headerLine), headerW))
+                .showDecorations(false)
+                .showTooltip(false)
+                .width(20)
+                .height(20)
+                .build());
+
+        StringBuilder info = new StringBuilder();
+        info.append("&fPronouns: &#7db597").append(pronouns).append("\n");
+        info.append("&fTimezone: &#7db597").append(timezone).append(localTimeLine).append("\n\n");
+        if (!rank.isEmpty() && !rank.startsWith("%")) {
+            info.append("&fRank: &#7db597").append(rank.trim()).append("\n");
+        }
+        if (!days.isEmpty() && !days.startsWith("%")) {
+            info.append("&fPlaytime: &#7db597").append(days).append("d ").append(hours).append("h ").append(mins).append("m\n");
+        }
+        if (!votes.isEmpty() && !votes.startsWith("%")) {
+            info.append("&fVotes: &#7db597").append(votes);
+        }
+        bodies.add(DialogBody.plainMessage(color(info.toString().trim()), 310));
+
+        ClickCallback.Options opts = ClickCallback.Options.builder()
+                .uses(ClickCallback.UNLIMITED_USES)
+                .lifetime(Duration.ofMinutes(15))
+                .build();
+
+        ActionButton closeBtn = ActionButton.builder(color("&cClose"))
+                .tooltip(color("&#7db597Click here &fto close."))
+                .width(120)
+                .action(DialogAction.customClick((res, aud) -> {
+                    if (aud instanceof Player p) {
+                        Bukkit.getScheduler().runTask(this.plugin, p::closeDialog);
+                    } else {
+                        aud.closeDialog();
+                    }
+                }, opts))
+                .build();
+
+        Dialog dialog = Dialog.create(b -> b.empty()
+                .base(DialogBase.builder(color("&8• &#48ab76" + resolvedName + "'s Info &8•"))
+                        .canCloseWithEscape(true)
+                        .pause(false)
+                        .afterAction(DialogBase.DialogAfterAction.NONE)
+                        .body(bodies)
+                        .build())
+                .type(DialogType.notice(closeBtn)));
+
+        if (PlayerEffectsModule.isSoundEnabled(viewer, PlayerEffectsModule.SoundPref.MENU)) {
+            viewer.playSound(viewer.getLocation(), Sound.UI_BUTTON_CLICK, 0.2f, 1.3f);
+        }
+        viewer.showDialog(dialog);
+    }
+
+    private static String papiOther(Player viewer, String targetName, String placeholder) {
+        if (!Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) return "";
+        String res = PlaceholderAPI.setPlaceholders(viewer, "%parseother_{" + targetName + "}_{" + placeholder + "}%");
+        if (res == null || res.contains("%parseother_") || res.equalsIgnoreCase("null")) return "";
+        return res;
+    }
+
+    private static String computeCurrentTimeForTimezone(String tz) {
+        if (tz == null || tz.isBlank()) return null;
+        String zoneKey = switch (tz.trim().toUpperCase(Locale.ROOT)) {
+            case "MIT" -> "Pacific/Midway";
+            case "HST" -> "Pacific/Honolulu";
+            case "AST" -> "America/Anchorage";
+            case "PST" -> "America/Los_Angeles";
+            case "PNT" -> "America/Phoenix";
+            case "MST" -> "America/Denver";
+            case "CST" -> "America/Chicago";
+            case "EST" -> "America/New_York";
+            case "IET" -> "America/Indiana/Indianapolis";
+            case "PRT" -> "America/Puerto_Rico";
+            case "CNT" -> "America/St_Johns";
+            case "BRT" -> "America/Sao_Paulo";
+            case "UTC" -> "UTC";
+            case "BST" -> "Europe/London";
+            case "CET" -> "Europe/Amsterdam";
+            case "CAT" -> "Africa/Harare";
+            case "EET" -> "Europe/Helsinki";
+            case "ART" -> "Africa/Cairo";
+            case "EAT" -> "Africa/Nairobi";
+            case "MET" -> "Asia/Tehran";
+            case "NET" -> "Asia/Yerevan";
+            case "PLT" -> "Asia/Karachi";
+            case "IST" -> "Asia/Kolkata";
+            case "VST" -> "Asia/Ho_Chi_Minh";
+            case "CTT" -> "Asia/Shanghai";
+            case "AWST" -> "Australia/Perth";
+            case "JST" -> "Asia/Tokyo";
+            case "KST" -> "Asia/Seoul";
+            case "ACT" -> "Australia/Darwin";
+            case "AET" -> "Australia/Sydney";
+            case "SST" -> "Pacific/Guadalcanal";
+            case "NST" -> "Pacific/Auckland";
+            default -> tz.trim();
+        };
+        try {
+            ZonedDateTime now = ZonedDateTime.now(ZoneId.of(zoneKey));
+            return now.format(DateTimeFormatter.ofPattern("HH:mm"));
+        } catch (Throwable ignored) {
+            return null;
         }
     }
 
@@ -212,6 +408,10 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
     // -------------------------------------------------------------------------
 
     public void openProfileDialog(Player player, boolean silent) {
+        openProfileDialog(player, silent, false);
+    }
+
+    public void openProfileDialog(Player player, boolean silent, boolean fromPreferences) {
         String currentPronouns = getField(player, "pronouns");
         String currentTimezone = getField(player, "timezone");
         boolean tzUnset = isUnset(currentTimezone);
@@ -311,6 +511,22 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
                                 p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.0f);
                                 p.sendMessage(color("&8» &fCleared your pronouns and timezone."));
                                 openProfileDialog(p, true);
+                            });
+                        }
+                    }, opts))
+                    .build());
+        }
+
+        if (fromPreferences) {
+            buttons.add(ActionButton.builder(color("&8« &#7db597Back to Preferences"))
+                    .tooltip(color("&#7db597Click here &fto return to Preferences."))
+                    .width(280)
+                    .action(DialogAction.customClick((res, aud) -> {
+                        if (aud instanceof Player p) {
+                            Bukkit.getScheduler().runTask(this.plugin, () -> {
+                                PreferencesDialogModule prefs = PreferencesDialogModule.getInstance();
+                                if (prefs != null) prefs.openDialog(p, true);
+                                else p.closeDialog();
                             });
                         }
                     }, opts))

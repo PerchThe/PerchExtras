@@ -1,0 +1,584 @@
+package com.olziedev.preferences;
+
+import com.olziedev.mcmmotoggles.McMMOTogglesModule;
+import com.olziedev.perchdescriptions.PerchDescriptions;
+import com.olziedev.playereffects.PlayerEffectsModule;
+import com.olziedev.spotextras.api.SpotPlugin;
+import io.papermc.paper.dialog.Dialog;
+import io.papermc.paper.registry.data.dialog.ActionButton;
+import io.papermc.paper.registry.data.dialog.DialogBase;
+import io.papermc.paper.registry.data.dialog.action.DialogAction;
+import io.papermc.paper.registry.data.dialog.body.DialogBody;
+import io.papermc.paper.registry.data.dialog.type.DialogType;
+import me.clip.placeholderapi.PlaceholderAPI;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickCallback;
+import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import net.luckperms.api.LuckPerms;
+import net.luckperms.api.LuckPermsProvider;
+import net.luckperms.api.node.Node;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.Sound;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Pattern;
+
+/**
+ * Unified Evergreen Preferences Paper 26.3 Dialog (/preferences, /toggle, /settings).
+ * Replaces the crowded 45-slot Guide/toggle.yml chest menu with a clean 2-column Dialog
+ * preserving 100% of existing permissions, plugin commands, and sub-menus.
+ */
+public class PreferencesDialogModule extends SpotPlugin implements Listener {
+
+    private static final Pattern HEX_AMP_PATTERN = Pattern.compile("&#([0-9a-fA-F]{6})");
+    private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.builder()
+            .character('&')
+            .hexColors()
+            .build();
+    private static final MiniMessage MINI = MiniMessage.miniMessage();
+
+    private static volatile PreferencesDialogModule activeInstance;
+
+    @Override
+    public String getName() {
+        return "PreferencesDialog";
+    }
+
+    @Override
+    public void onEnable() {
+        activeInstance = this;
+        Bukkit.getPluginManager().registerEvents(this, this.plugin);
+    }
+
+    @Override
+    public void onDisable() {
+        if (activeInstance == this) {
+            activeInstance = null;
+        }
+        HandlerList.unregisterAll(this);
+    }
+
+    public static PreferencesDialogModule getInstance() {
+        return activeInstance;
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onCommandPreprocess(PlayerCommandPreprocessEvent event) {
+        String lower = event.getMessage().trim().toLowerCase(Locale.ROOT);
+        if (lower.equals("/preferences") || lower.equals("/toggle") || lower.equals("/settings")) {
+            event.setCancelled(true);
+            Player player = event.getPlayer();
+            if (!player.hasPermission("deluxemenus.open")) {
+                player.sendMessage(color("&cYou don't have permission to do that!"));
+                return;
+            }
+            openDialog(player, false);
+        }
+    }
+
+    public void openDialog(Player player, boolean silent) {
+        List<DialogBody> bodies = new ArrayList<>();
+
+        String headerLine = "&#48ab76" + player.getName() + "'s &fPreferences";
+        int headerW = Math.min(340, Math.max(150, estimateTextWidth(headerLine) + 16));
+        bodies.add(DialogBody.item(makeGlowingIcon(Material.COMPARATOR))
+                .description(DialogBody.plainMessage(color(headerLine), headerW))
+                .showDecorations(false)
+                .showTooltip(false)
+                .width(20)
+                .height(20)
+                .build());
+
+        bodies.add(DialogBody.plainMessage(
+                color("&fCustomize your Evergreen experience. Click any toggle to flip it live."),
+                320
+        ));
+
+        ClickCallback.Options opts = ClickCallback.Options.builder()
+                .uses(ClickCallback.UNLIMITED_USES)
+                .lifetime(Duration.ofMinutes(30))
+                .build();
+
+        List<ActionButton> buttons = new ArrayList<>();
+
+        // --- Sub-Menus (8 items = 4 clean rows of 2 columns) ---
+
+        buttons.add(subMenuButton("Sound Effects",
+                "Toggle individual Evergreen sounds (teleports, menus, DMs, celebrations, etc.).",
+                opts, p -> {
+                    PlayerEffectsModule m = PlayerEffectsModule.getInstance();
+                    if (m != null) m.openSoundPrefsDialog(p, false, true);
+                }));
+
+        buttons.add(subMenuButton("Particle Effects",
+                "Toggle teleport sparkles, milestone fireworks, and /pp visibility.",
+                opts, p -> {
+                    PlayerEffectsModule m = PlayerEffectsModule.getInstance();
+                    if (m != null) m.openParticlePrefsDialog(p, false, true);
+                }));
+
+        buttons.add(subMenuButton("mcMMO Abilities",
+                "Toggle individual mcMMO drops (Excavation, Bonus Drops, etc.) and right-click abilities.",
+                opts, p -> {
+                    McMMOTogglesModule m = McMMOTogglesModule.getInstance();
+                    if (m != null) m.openDialog(p, false, true);
+                }));
+
+        String curPronouns = papi(player, "%perchdescriptions_pronouns%");
+        String curTz = papi(player, "%perchdescriptions_timezone%");
+        buttons.add(subMenuButton("Pronouns & Timezone",
+                "Pronouns: &#7db597" + curPronouns + "\n&7Timezone: &#7db597" + curTz,
+                opts, p -> {
+                    PerchDescriptions m = PerchDescriptions.getInstance();
+                    if (m != null) m.openProfileDialog(p, false, true);
+                    else p.performCommand("pdesc");
+                }));
+
+        buttons.add(subMenuButton("Scoreboard",
+                "Manage your sidebar scoreboard style and active modules.",
+                opts, p -> {
+                    p.closeDialog();
+                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "dm open sbselect " + p.getName());
+                }));
+
+        String hlColor = papi(player, "%perchshopfinder_colour%");
+        buttons.add(subMenuButton("Highlight Colour",
+                "Set your /wtb, /wts, /wtg shop highlight colour.\n&fCurrently: " + hlColor,
+                opts, p -> {
+                    p.closeDialog();
+                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "dm open highlightcolours " + p.getName());
+                }));
+
+        String locColor = papi(player, "%perchlocator_color%");
+        buttons.add(subMenuButton("Locator Bar Colour",
+                "Set your character's colour on the Locator Bar.\n&fCurrently: " + locColor,
+                opts, p -> {
+                    p.closeDialog();
+                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "dm open locatorbarcolours " + p.getName());
+                }));
+
+        // --- All 19 Individual Toggles (exact parity with Guide/toggle.yml) ---
+
+        // 1. Map Visibility (default ON; disabled when dm.toggle.map is explicitly set)
+        boolean mapVisible = !papiContains(player, "%luckperms_has_permission_dm.toggle.map%", "yes");
+        buttons.add(toggleButton("Map Visibility",
+                "Show or hide yourself on the online server map.",
+                mapVisible, opts, p -> {
+                    if (mapVisible) {
+                        p.performCommand("squaremap hide");
+                        setLpNodeAndRefresh(p, "dm.toggle.map", true, false, null);
+                    } else {
+                        p.performCommand("squaremap show");
+                        setLpNodeAndRefresh(p, "dm.toggle.map", false, true, null);
+                    }
+                }));
+
+        // 2. Chat Mentions (default ON; disabled when dm.toggle.mentions is set)
+        boolean mentionsOn = !papiContains(player, "%luckperms_has_permission_dm.toggle.mentions%", "yes");
+        buttons.add(toggleButton("Chat Mentions",
+                "Play a ping when someone mentions your name in chat.",
+                mentionsOn, opts, p -> {
+                    p.performCommand("interactivechat mentiontoggle");
+                    if (mentionsOn) {
+                        p.sendMessage(color("&8» &fYou have &cdisabled&f chat mentions."));
+                        setLpNodeAndRefresh(p, "dm.toggle.mentions", true, false, null);
+                    } else {
+                        p.sendMessage(color("&8» &fYou have &aenabled&f chat mentions."));
+                        setLpNodeAndRefresh(p, "dm.toggle.mentions", false, true, null);
+                    }
+                }));
+
+        // 3. Locator Bar (%perchlocator_status% contains OFF when disabled)
+        boolean locatorOn = !papiContains(player, "%perchlocator_status%", "OFF");
+        buttons.add(toggleButton("Locator Bar",
+                "Show or hide your on-screen player Locator Bar.",
+                locatorOn, opts, p -> {
+                    p.performCommand(locatorOn ? "locatorbar off" : "locatorbar on");
+                    refreshLater(p, 2L);
+                }));
+
+        // 4. Auto-Announcements (%infiniteannouncements_toggle_announcement% == "True" means OFF)
+        boolean announceOn = !papiEquals(player, "%infiniteannouncements_toggle_announcement%", "True");
+        buttons.add(toggleButton("Auto-Announcements",
+                "Show periodic Evergreen server tips and announcements in chat.",
+                announceOn, opts, p -> {
+                    p.performCommand("ia toggle announcement");
+                    p.sendMessage(color("&8» &fAuto-announcements " + (announceOn ? "&cdisabled" : "&aenabled") + "&f."));
+                    refreshLater(p, 2L);
+                }));
+
+        // 5. Receiving Player Payments (%essentials_is_pay_enabled% contains "no" when OFF)
+        boolean payOn = !papiContains(player, "%essentials_is_pay_enabled%", "no");
+        buttons.add(toggleButton("Receiving Payments",
+                "Allow other players to send you money with /pay.",
+                payOn, opts, p -> {
+                    p.performCommand("paytoggle");
+                    refreshLater(p, 2L);
+                }));
+
+        // 6. PvP Status (%togglepvp_state% contains "isabled" when OFF)
+        boolean pvpOn = !papiContains(player, "%togglepvp_state%", "isabled");
+        buttons.add(toggleButton("PvP Status",
+                "Toggle whether you can participate in PvP combat.",
+                pvpOn, opts, p -> {
+                    p.performCommand(pvpOn ? "pvp off" : "pvp on");
+                    refreshLater(p, 2L);
+                }));
+
+        // 7. All mcMMO Skills (default ON; disabled when dm.toggle.mcmmo is set)
+        boolean mcmmoAllOn = !papiContains(player, "%luckperms_has_permission_dm.toggle.mcmmo%", "yes");
+        buttons.add(toggleButton("All mcMMO Skills",
+                "Master switch to enable or disable all mcMMO skills at once.",
+                mcmmoAllOn, opts, p -> {
+                    if (mcmmoAllOn) {
+                        p.sendMessage(color("&8» &fYou have &cdisabled &fSkills."));
+                        modifyLpNodesAndRefresh(p, user -> {
+                            user.data().add(Node.builder("dm.toggle.mcmmo").value(true).build());
+                            user.data().add(Node.builder("mcmmo.skills.all").value(false).build());
+                        });
+                    } else {
+                        p.sendMessage(color("&8» &fYou have &aenabled &fSkills."));
+                        modifyLpNodesAndRefresh(p, user -> {
+                            user.data().remove(Node.builder("dm.toggle.mcmmo").build());
+                            user.data().remove(Node.builder("mcmmo.skills.all").value(false).build());
+                            user.data().remove(Node.builder("mcmmo.skills.all").value(true).build());
+                        });
+                    }
+                }));
+
+        // 8. mcMMO Bossbar (default ON; disabled when dm.toggle.mcmmobossbar is set)
+        boolean mcmmoBarOn = !papiContains(player, "%luckperms_has_permission_dm.toggle.mcmmobossbar%", "yes");
+        buttons.add(toggleButton("mcMMO Bossbar",
+                "Show the mcMMO XP progress bossbar at the top of your screen.",
+                mcmmoBarOn, opts, p -> {
+                    if (mcmmoBarOn) {
+                        p.performCommand("mmoxpbar disable");
+                        p.sendMessage(color("&8» &fYou have &cdisabled &fthe mcMMO Bossbar."));
+                        setLpNodeAndRefresh(p, "dm.toggle.mcmmobossbar", true, false, null);
+                    } else {
+                        p.performCommand("mmoxpbar reset");
+                        p.sendMessage(color("&8» &fYou have &aenabled &fthe mcMMO Bossbar."));
+                        setLpNodeAndRefresh(p, "dm.toggle.mcmmobossbar", false, true, null);
+                    }
+                }));
+
+        // 9. Hand-Open Iron Doors (purpurextras.openirondoors)
+        boolean ironDoorsOn = !papiContains(player, "%luckperms_check_permission_purpurextras.openirondoors%", "no");
+        buttons.add(toggleButton("Iron (Trap)doors",
+                "Right-click iron doors and trapdoors by hand to open them.",
+                ironDoorsOn, opts, p -> {
+                    boolean next = !ironDoorsOn;
+                    p.sendMessage(color("&8» &fYou have " + (next ? "&aenabled" : "&cdisabled") + "&f opening iron (trap)doors by hand."));
+                    modifyLpNodesAndRefresh(p, user -> {
+                        user.data().remove(Node.builder("purpurextras.openirondoors").value(true).build());
+                        user.data().remove(Node.builder("purpurextras.openirondoors").value(false).build());
+                        user.data().remove(Node.builder("purpurextras.openirontrapdoors").value(true).build());
+                        user.data().remove(Node.builder("purpurextras.openirontrapdoors").value(false).build());
+                        user.data().add(Node.builder("purpurextras.openirondoors").value(next).build());
+                        user.data().add(Node.builder("purpurextras.openirontrapdoors").value(next).build());
+                    });
+                }));
+
+        // 10. Death Messages (Own) (%deathmessages_is_blacklisted% == "false" means ON)
+        boolean ownDeathOn = !papiEquals(player, "%deathmessages_is_blacklisted%", "true");
+        buttons.add(toggleButton("Death Msgs (Yours)",
+                "Broadcast death messages in chat when you die.",
+                ownDeathOn, opts, p -> {
+                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "deathmessages blacklist " + p.getName());
+                    p.sendMessage(color("&8» &fYour own death messages are now " + (ownDeathOn ? "&cdisabled" : "&aenabled") + "&f."));
+                    refreshLater(p, 2L);
+                }));
+
+        // 11. Death Messages (Viewing) (%deathmessages_messages_enabled% == "true" means ON)
+        boolean viewDeathOn = !papiEquals(player, "%deathmessages_messages_enabled%", "false");
+        buttons.add(toggleButton("Death Msgs (Viewing)",
+                "View other players' death messages in chat.",
+                viewDeathOn, opts, p -> {
+                    p.performCommand("dmtoggle");
+                    p.sendMessage(color("&8» &fViewing of all death messages " + (viewDeathOn ? "&cdisabled" : "&aenabled") + "&f."));
+                    refreshLater(p, 2L);
+                }));
+
+        // 12. Name Tags (%tab_nametag_visibility% == "Disabled" means OFF)
+        boolean nametagsOn = !papiEquals(player, "%tab_nametag_visibility%", "Disabled");
+        buttons.add(toggleButton("Player Nametags",
+                "Show or hide nametags floating above other players.",
+                nametagsOn, opts, p -> {
+                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "tab nametag toggleview " + p.getName());
+                    p.sendMessage(color("&8» &fYou have " + (nametagsOn ? "&cdisabled" : "&aenabled") + "&f viewing nametags."));
+                    refreshLater(p, 2L);
+                }));
+
+        // 13. Warp Notifications (default ON; disabled when dm.toggle.warpnotify is set)
+        boolean warpNotifyOn = !papiContains(player, "%luckperms_has_permission_dm.toggle.warpnotify%", "yes");
+        buttons.add(toggleButton("Warp Notifications",
+                "Get notified when someone teleports to one of your warps.",
+                warpNotifyOn, opts, p -> {
+                    if (warpNotifyOn) {
+                        p.sendMessage(color("&8» &fYou have &cdisabled&f Warp Notifications."));
+                        modifyLpNodesAndRefresh(p, user -> {
+                            user.data().remove(Node.builder("pw.warp.notify").value(true).build());
+                            user.data().add(Node.builder("dm.toggle.warpnotify").value(true).build());
+                        });
+                    } else {
+                        p.sendMessage(color("&8» &fYou have &aenabled&f Warp Notifications."));
+                        modifyLpNodesAndRefresh(p, user -> {
+                            user.data().add(Node.builder("pw.warp.notify").value(true).build());
+                            user.data().remove(Node.builder("dm.toggle.warpnotify").value(true).build());
+                        });
+                    }
+                }));
+
+        // 14. Advancement Notifications (default ON; disabled when dm.toggle.advancements is set)
+        boolean advOn = !papiContains(player, "%luckperms_has_permission_dm.toggle.advancements%", "yes");
+        buttons.add(toggleButton("Advancement Popups",
+                "Show advancement notifications (only affects viewing; progress still counts).",
+                advOn, opts, p -> {
+                    if (advOn) {
+                        p.sendMessage(color("&8» &fYou have &cdisabled&f Advancement Notifications."));
+                        modifyLpNodesAndRefresh(p, user -> {
+                            user.data().add(Node.builder("customadvancements.suppress").value(true).build());
+                            user.data().add(Node.builder("dm.toggle.advancements").value(true).build());
+                        });
+                    } else {
+                        p.sendMessage(color("&8» &fYou have &aenabled&f Advancement Notifications."));
+                        modifyLpNodesAndRefresh(p, user -> {
+                            user.data().remove(Node.builder("customadvancements.suppress").value(true).build());
+                            user.data().remove(Node.builder("dm.toggle.advancements").value(true).build());
+                        });
+                    }
+                }));
+
+        // 15. Claim Ownership Actionbar (default ON; disabled when griefprevention.hideactionbar is set)
+        boolean claimBarOn = !papiEquals(player, "%luckperms_has_permission_griefprevention.hideactionbar%", "yes");
+        buttons.add(toggleButton("Claim Ownership Bar",
+                "Show the actionbar displaying whose claim you're standing in.",
+                claimBarOn, opts, p -> {
+                    if (claimBarOn) {
+                        p.sendMessage(color("&8» &fYou have &cdisabled&f Claim Ownership Messages."));
+                        setLpNodeAndRefresh(p, "griefprevention.hideactionbar", true, false, null);
+                    } else {
+                        p.sendMessage(color("&8» &fYou have &aenabled&f Claim Ownership Messages."));
+                        setLpNodeAndRefresh(p, "griefprevention.hideactionbar", false, true, null);
+                    }
+                }));
+
+        // 16. Right-Click to Sit (%gsit_toggle% contains "alse" when OFF)
+        boolean sitOn = !papiContains(player, "%gsit_toggle%", "alse");
+        buttons.add(toggleButton("Right-Click to Sit",
+                "Right-click stairs, slabs, and carpets to sit on them.",
+                sitOn, opts, p -> {
+                    p.performCommand(sitOn ? "sit toggle off" : "sit toggle on");
+                    p.sendMessage(color("&8» &fYou have " + (sitOn ? "&cdisabled" : "&aenabled") + "&f Right-clicking to sit."));
+                    refreshLater(p, 2L);
+                }));
+
+        // 17. Crate Announcements (crateannouncements)
+        boolean crateAnnOn = !papiContains(player, "%luckperms_check_permission_crateannouncements%", "no");
+        buttons.add(toggleButton("Crate Announcements",
+                "Show chat announcements when players win crate rewards.",
+                crateAnnOn, opts, p -> {
+                    boolean next = !crateAnnOn;
+                    p.sendMessage(color("&8» &fYou have " + (next ? "&aenabled" : "&cdisabled") + "&f Crate Announcements."));
+                    modifyLpNodesAndRefresh(p, user -> {
+                        user.data().remove(Node.builder("crateannouncements").value(true).build());
+                        user.data().remove(Node.builder("crateannouncements").value(false).build());
+                        user.data().add(Node.builder("crateannouncements").value(next).build());
+                    });
+                }));
+
+        // 18. Out-of-Stock Login Alerts (opt-in: evergreen.notify.oos)
+        boolean oosOn = papiEquals(player, "%luckperms_has_permission_evergreen.notify.oos%", "yes");
+        buttons.add(toggleButton("Out-of-Stock Alerts",
+                "Get a login reminder if any of your chest shops are out of stock (/oos).",
+                oosOn, opts, p -> {
+                    if (oosOn) {
+                        p.sendMessage(color("&8» &fYou have &cdisabled&f Out-of-Stock Login Alerts."));
+                        setLpNodeAndRefresh(p, "evergreen.notify.oos", false, true, null);
+                    } else {
+                        p.sendMessage(color("&8» &fYou have &aenabled&f Out-of-Stock Login Alerts."));
+                        setLpNodeAndRefresh(p, "evergreen.notify.oos", true, false, null);
+                    }
+                }));
+
+        // 19. Low Durability Warnings (default ON; disabled via evergreen.durability.disabled)
+        boolean durOn = !papiEquals(player, "%luckperms_has_permission_evergreen.durability.disabled%", "yes");
+        buttons.add(toggleButton("Low Durability Alert",
+                "Warn you when valuable gear (Diamond/Netherite/Elytra/Trident/Mace) is about to break.",
+                durOn, opts, p -> {
+                    if (durOn) {
+                        p.sendMessage(color("&8» &fYou have &cdisabled&f Low Durability Warnings."));
+                        setLpNodeAndRefresh(p, PlayerEffectsModule.DURABILITY_DISABLED_PERM, true, false, null);
+                    } else {
+                        p.sendMessage(color("&8» &fYou have &aenabled&f Low Durability Warnings."));
+                        setLpNodeAndRefresh(p, PlayerEffectsModule.DURABILITY_DISABLED_PERM, false, true, null);
+                    }
+                }));
+
+        ActionButton closeBtn = ActionButton.builder(color("&cClose"))
+                .tooltip(color("&#7db597Click here &fto close Preferences."))
+                .width(120)
+                .action(DialogAction.customClick((res, aud) -> {
+                    if (aud instanceof Player p) {
+                        Bukkit.getScheduler().runTask(this.plugin, p::closeDialog);
+                    } else {
+                        aud.closeDialog();
+                    }
+                }, opts))
+                .build();
+
+        Dialog dialog = Dialog.create(b -> b.empty()
+                .base(DialogBase.builder(color("&8• &#48ab76Preferences &8•"))
+                        .canCloseWithEscape(true)
+                        .pause(false)
+                        .afterAction(DialogBase.DialogAfterAction.NONE)
+                        .body(bodies)
+                        .build())
+                .type(DialogType.multiAction(buttons, closeBtn, 2)));
+
+        if (!silent && PlayerEffectsModule.isSoundEnabled(player, PlayerEffectsModule.SoundPref.MENU)) {
+            player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.2f, 1.3f);
+        }
+        player.showDialog(dialog);
+    }
+
+    private ActionButton subMenuButton(String label, String desc, ClickCallback.Options opts,
+                                       java.util.function.Consumer<Player> onClick) {
+        String tip = "&#48ab76" + label + "\n&7" + desc + "\n\n&#7db597Click here &fto open.";
+        return ActionButton.builder(color("&#7db597" + label + " &8»"))
+                .tooltip(color(tip))
+                .width(156)
+                .action(DialogAction.customClick((res, aud) -> {
+                    if (aud instanceof Player p) {
+                        Bukkit.getScheduler().runTask(this.plugin, () -> onClick.accept(p));
+                    }
+                }, opts))
+                .build();
+    }
+
+    private ActionButton toggleButton(String label, String desc, boolean enabled, ClickCallback.Options opts,
+                                      java.util.function.Consumer<Player> onClick) {
+        String btnText = enabled
+                ? "&#48ab76✔ &f" + label
+                : "&c✖ &7" + label;
+        String tip = "&#48ab76" + label
+                + "\n&7" + desc
+                + "\n&fCurrently: " + (enabled ? "&aEnabled" : "&cDisabled")
+                + "\n\n&#7db597Click here &fto " + (enabled ? "&cdisable" : "&aenable") + "&f.";
+        return ActionButton.builder(color(btnText))
+                .tooltip(color(tip))
+                .width(156)
+                .action(DialogAction.customClick((res, aud) -> {
+                    if (aud instanceof Player p) {
+                        Bukkit.getScheduler().runTask(this.plugin, () -> {
+                            if (PlayerEffectsModule.isSoundEnabled(p, PlayerEffectsModule.SoundPref.MENU)) {
+                                p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.2f, enabled ? 1.05f : 1.35f);
+                            }
+                            onClick.accept(p);
+                        });
+                    }
+                }, opts))
+                .build();
+    }
+
+    private void setLpNodeAndRefresh(Player player, String nodeKey, boolean setTrue, boolean unset, Runnable after) {
+        modifyLpNodesAndRefresh(player, user -> {
+            user.data().remove(Node.builder(nodeKey).value(true).build());
+            user.data().remove(Node.builder(nodeKey).value(false).build());
+            if (!unset) {
+                user.data().add(Node.builder(nodeKey).value(setTrue).build());
+            }
+        });
+        if (after != null) after.run();
+    }
+
+    private void modifyLpNodesAndRefresh(Player player, java.util.function.Consumer<net.luckperms.api.model.user.User> mutator) {
+        try {
+            LuckPerms lp = LuckPermsProvider.get();
+            lp.getUserManager().modifyUser(player.getUniqueId(), mutator)
+                    .thenRun(() -> Bukkit.getScheduler().runTask(this.plugin, () -> {
+                        if (player.isOnline()) {
+                            openDialog(player, true);
+                        }
+                    }));
+        } catch (Throwable t) {
+            refreshLater(player, 3L);
+        }
+    }
+
+    private void refreshLater(Player player, long ticks) {
+        Bukkit.getScheduler().runTaskLater(this.plugin, () -> {
+            if (player.isOnline()) {
+                openDialog(player, true);
+            }
+        }, ticks);
+    }
+
+    private static String papi(Player player, String placeholder) {
+        if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
+            return PlaceholderAPI.setPlaceholders(player, placeholder);
+        }
+        return placeholder;
+    }
+
+    private static boolean papiContains(Player player, String placeholder, String needle) {
+        String val = papi(player, placeholder);
+        return val != null && val.contains(needle);
+    }
+
+    private static boolean papiEquals(Player player, String placeholder, String expected) {
+        String val = papi(player, placeholder);
+        return val != null && val.equalsIgnoreCase(expected);
+    }
+
+    private static ItemStack makeGlowingIcon(Material mat) {
+        ItemStack stack = new ItemStack(mat);
+        ItemMeta meta = stack.getItemMeta();
+        if (meta != null) {
+            meta.setEnchantmentGlintOverride(true);
+            stack.setItemMeta(meta);
+        }
+        return stack;
+    }
+
+    private static int estimateTextWidth(String raw) {
+        if (raw == null || raw.isEmpty()) return 0;
+        String cleaned = HEX_AMP_PATTERN.matcher(raw).replaceAll("");
+        cleaned = cleaned.replaceAll("(?i)[&\u00A7][0-9a-fk-or]", "");
+        String plain = PlainTextComponentSerializer.plainText().serialize(color(cleaned));
+        int w = 0;
+        for (int i = 0; i < plain.length(); i++) {
+            char c = plain.charAt(i);
+            w += switch (c) {
+                case 'i', '!', '.', ',', ':', ';', '|' -> 2;
+                case '\'', 'l', '`' -> 3;
+                case 'I', 't', ' ', '[', ']' -> 4;
+                case '"', '*', '(', ')', '{', '}', '<', '>', 'f', 'k' -> 5;
+                default -> 6;
+            };
+        }
+        return w;
+    }
+
+    private static Component color(String raw) {
+        if (raw == null || raw.isEmpty()) return Component.empty();
+        if (raw.contains("<") && raw.contains(">") && !raw.contains("&")) {
+            return MINI.deserialize(raw);
+        }
+        return LEGACY.deserialize(raw);
+    }
+}

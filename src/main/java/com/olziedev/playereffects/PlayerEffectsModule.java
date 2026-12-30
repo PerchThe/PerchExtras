@@ -1,5 +1,6 @@
 package com.olziedev.playereffects;
 
+import com.olziedev.preferences.PreferencesDialogModule;
 import com.olziedev.spotextras.api.SpotPlugin;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
@@ -129,6 +130,10 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
     // Public Static Preference Checks (used by TeleportEffects, MenuSounds, etc.)
     // -------------------------------------------------------------------------
 
+    public static PlayerEffectsModule getInstance() {
+        return activeInstance;
+    }
+
     public static boolean isSoundEnabled(Player player, SoundPref pref) {
         if (player == null || pref == null) return true;
         PlayerEffectsModule inst = activeInstance;
@@ -185,6 +190,10 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
     // -------------------------------------------------------------------------
 
     public void openSoundPrefsDialog(Player player, boolean silent) {
+        openSoundPrefsDialog(player, silent, false);
+    }
+
+    public void openSoundPrefsDialog(Player player, boolean silent, boolean fromPreferences) {
         List<DialogBody> bodies = new ArrayList<>();
 
         String headerLine = "&#48ab76Sound &fPreferences";
@@ -229,7 +238,7 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
                             if (next) {
                                 p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.25f, 1.35f);
                             }
-                            openSoundPrefsDialog(p, true);
+                            openSoundPrefsDialog(p, true, fromPreferences);
                         });
                     }, opts))
                     .build());
@@ -256,10 +265,26 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
                         if (targetAll) {
                             p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.25f, 1.35f);
                         }
-                        openSoundPrefsDialog(p, true);
+                        openSoundPrefsDialog(p, true, fromPreferences);
                     });
                 }, opts))
                 .build());
+
+        if (fromPreferences) {
+            buttons.add(ActionButton.builder(color("&8« &#7db597Back to Preferences"))
+                    .tooltip(color("&#7db597Click here &fto return to Preferences."))
+                    .width(260)
+                    .action(DialogAction.customClick((res, aud) -> {
+                        if (aud instanceof Player p) {
+                            Bukkit.getScheduler().runTask(this.plugin, () -> {
+                                PreferencesDialogModule prefs = PreferencesDialogModule.getInstance();
+                                if (prefs != null) prefs.openDialog(p, true);
+                                else p.closeDialog();
+                            });
+                        }
+                    }, opts))
+                    .build());
+        }
 
         ActionButton closeBtn = ActionButton.builder(color("&cClose"))
                 .tooltip(color("&#7db597Click here &fto close this menu."))
@@ -293,6 +318,10 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
     // -------------------------------------------------------------------------
 
     public void openParticlePrefsDialog(Player player, boolean silent) {
+        openParticlePrefsDialog(player, silent, false);
+    }
+
+    public void openParticlePrefsDialog(Player player, boolean silent, boolean fromPreferences) {
         List<DialogBody> bodies = new ArrayList<>();
 
         String headerLine = "&#48ab76Particle &fPreferences";
@@ -338,7 +367,7 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
                             if (isSoundEnabled(p, SoundPref.MENU)) {
                                 p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.2f, 1.35f);
                             }
-                            openParticlePrefsDialog(p, true);
+                            openParticlePrefsDialog(p, true, fromPreferences);
                         });
                     }, opts))
                     .build());
@@ -365,7 +394,7 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
                             if (isSoundEnabled(p, SoundPref.MENU)) {
                                 p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.2f, 1.35f);
                             }
-                            openParticlePrefsDialog(p, true);
+                            openParticlePrefsDialog(p, true, fromPreferences);
                         });
                     }, opts))
                     .build());
@@ -391,8 +420,24 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
                             if (isSoundEnabled(p, SoundPref.MENU)) {
                                 p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.2f, 1.35f);
                             }
-                            openParticlePrefsDialog(p, true);
+                            openParticlePrefsDialog(p, true, fromPreferences);
                         });
+                    }, opts))
+                    .build());
+        }
+
+        if (fromPreferences) {
+            buttons.add(ActionButton.builder(color("&8« &#7db597Back to Preferences"))
+                    .tooltip(color("&#7db597Click here &fto return to Preferences."))
+                    .width(260)
+                    .action(DialogAction.customClick((res, aud) -> {
+                        if (aud instanceof Player p) {
+                            Bukkit.getScheduler().runTask(this.plugin, () -> {
+                                PreferencesDialogModule prefs = PreferencesDialogModule.getInstance();
+                                if (prefs != null) prefs.openDialog(p, true);
+                                else p.closeDialog();
+                            });
+                        }
                     }, opts))
                     .build());
         }

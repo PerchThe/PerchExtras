@@ -41,15 +41,20 @@ import com.olziedev.perchboosters.PerchBoosters;
 import com.olziedev.questutils.QuestUtils;
 import com.olziedev.admin.AdminCommandModule;
 import com.olziedev.celebrations.MilestoneCelebrationModule;
+import com.olziedev.claimdialogs.ClaimDialogsModule;
 import com.olziedev.claimmessages.ClaimMessagesModule;
+import com.olziedev.exchange.ExchangeDialogModule;
 import com.olziedev.loginnudges.LoginNudgesModule;
+import com.olziedev.mcmmotoggles.McMMOTogglesModule;
 import com.olziedev.menusounds.MenuSoundsModule;
 import com.olziedev.playereffects.PlayerEffectsModule;
+import com.olziedev.preferences.PreferencesDialogModule;
 import com.olziedev.restartbossbar.RestartBossbarModule;
 import com.olziedev.rtpcooldown.RtpCooldownModule;
 import com.olziedev.survey.SurveyModule;
 import com.olziedev.teleporteffects.TeleportEffectsModule;
 import com.olziedev.vote.VoteModule;
+import com.olziedev.warpcategory.WarpCategoryDialogModule;
 
 import org.bukkit.NamespacedKey;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -135,6 +140,11 @@ public class SpotExtras extends JavaPlugin {
                 new ClaimMessagesModule(),
                 new LoginNudgesModule(),
                 new PlayerEffectsModule(),
+                new McMMOTogglesModule(),
+                new PreferencesDialogModule(),
+                new ExchangeDialogModule(),
+                new WarpCategoryDialogModule(),
+                new ClaimDialogsModule(),
                 new TeleportEffectsModule(),
                 new MenuSoundsModule(),
                 new RestartBossbarModule(),
