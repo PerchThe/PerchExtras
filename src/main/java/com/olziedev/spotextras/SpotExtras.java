@@ -39,8 +39,11 @@ import com.olziedev.perchvouchers.PerchVouchers;
 import com.olziedev.perchmapgrid.PerchMapGrid;
 import com.olziedev.perchboosters.PerchBoosters;
 import com.olziedev.questutils.QuestUtils;
+import com.olziedev.celebrations.MilestoneCelebrationModule;
 import com.olziedev.claimmessages.ClaimMessagesModule;
 import com.olziedev.loginnudges.LoginNudgesModule;
+import com.olziedev.menusounds.MenuSoundsModule;
+import com.olziedev.restartbossbar.RestartBossbarModule;
 import com.olziedev.rtpcooldown.RtpCooldownModule;
 import com.olziedev.survey.SurveyModule;
 import com.olziedev.teleporteffects.TeleportEffectsModule;
@@ -129,7 +132,10 @@ public class SpotExtras extends JavaPlugin {
                 new VoteModule(),
                 new ClaimMessagesModule(),
                 new LoginNudgesModule(),
-                new TeleportEffectsModule()
+                new TeleportEffectsModule(),
+                new MenuSoundsModule(),
+                new RestartBossbarModule(),
+                new MilestoneCelebrationModule()
         ));
 
         for (SpotPlugin plugin : plugins) {
