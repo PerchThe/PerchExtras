@@ -5,6 +5,7 @@ import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
+import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -44,6 +45,7 @@ public class RestartBossbarModule extends SpotPlugin implements Listener {
     private BukkitTask tickTask;
     private long endTimeMs;
     private long totalDurationMs;
+    private int lastChimedSecond = -1;
 
     // Active /admin startrestart state
     private boolean restartScheduled = false;
@@ -338,6 +340,22 @@ public class RestartBossbarModule extends SpotPlugin implements Listener {
         activeBar.name(formatBarTitle(sec));
         activeBar.progress(progress);
         activeBar.color(sec <= 10 ? BossBar.Color.YELLOW : BossBar.Color.GREEN);
+
+        // Soft, clean celesta/bell chimes in the final 5 seconds (distinct from TP amethyst chime)
+        if (sec >= 1 && sec <= 5 && sec != lastChimedSecond) {
+            lastChimedSecond = sec;
+            float pitch = switch (sec) {
+                case 5 -> 0.79f;
+                case 4 -> 0.89f;
+                case 3 -> 1.00f;
+                case 2 -> 1.19f;
+                case 1 -> 1.33f;
+                default -> 1.00f;
+            };
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.22f, pitch);
+            }
+        }
     }
 
     private Component formatBarTitle(int sec) {
@@ -362,6 +380,7 @@ public class RestartBossbarModule extends SpotPlugin implements Listener {
 
     public void cancelBarOnly() {
         cancelDelayedStart();
+        lastChimedSecond = -1;
         if (tickTask != null) {
             tickTask.cancel();
             tickTask = null;
