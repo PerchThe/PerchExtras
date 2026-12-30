@@ -50,6 +50,7 @@ import com.olziedev.mcmmotoggles.McMMOTogglesModule;
 import com.olziedev.menusounds.MenuSoundsModule;
 import com.olziedev.playereffects.PlayerEffectsModule;
 import com.olziedev.preferences.PreferencesDialogModule;
+import com.olziedev.quickshopfix.QuickShopChunkFixModule;
 import com.olziedev.restartbossbar.RestartBossbarModule;
 import com.olziedev.rtpcooldown.RtpCooldownModule;
 import com.olziedev.survey.SurveyModule;
@@ -151,7 +152,8 @@ public class SpotExtras extends JavaPlugin {
                 new MenuSoundsModule(),
                 new RestartBossbarModule(),
                 new MilestoneCelebrationModule(),
-                new AdminCommandModule()
+                new AdminCommandModule(),
+                new QuickShopChunkFixModule()
         ));
 
         for (SpotPlugin plugin : plugins) {
