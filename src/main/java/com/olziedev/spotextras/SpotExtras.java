@@ -38,7 +38,6 @@ import com.olziedev.purpurextras.PurpurExtras;
 import com.olziedev.perchvouchers.PerchVouchers;
 import com.olziedev.perchmapgrid.PerchMapGrid;
 import com.olziedev.perchboosters.PerchBoosters;
-import com.olziedev.questutils.QuestUtils;
 import com.olziedev.admin.AdminCommandModule;
 import com.olziedev.celebrations.MilestoneCelebrationModule;
 import com.olziedev.claimdialogs.ClaimDialogsModule;
@@ -135,7 +134,6 @@ public class SpotExtras extends JavaPlugin {
                 new PerchVouchers(),
                 new PerchMapGrid(),
                 new PerchBoosters(),
-                new QuestUtils(),
                 new RtpCooldownModule(),
                 new SurveyModule(),
                 new VoteModule(),
