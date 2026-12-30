@@ -450,7 +450,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
                 .width(280)
                 .action(DialogAction.customClick((res, aud) -> {
                     if (aud instanceof Player p) {
-                        Bukkit.getScheduler().runTask(this.plugin, () -> openPronounPickerDialog(p));
+                        Bukkit.getScheduler().runTask(this.plugin, () -> openPronounPickerDialog(p, fromPreferences));
                     }
                 }, opts))
                 .build());
@@ -474,7 +474,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
                 .width(280)
                 .action(DialogAction.customClick((res, aud) -> {
                     if (aud instanceof Player p) {
-                        Bukkit.getScheduler().runTask(this.plugin, () -> openTimezonePickerDialog(p));
+                        Bukkit.getScheduler().runTask(this.plugin, () -> openTimezonePickerDialog(p, fromPreferences));
                     }
                 }, opts))
                 .build());
@@ -491,7 +491,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
                                 applyTimezone(p, optToSave);
                                 p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.5f, 1.25f);
                                 p.sendMessage(color("&8» &#48ab76Timezone set to &#7db597" + optToSave.value() + "&f."));
-                                openProfileDialog(p, true);
+                                openProfileDialog(p, true, fromPreferences);
                             });
                         }
                     }, opts))
@@ -510,7 +510,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
                                 applyTimezone(p, null);
                                 p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.0f);
                                 p.sendMessage(color("&8» &fCleared your pronouns and timezone."));
-                                openProfileDialog(p, true);
+                                openProfileDialog(p, true, fromPreferences);
                             });
                         }
                     }, opts))
@@ -560,7 +560,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
         player.showDialog(dialog);
     }
 
-    private void openPronounPickerDialog(Player player) {
+    private void openPronounPickerDialog(Player player, boolean fromPreferences) {
         String current = getField(player, "pronouns");
         String currentId = matchPronounId(current);
 
@@ -589,7 +589,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
                                 applyPronouns(p, opt);
                                 p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.5f, 1.25f);
                                 p.sendMessage(color("&8» &#48ab76Pronouns set to &#7db597" + opt.value() + "&f."));
-                                openProfileDialog(p, true);
+                                openProfileDialog(p, true, fromPreferences);
                             });
                         }
                     }, opts))
@@ -606,7 +606,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
                             applyPronouns(p, null);
                             p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.0f);
                             p.sendMessage(color("&8» &fCleared your pronouns."));
-                            openProfileDialog(p, true);
+                            openProfileDialog(p, true, fromPreferences);
                         });
                     }
                 }, opts))
@@ -617,7 +617,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
                 .width(120)
                 .action(DialogAction.customClick((res, aud) -> {
                     if (aud instanceof Player p) {
-                        Bukkit.getScheduler().runTask(this.plugin, () -> openProfileDialog(p, true));
+                        Bukkit.getScheduler().runTask(this.plugin, () -> openProfileDialog(p, true, fromPreferences));
                     }
                 }, opts))
                 .build();
@@ -634,7 +634,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
         player.showDialog(dialog);
     }
 
-    private void openTimezonePickerDialog(Player player) {
+    private void openTimezonePickerDialog(Player player, boolean fromPreferences) {
         String current = getField(player, "timezone");
         String currentId = matchTimezoneId(current);
         String detectedId = playerDetectedTz.get(player.getUniqueId());
@@ -675,7 +675,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
                                 applyTimezone(p, detectedOpt);
                                 p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.5f, 1.25f);
                                 p.sendMessage(color("&8» &#48ab76Timezone set to &#7db597" + detectedOpt.value() + "&f."));
-                                openProfileDialog(p, true);
+                                openProfileDialog(p, true, fromPreferences);
                             });
                         }
                     }, opts))
@@ -692,7 +692,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
                             applyTimezone(p, null);
                             p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.0f);
                             p.sendMessage(color("&8» &fCleared your timezone."));
-                            openProfileDialog(p, true);
+                            openProfileDialog(p, true, fromPreferences);
                         });
                     }
                 }, opts))
@@ -714,7 +714,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
                                 applyTimezone(p, opt);
                                 p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.5f, 1.25f);
                                 p.sendMessage(color("&8» &#48ab76Timezone set to &#7db597" + opt.value() + "&f."));
-                                openProfileDialog(p, true);
+                                openProfileDialog(p, true, fromPreferences);
                             });
                         }
                     }, opts))
@@ -726,7 +726,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
                 .width(120)
                 .action(DialogAction.customClick((res, aud) -> {
                     if (aud instanceof Player p) {
-                        Bukkit.getScheduler().runTask(this.plugin, () -> openProfileDialog(p, true));
+                        Bukkit.getScheduler().runTask(this.plugin, () -> openProfileDialog(p, true, fromPreferences));
                     }
                 }, opts))
                 .build();

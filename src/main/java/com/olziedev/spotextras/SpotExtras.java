@@ -43,6 +43,7 @@ import com.olziedev.admin.AdminCommandModule;
 import com.olziedev.celebrations.MilestoneCelebrationModule;
 import com.olziedev.claimdialogs.ClaimDialogsModule;
 import com.olziedev.claimmessages.ClaimMessagesModule;
+import com.olziedev.evergreenmcmmo.EvergreenMcMMOModule;
 import com.olziedev.exchange.ExchangeDialogModule;
 import com.olziedev.loginnudges.LoginNudgesModule;
 import com.olziedev.mcmmotoggles.McMMOTogglesModule;
@@ -141,6 +142,7 @@ public class SpotExtras extends JavaPlugin {
                 new LoginNudgesModule(),
                 new PlayerEffectsModule(),
                 new McMMOTogglesModule(),
+                new EvergreenMcMMOModule(),
                 new PreferencesDialogModule(),
                 new ExchangeDialogModule(),
                 new WarpCategoryDialogModule(),

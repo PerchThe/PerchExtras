@@ -93,6 +93,9 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
 
         String[] parts = raw.split("\\s+");
         String sub = parts.length >= 2 ? parts[1].toLowerCase(Locale.ROOT) : "";
+        if (!canEditClaim(player, sub)) {
+            return;
+        }
         switch (sub) {
             case "time" -> openTimeDialog(player, false);
             case "weather" -> openWeatherDialog(player, false);
@@ -103,6 +106,32 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
             case "resetconfirm" -> openResetConfirmDialog(player);
             default -> openDmMenu(player, "claimsettings");
         }
+    }
+
+    private boolean canEditClaim(Player player, String sub) {
+        if (!player.hasPermission("claimflags.use")) {
+            player.sendMessage(color("&cYou don't have permission to do that!"));
+            return false;
+        }
+        // Public trust can be run outside a claim (warns player it applies to all claims)
+        // and NoMonsterSpawns has its own owner check inside the dialog.
+        if (sub.equals("publictrust") || sub.equals("nomobspawns")) {
+            return true;
+        }
+        if (!papiEquals(player, "%gpflags_caneditclaim%", "Yes")) {
+            player.sendMessage(color("&cYou must be standing in a claim you have trust in to change claim settings!"));
+            return false;
+        }
+        return true;
+    }
+
+    private boolean guardFlagAction(Player player) {
+        if (!player.hasPermission("claimflags.use") || !papiEquals(player, "%gpflags_caneditclaim%", "Yes")) {
+            player.closeDialog();
+            player.sendMessage(color("&cYou must be standing in a claim you have trust in to change claim settings!"));
+            return false;
+        }
+        return true;
     }
 
     // -------------------------------------------------------------------------
@@ -136,6 +165,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
                     .action(DialogAction.customClick((res, aud) -> {
                         if (aud instanceof Player p) {
                             Bukkit.getScheduler().runTask(this.plugin, () -> {
+                                if (!guardFlagAction(p)) return;
                                 Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "setclaimflagplayer " + p.getName() + " PlayerTime " + flagVal);
                                 p.sendActionBar(color("&8» &fClaim visual time set to &#48ab76" + label + "&f."));
                                 openDmMenu(p, "claimsettings");
@@ -151,6 +181,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
                 .action(DialogAction.customClick((res, aud) -> {
                     if (aud instanceof Player p) {
                         Bukkit.getScheduler().runTask(this.plugin, () -> {
+                            if (!guardFlagAction(p)) return;
                             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "unsetclaimflagplayer " + p.getName() + " PlayerTime");
                             p.sendActionBar(color("&8» &fClaim visual time &7reset &fto server time."));
                             openDmMenu(p, "claimsettings");
@@ -185,6 +216,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
                 .action(DialogAction.customClick((res, aud) -> {
                     if (aud instanceof Player p) {
                         Bukkit.getScheduler().runTask(this.plugin, () -> {
+                            if (!guardFlagAction(p)) return;
                             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "setclaimflagplayer " + p.getName() + " playerweather sun");
                             p.sendActionBar(color("&8» &fClaim weather set to &#48ab76Sunny&f."));
                             openDmMenu(p, "claimsettings");
@@ -199,6 +231,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
                 .action(DialogAction.customClick((res, aud) -> {
                     if (aud instanceof Player p) {
                         Bukkit.getScheduler().runTask(this.plugin, () -> {
+                            if (!guardFlagAction(p)) return;
                             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "setclaimflagplayer " + p.getName() + " playerweather rain");
                             p.sendActionBar(color("&8» &fClaim weather set to &#7db597Rainy&f."));
                             openDmMenu(p, "claimsettings");
@@ -213,6 +246,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
                 .action(DialogAction.customClick((res, aud) -> {
                     if (aud instanceof Player p) {
                         Bukkit.getScheduler().runTask(this.plugin, () -> {
+                            if (!guardFlagAction(p)) return;
                             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "unsetclaimflagplayer " + p.getName() + " PlayerWeather");
                             p.sendActionBar(color("&8» &fClaim weather &7reset &fto server weather."));
                             openDmMenu(p, "claimsettings");
@@ -248,6 +282,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
         buttons.add(choiceButton("Allow All Elevators",
                 "Both black concrete and button elevators work normally.",
                 allowAll, 260, opts, p -> {
+                    if (!guardFlagAction(p)) return;
                     Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "unsetclaimflagplayer " + p.getName() + " NoElevator");
                     Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "unsetclaimflagplayer " + p.getName() + " NoBlackConcreteElevator");
                     p.sendActionBar(color("&fAll elevators are now &aenabled&f in this claim."));
@@ -257,6 +292,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
         buttons.add(choiceButton("Disable Black Concrete Only",
                 "Disables black concrete elevators while keeping button elevators working.",
                 noBlack, 260, opts, p -> {
+                    if (!guardFlagAction(p)) return;
                     Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "unsetclaimflagplayer " + p.getName() + " NoElevator");
                     Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "setclaimflagplayer " + p.getName() + " NoBlackConcreteElevator");
                     p.sendActionBar(color("&fBlack concrete elevators are now &cdisabled&f (buttons stay enabled)."));
@@ -266,6 +302,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
         buttons.add(choiceButton("Disable All Elevators",
                 "Disables both black concrete and button elevators everywhere in this claim.",
                 noAll, 260, opts, p -> {
+                    if (!guardFlagAction(p)) return;
                     Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "setclaimflagplayer " + p.getName() + " NoElevator");
                     Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "unsetclaimflagplayer " + p.getName() + " NoBlackConcreteElevator");
                     p.sendActionBar(color("&fAll elevators are now &cdisabled&f in this claim."));
@@ -298,6 +335,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
         buttons.add(choiceButton("Trusted Only (Default)",
                 "Only trusted players can use note blocks and jukeboxes.",
                 !allowNb && !allowJb, 260, opts, p -> {
+                    if (!guardFlagAction(p)) return;
                     Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "unsetclaimflagplayer " + p.getName() + " AllowNoteBlocks");
                     Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "unsetclaimflagplayer " + p.getName() + " AllowJukeboxes");
                     p.sendActionBar(color("&fNote blocks & jukeboxes now &crequire trust&f in this claim."));
@@ -307,6 +345,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
         buttons.add(choiceButton("Allow Note Blocks Only",
                 "Anyone can play and tune note blocks; jukeboxes still require trust.",
                 allowNb && !allowJb, 260, opts, p -> {
+                    if (!guardFlagAction(p)) return;
                     Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "setclaimflagplayer " + p.getName() + " AllowNoteBlocks");
                     Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "unsetclaimflagplayer " + p.getName() + " AllowJukeboxes");
                     p.sendActionBar(color("&fNote blocks are now &aallowed&f for everyone (jukeboxes require trust)."));
@@ -316,6 +355,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
         buttons.add(choiceButton("Allow Jukeboxes Only",
                 "Anyone can insert and eject discs in jukeboxes; note blocks require trust.",
                 !allowNb && allowJb, 260, opts, p -> {
+                    if (!guardFlagAction(p)) return;
                     Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "unsetclaimflagplayer " + p.getName() + " AllowNoteBlocks");
                     Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "setclaimflagplayer " + p.getName() + " AllowJukeboxes");
                     p.sendActionBar(color("&fJukeboxes are now &aallowed&f for everyone (note blocks require trust)."));
@@ -325,6 +365,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
         buttons.add(choiceButton("Allow Both",
                 "Anyone can use both note blocks and jukeboxes everywhere in this claim.",
                 allowNb && allowJb, 260, opts, p -> {
+                    if (!guardFlagAction(p)) return;
                     Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "setclaimflagplayer " + p.getName() + " AllowNoteBlocks");
                     Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "setclaimflagplayer " + p.getName() + " AllowJukeboxes");
                     p.sendActionBar(color("&fNote blocks & jukeboxes are now &aallowed&f for everyone in this claim."));
@@ -381,6 +422,12 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
                         .action(DialogAction.customClick((res, aud) -> {
                             if (aud instanceof Player p) {
                                 Bukkit.getScheduler().runTask(this.plugin, () -> {
+                                    String liveOwner = papi(p, "%griefprevention_currentclaim_ownername%");
+                                    if (liveOwner == null || !liveOwner.equalsIgnoreCase(p.getName())) {
+                                        p.closeDialog();
+                                        p.sendMessage(color("&cThis is not your claim."));
+                                        return;
+                                    }
                                     Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "unsetclaimflagplayer " + p.getName() + " NoMonsterSpawns");
                                     Bukkit.getScheduler().runTaskLater(this.plugin, () -> {
                                         if (p.isOnline()) openNoMobSpawnsDialog(p, true);
@@ -396,6 +443,12 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
                         .action(DialogAction.customClick((res, aud) -> {
                             if (aud instanceof Player p) {
                                 Bukkit.getScheduler().runTask(this.plugin, () -> {
+                                    String liveOwner = papi(p, "%griefprevention_currentclaim_ownername%");
+                                    if (liveOwner == null || !liveOwner.equalsIgnoreCase(p.getName())) {
+                                        p.closeDialog();
+                                        p.sendMessage(color("&cThis is not your claim."));
+                                        return;
+                                    }
                                     Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "setclaimflagplayer " + p.getName() + " NoMonsterSpawns");
                                     Bukkit.getScheduler().runTaskLater(this.plugin, () -> {
                                         if (p.isOnline()) openNoMobSpawnsDialog(p, true);
@@ -547,6 +600,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
                 .action(DialogAction.customClick((res, aud) -> {
                     if (aud instanceof Player p) {
                         Bukkit.getScheduler().runTask(this.plugin, () -> {
+                            if (!guardFlagAction(p)) return;
                             for (String flag : RESET_FLAGS) {
                                 Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
                                         "unsetclaimflagplayer " + p.getName() + " " + flag);
@@ -683,6 +737,11 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
     private static boolean papiContains(Player player, String placeholder, String needle) {
         String val = papi(player, placeholder);
         return val != null && val.contains(needle);
+    }
+
+    private static boolean papiEquals(Player player, String placeholder, String expected) {
+        String val = papi(player, placeholder);
+        return val != null && val.equalsIgnoreCase(expected);
     }
 
     private static ItemStack makeGlowingIcon(Material mat) {

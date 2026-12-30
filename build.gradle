@@ -78,6 +78,7 @@ dependencies {
     compileOnly "xyz.jpenilla:squaremap-api:1.3.4"
     compileOnly "net.luckperms:api:5.4"
     compileOnly files("libs/Quests-3.16.1-a1f06d5.jar")
+    compileOnly files("libs/mcMMO.jar")
 }
 
 tasks {

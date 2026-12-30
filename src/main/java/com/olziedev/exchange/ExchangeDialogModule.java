@@ -18,6 +18,7 @@ import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.milkbowl.vault.economy.Economy;
+import net.milkbowl.vault.economy.EconomyResponse;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.Sound;
@@ -342,7 +343,12 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
             return;
         }
 
-        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "eco take " + player.getName() + " " + amount);
+        EconomyResponse resp = eco.withdrawPlayer(player, amount);
+        if (resp == null || !resp.transactionSuccess()) {
+            player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.4f, 1.0f);
+            openMoneyDialog(player, true, "&cCould not withdraw $" + formatLong(amount) + ". Please try again.");
+            return;
+        }
         Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "voucher give evergreen_Money 1 " + player.getName() + " " + amount);
         player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.45f, 1.25f);
         openMoneyDialog(player, true, "&#48ab76✔ Created a $" + formatLong(amount) + " Money Voucher!");
