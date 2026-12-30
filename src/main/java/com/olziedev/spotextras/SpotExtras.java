@@ -43,6 +43,7 @@ import com.olziedev.claimmessages.ClaimMessagesModule;
 import com.olziedev.loginnudges.LoginNudgesModule;
 import com.olziedev.rtpcooldown.RtpCooldownModule;
 import com.olziedev.survey.SurveyModule;
+import com.olziedev.teleporteffects.TeleportEffectsModule;
 import com.olziedev.vote.VoteModule;
 
 import org.bukkit.NamespacedKey;
@@ -127,7 +128,8 @@ public class SpotExtras extends JavaPlugin {
                 new SurveyModule(),
                 new VoteModule(),
                 new ClaimMessagesModule(),
-                new LoginNudgesModule()
+                new LoginNudgesModule(),
+                new TeleportEffectsModule()
         ));
 
         for (SpotPlugin plugin : plugins) {
