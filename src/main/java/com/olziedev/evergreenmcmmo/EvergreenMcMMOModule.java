@@ -457,8 +457,8 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
 
         return switch (key) {
             // --- Acrobatics ---
-            case "acrobatics_roll" -> fmtPct(ProbabilityUtil.chanceOfSuccessPercentage(mmo, SubSkillType.ACROBATICS_ROLL, false));
-            case "acrobatics_dodge" -> fmtPct(ProbabilityUtil.chanceOfSuccessPercentage(mmo, SubSkillType.ACROBATICS_DODGE, false));
+            case "acrobatics_roll" -> fmtSubSkillPct(mmo, SubSkillType.ACROBATICS_ROLL);
+            case "acrobatics_dodge" -> fmtSubSkillPct(mmo, SubSkillType.ACROBATICS_DODGE);
 
             // --- Alchemy ---
             case "alchemy_catalysis" -> ONE_DEC.format(mmo.getAlchemyManager().calculateBrewSpeed(false)) + "x";
@@ -470,14 +470,14 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
                 double pct = Math.min(adv.getSkillShotDamageMax() * 100.0, rank * adv.getSkillShotRankDamageMultiplier() * 100.0);
                 yield "+" + PCT_FMT.format(pct) + "%";
             }
-            case "archery_daze" -> fmtPct(ProbabilityUtil.chanceOfSuccessPercentage(mmo, SubSkillType.ARCHERY_DAZE, false));
+            case "archery_daze" -> fmtSubSkillPct(mmo, SubSkillType.ARCHERY_DAZE);
             case "archery_daze_dmg" -> "+" + ONE_DEC.format(adv.getDazeBonusDamage());
-            case "archery_arrow_retrieval" -> fmtPct(ProbabilityUtil.chanceOfSuccessPercentage(mmo, SubSkillType.ARCHERY_ARROW_RETRIEVAL, false));
+            case "archery_arrow_retrieval" -> fmtSubSkillPct(mmo, SubSkillType.ARCHERY_ARROW_RETRIEVAL);
             case "archery_limit_break" -> "+" + CombatUtils.getLimitBreakDamage(player, null, SubSkillType.ARCHERY_ARCHERY_LIMIT_BREAK);
 
             // --- Axes ---
             case "axes_axe_mastery" -> "+" + ONE_DEC.format(mmo.getAxesManager().axeMastery());
-            case "axes_critical_strikes" -> fmtPct(ProbabilityUtil.chanceOfSuccessPercentage(mmo, SubSkillType.AXES_CRITICAL_STRIKES, false));
+            case "axes_critical_strikes" -> fmtSubSkillPct(mmo, SubSkillType.AXES_CRITICAL_STRIKES);
             case "axes_critical_pvp" -> ONE_DEC.format(adv.getCriticalStrikesPVPModifier()) + "x";
             case "axes_critical_pve" -> ONE_DEC.format(adv.getCriticalStrikesPVEModifier()) + "x";
             case "axes_greater_impact_chance" -> PCT_FMT.format(adv.getGreaterImpactChance()) + "%";
@@ -498,7 +498,7 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
 
             // --- Fishing ---
             case "fishing_treasure_tier" -> "Tier " + mmo.getFishingManager().getLootTier();
-            case "fishing_magic_hunter" -> fmtPct(ProbabilityUtil.chanceOfSuccessPercentage(mmo, SubSkillType.FISHING_MAGIC_HUNTER, false));
+            case "fishing_magic_hunter" -> fmtSubSkillPct(mmo, SubSkillType.FISHING_MAGIC_HUNTER);
             case "fishing_shake" -> fmtPct(mmo.getFishingManager().getShakeChance());
             case "fishing_fishermans_diet" -> "Rank " + RankUtils.getRank(mmo, SubSkillType.FISHING_FISHERMANS_DIET);
             case "fishing_master_angler_min" -> ONE_DEC.format(mmo.getFishingManager().getMasterAnglerMinWaitLowerBound() / 20.0) + "s";
@@ -507,11 +507,11 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
 
             // --- Herbalism ---
             case "herbalism_green_terra" -> abilityDurationSec(player, PrimarySkillType.HERBALISM, SuperAbilityType.GREEN_TERRA) + "s";
-            case "herbalism_green_thumb" -> fmtPct(ProbabilityUtil.chanceOfSuccessPercentage(mmo, SubSkillType.HERBALISM_GREEN_THUMB, false));
-            case "herbalism_double_drops" -> fmtPct(ProbabilityUtil.chanceOfSuccessPercentage(mmo, SubSkillType.HERBALISM_DOUBLE_DROPS, false));
-            case "herbalism_verdant_bounty" -> fmtPct(ProbabilityUtil.chanceOfSuccessPercentage(mmo, SubSkillType.HERBALISM_VERDANT_BOUNTY, false));
-            case "herbalism_hylian_luck" -> fmtPct(ProbabilityUtil.chanceOfSuccessPercentage(mmo, SubSkillType.HERBALISM_HYLIAN_LUCK, false));
-            case "herbalism_shroom_thumb" -> fmtPct(ProbabilityUtil.chanceOfSuccessPercentage(mmo, SubSkillType.HERBALISM_SHROOM_THUMB, false));
+            case "herbalism_green_thumb" -> fmtSubSkillPct(mmo, SubSkillType.HERBALISM_GREEN_THUMB);
+            case "herbalism_double_drops" -> fmtSubSkillPct(mmo, SubSkillType.HERBALISM_DOUBLE_DROPS);
+            case "herbalism_verdant_bounty" -> fmtSubSkillPct(mmo, SubSkillType.HERBALISM_VERDANT_BOUNTY);
+            case "herbalism_hylian_luck" -> fmtSubSkillPct(mmo, SubSkillType.HERBALISM_HYLIAN_LUCK);
+            case "herbalism_shroom_thumb" -> fmtSubSkillPct(mmo, SubSkillType.HERBALISM_SHROOM_THUMB);
             case "herbalism_farmers_diet" -> "Rank " + RankUtils.getRank(mmo, SubSkillType.HERBALISM_FARMERS_DIET);
 
             // --- Maces ---
@@ -525,9 +525,9 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
             case "maces_limit_break" -> "+" + CombatUtils.getLimitBreakDamage(player, null, SubSkillType.MACES_MACES_LIMIT_BREAK);
 
             // --- Mining ---
-            case "mining_double_drops" -> fmtPct(ProbabilityUtil.chanceOfSuccessPercentage(mmo, SubSkillType.MINING_DOUBLE_DROPS, false));
+            case "mining_double_drops" -> fmtSubSkillPct(mmo, SubSkillType.MINING_DOUBLE_DROPS);
             case "mining_super_breaker" -> abilityDurationSec(player, PrimarySkillType.MINING, SuperAbilityType.SUPER_BREAKER) + "s";
-            case "mining_mother_lode" -> fmtPct(ProbabilityUtil.chanceOfSuccessPercentage(mmo, SubSkillType.MINING_MOTHER_LODE, false));
+            case "mining_mother_lode" -> fmtSubSkillPct(mmo, SubSkillType.MINING_MOTHER_LODE);
             case "mining_blast_bonus" -> "+" + PCT_FMT.format(mmo.getMiningManager().getOreBonus()) + "%";
             case "mining_blast_multiplier" -> mmo.getMiningManager().getDropMultiplier() + "x";
             case "mining_bigger_bombs" -> "+" + ONE_DEC.format(mmo.getMiningManager().getBlastRadiusModifier()) + " radius";
@@ -540,7 +540,7 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
                 double bonus = Math.min(adv.getRepairMasteryMaxBonus(), (lvl / (double) maxLvl) * adv.getRepairMasteryMaxBonus());
                 yield "+" + PCT_FMT.format(bonus) + "%";
             }
-            case "repair_super_repair" -> fmtPct(ProbabilityUtil.chanceOfSuccessPercentage(mmo, SubSkillType.REPAIR_SUPER_REPAIR, false));
+            case "repair_super_repair" -> fmtSubSkillPct(mmo, SubSkillType.REPAIR_SUPER_REPAIR);
             case "repair_arcane_keep" -> PCT_FMT.format(mmo.getRepairManager().getKeepEnchantChance()) + "%";
             case "repair_arcane_downgrade" -> PCT_FMT.format(mmo.getRepairManager().getDowngradeEnchantChance()) + "%";
 
@@ -551,7 +551,7 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
 
             // --- Smelting ---
             case "smelting_fuel_efficiency" -> mmo.getSmeltingManager().getFuelEfficiencyMultiplier() + "x";
-            case "smelting_second_smelt" -> fmtPct(ProbabilityUtil.chanceOfSuccessPercentage(mmo, SubSkillType.SMELTING_SECOND_SMELT, false));
+            case "smelting_second_smelt" -> fmtSubSkillPct(mmo, SubSkillType.SMELTING_SECOND_SMELT);
             case "smelting_xp_boost" -> mmo.getSmeltingManager().getVanillaXpMultiplier() + "x";
 
             // --- Spears ---
@@ -567,7 +567,7 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
             case "spears_limit_break" -> "+" + CombatUtils.getLimitBreakDamage(player, null, SubSkillType.SPEARS_SPEARS_LIMIT_BREAK);
 
             // --- Swords ---
-            case "swords_counter_attack" -> fmtPct(ProbabilityUtil.chanceOfSuccessPercentage(mmo, SubSkillType.SWORDS_COUNTER_ATTACK, false));
+            case "swords_counter_attack" -> fmtSubSkillPct(mmo, SubSkillType.SWORDS_COUNTER_ATTACK);
             case "swords_serrated_strikes" -> abilityDurationSec(player, PrimarySkillType.SWORDS, SuperAbilityType.SERRATED_STRIKES) + "s";
             case "swords_rupture_chance" -> {
                 int rank = RankUtils.getRank(mmo, SubSkillType.SWORDS_RUPTURE);
@@ -580,7 +580,7 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
             case "swords_limit_break" -> "+" + CombatUtils.getLimitBreakDamage(player, null, SubSkillType.SWORDS_SWORDS_LIMIT_BREAK);
 
             // --- Taming ---
-            case "taming_gore" -> fmtPct(ProbabilityUtil.chanceOfSuccessPercentage(mmo, SubSkillType.TAMING_GORE, false));
+            case "taming_gore" -> fmtSubSkillPct(mmo, SubSkillType.TAMING_GORE);
             case "taming_sharpened_claws" -> "+" + ONE_DEC.format(mmo.getTamingManager().sharpenedClaws());
             case "taming_thick_fur" -> "50% dmg reduction";
             case "taming_shock_proof" -> "83% blast reduction";
@@ -595,15 +595,15 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
             // --- Unarmed ---
             case "unarmed_berserk" -> abilityDurationSec(player, PrimarySkillType.UNARMED, SuperAbilityType.BERSERK) + "s";
             case "unarmed_steel_arm" -> "+" + ONE_DEC.format(mmo.getUnarmedManager().getSteelArmStyleDamage());
-            case "unarmed_arrow_deflect" -> fmtPct(ProbabilityUtil.chanceOfSuccessPercentage(mmo, SubSkillType.UNARMED_ARROW_DEFLECT, false));
-            case "unarmed_disarm" -> fmtPct(ProbabilityUtil.chanceOfSuccessPercentage(mmo, SubSkillType.UNARMED_DISARM, false));
-            case "unarmed_iron_grip" -> fmtPct(ProbabilityUtil.chanceOfSuccessPercentage(mmo, SubSkillType.UNARMED_IRON_GRIP, false));
+            case "unarmed_arrow_deflect" -> fmtSubSkillPct(mmo, SubSkillType.UNARMED_ARROW_DEFLECT);
+            case "unarmed_disarm" -> fmtSubSkillPct(mmo, SubSkillType.UNARMED_DISARM);
+            case "unarmed_iron_grip" -> fmtSubSkillPct(mmo, SubSkillType.UNARMED_IRON_GRIP);
             case "unarmed_limit_break" -> "+" + CombatUtils.getLimitBreakDamage(player, null, SubSkillType.UNARMED_UNARMED_LIMIT_BREAK);
 
             // --- Woodcutting ---
             case "woodcutting_tree_feller" -> abilityDurationSec(player, PrimarySkillType.WOODCUTTING, SuperAbilityType.TREE_FELLER) + "s";
-            case "woodcutting_harvest_lumber" -> fmtPct(ProbabilityUtil.chanceOfSuccessPercentage(mmo, SubSkillType.WOODCUTTING_HARVEST_LUMBER, false));
-            case "woodcutting_clean_cuts" -> fmtPct(ProbabilityUtil.chanceOfSuccessPercentage(mmo, SubSkillType.WOODCUTTING_CLEAN_CUTS, false));
+            case "woodcutting_harvest_lumber" -> fmtSubSkillPct(mmo, SubSkillType.WOODCUTTING_HARVEST_LUMBER);
+            case "woodcutting_clean_cuts" -> fmtSubSkillPct(mmo, SubSkillType.WOODCUTTING_CLEAN_CUTS);
             case "woodcutting_knock_on_wood" -> {
                 int rank = RankUtils.getRank(mmo, SubSkillType.WOODCUTTING_KNOCK_ON_WOOD);
                 yield rank >= 2 ? "Extra Experience" : "Normal Loot";
@@ -700,5 +700,10 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
 
     private static String fmtPct(double v) {
         return PCT_FMT.format(v) + "%";
+    }
+
+    private static String fmtSubSkillPct(McMMOPlayer mmo, SubSkillType subSkill) {
+        double frac = ProbabilityUtil.chanceOfSuccessPercentage(mmo, subSkill, false);
+        return PCT_FMT.format(Math.min(100.0, frac * 100.0)) + "%";
     }
 }
