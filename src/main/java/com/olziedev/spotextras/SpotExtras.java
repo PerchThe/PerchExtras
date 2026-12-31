@@ -47,7 +47,11 @@ import com.olziedev.exchange.ExchangeDialogModule;
 import com.olziedev.loginnudges.LoginNudgesModule;
 import com.olziedev.lpextracontexts.LPExtraContexts;
 import com.olziedev.discordverify.DiscordVerifyModule;
+import com.olziedev.glowdialog.GlowDialogModule;
+import com.olziedev.jobslb.JobsLeaderboardDialogModule;
+import com.olziedev.keys.KeysDialogModule;
 import com.olziedev.milestonetracker.MilestoneTrackerModule;
+import com.olziedev.rtpdialog.RtpDialogModule;
 import com.olziedev.terminator.EvergreenTerminatorModule;
 import com.olziedev.mcmmotoggles.McMMOTogglesModule;
 import com.olziedev.menusounds.MenuSoundsModule;
@@ -161,7 +165,11 @@ public class SpotExtras extends JavaPlugin {
                 new LPExtraContexts(),
                 new MilestoneTrackerModule(),
                 new EvergreenTerminatorModule(),
-                new DiscordVerifyModule()
+                new DiscordVerifyModule(),
+                new KeysDialogModule(),
+                new RtpDialogModule(),
+                new GlowDialogModule(),
+                new JobsLeaderboardDialogModule()
         ));
 
         for (SpotPlugin plugin : plugins) {

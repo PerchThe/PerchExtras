@@ -1,5 +1,6 @@
 package com.olziedev.exchange;
 
+import com.olziedev.keys.KeysDialogModule;
 import com.olziedev.playereffects.PlayerEffectsModule;
 import com.olziedev.spotextras.api.SpotPlugin;
 import io.papermc.paper.dialog.Dialog;
@@ -172,8 +173,13 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
                 .action(DialogAction.customClick((res, aud) -> {
                     if (aud instanceof Player p) {
                         Bukkit.getScheduler().runTask(this.plugin, () -> {
-                            p.closeDialog();
-                            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "dm open virtualkeys " + p.getName());
+                            KeysDialogModule keysMod = KeysDialogModule.getInstance();
+                            if (keysMod != null) {
+                                keysMod.openDialog(p, false, null, true);
+                            } else {
+                                p.closeDialog();
+                                p.performCommand("keys");
+                            }
                         });
                     }
                 }, opts))

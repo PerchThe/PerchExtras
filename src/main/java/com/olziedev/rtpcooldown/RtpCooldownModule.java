@@ -74,10 +74,16 @@ public class RtpCooldownModule extends SpotPlugin implements Listener {
         boolean sawActiveCooldown;
     }
 
+    private static volatile RtpCooldownModule activeInstance;
+
     private final Map<UUID, OpenMenuState> openMenus = new ConcurrentHashMap<>();
     private final Map<UUID, ActionBarState> actionBars = new ConcurrentHashMap<>();
     private BukkitTask tickTask;
     private RtpPlaceholderExpansion expansion;
+
+    public static RtpCooldownModule getInstance() {
+        return activeInstance;
+    }
 
     @Override
     public String getName() {
@@ -86,6 +92,7 @@ public class RtpCooldownModule extends SpotPlugin implements Listener {
 
     @Override
     public void onEnable() {
+        activeInstance = this;
         Bukkit.getPluginManager().registerEvents(this, this.plugin);
 
         if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
@@ -99,6 +106,9 @@ public class RtpCooldownModule extends SpotPlugin implements Listener {
 
     @Override
     public void onDisable() {
+        if (activeInstance == this) {
+            activeInstance = null;
+        }
         if (this.tickTask != null) {
             this.tickTask.cancel();
             this.tickTask = null;
@@ -169,6 +179,10 @@ public class RtpCooldownModule extends SpotPlugin implements Listener {
         if (titleComp == null) return false;
         String plain = PLAIN.serialize(titleComp);
         return plain.contains("Random Teleport");
+    }
+
+    public void triggerActionBarWatch(Player player, boolean showTeleporting) {
+        startWatchingActionBar(player, showTeleporting);
     }
 
     private void startWatchingActionBar(Player player, boolean showTeleporting) {
