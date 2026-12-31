@@ -8,7 +8,9 @@ import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
 import org.bukkit.command.Command;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.PluginCommand;
@@ -202,9 +204,26 @@ public class PerchClaimFlight extends SpotPlugin implements Listener, CommandExe
         return true;
     }
 
+    private static final NamespacedKey GPFLAGS_ALLOW_FLY_KEY = new NamespacedKey("gpflags", "allow_fly_everyone_granted");
+
+    private static boolean isFlightGrantedByAllowFlyFlag(Player player) {
+        return player != null && player.getPersistentDataContainer().has(GPFLAGS_ALLOW_FLY_KEY, PersistentDataType.BYTE);
+    }
+
+    private static boolean hasNativeFlyPermission(Player player) {
+        if (player == null) return false;
+        if (player.getGameMode() == GameMode.CREATIVE || player.getGameMode() == GameMode.SPECTATOR) return true;
+        if (!Bukkit.getPluginManager().isPluginEnabled("Essentials")) return true;
+        return player.hasPermission("essentials.fly") || player.hasPermission("gpflags.bypass.fly");
+    }
+
     public boolean canBypass(Player player) {
         if (gamemodeBypass && (player.getGameMode() == GameMode.CREATIVE || player.getGameMode() == GameMode.SPECTATOR)) {
             return true;
+        }
+        // Never use stale bypassCache if flight was transiently granted by GPFlags AllowFlyForEveryone
+        if (isFlightGrantedByAllowFlyFlag(player)) {
+            return player.hasPermission("ClaimFlight.bypass") || player.hasPermission("gpfly.bypass");
         }
         UUID id = player.getUniqueId();
         long now = System.currentTimeMillis();
@@ -263,15 +282,17 @@ public class PerchClaimFlight extends SpotPlugin implements Listener, CommandExe
 
         if (!isAllowedToFly(event.getTo(), player)) {
             if (!player.isFlying() && !player.getAllowFlight()) return;
-            if (player.getAllowFlight()) {
+            if (player.getAllowFlight() && !isFlightGrantedByAllowFlyFlag(player) && hasNativeFlyPermission(player)) {
                 autoPausedFlight.add(id);
+            } else {
+                autoPausedFlight.remove(id);
             }
             player.setAllowFlight(false);
             player.setFlying(false);
             justLostFlight.add(id);
             player.sendMessage(configNotAllowed);
         } else if (autoResumeFlight && autoPausedFlight.remove(id)) {
-            if (!isBlockedByNoFlightFlag(event.getTo())) {
+            if (hasNativeFlyPermission(player) && !isBlockedByNoFlightFlag(event.getTo())) {
                 player.setAllowFlight(true);
                 if (!player.isOnGround() && !player.isGliding()) {
                     player.setFlying(true);
@@ -300,7 +321,11 @@ public class PerchClaimFlight extends SpotPlugin implements Listener, CommandExe
             if (!player.isFlying() && !player.getAllowFlight()) return;
             if (player.isFlying()) {
                 if (drop) {
-                    autoPausedFlight.add(id);
+                    if (!isFlightGrantedByAllowFlyFlag(player) && hasNativeFlyPermission(player)) {
+                        autoPausedFlight.add(id);
+                    } else {
+                        autoPausedFlight.remove(id);
+                    }
                     player.setFlying(false);
                     player.setAllowFlight(false);
                     justLostFlight.add(id);
@@ -315,14 +340,18 @@ public class PerchClaimFlight extends SpotPlugin implements Listener, CommandExe
                     }
                 }
             } else {
-                autoPausedFlight.add(id);
+                if (!isFlightGrantedByAllowFlyFlag(player) && hasNativeFlyPermission(player)) {
+                    autoPausedFlight.add(id);
+                } else {
+                    autoPausedFlight.remove(id);
+                }
                 player.setAllowFlight(false);
                 player.sendMessage(configNotAllowed);
             }
         } else {
             lastDisabledMsgAt.remove(id);
             if (autoResumeFlight && autoPausedFlight.remove(id)) {
-                if (!isBlockedByNoFlightFlag(event.getTo())) {
+                if (hasNativeFlyPermission(player) && !isBlockedByNoFlightFlag(event.getTo())) {
                     player.setAllowFlight(true);
                     if (!player.isOnGround() && !player.isGliding()) {
                         player.setFlying(true);
