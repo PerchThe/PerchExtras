@@ -248,7 +248,7 @@ public class EvergreenLinks extends SpotPlugin implements CommandExecutor, Liste
                 .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(color("&8• &#48ab76Links &8•"))
+                .base(DialogBase.builder(color("&#48ab76Links"))
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)

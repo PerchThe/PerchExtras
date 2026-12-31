@@ -337,7 +337,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
                 .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(color("&8• &#48ab76" + resolvedName + "'s Info &8•"))
+                .base(DialogBase.builder(color("&#48ab76" + resolvedName + "'s Info"))
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)
@@ -546,7 +546,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
                 .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(color("&8• &#48ab76Player Information &8•"))
+                .base(DialogBase.builder(color("&#48ab76Player Information"))
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)
@@ -623,7 +623,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
                 .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(color("&8• &#48ab76Set Pronouns &8•"))
+                .base(DialogBase.builder(color("&#48ab76Set Pronouns"))
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)
@@ -737,7 +737,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
                 .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(color("&8• &#48ab76Set Timezone &8•"))
+                .base(DialogBase.builder(color("&#48ab76Set Timezone"))
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)

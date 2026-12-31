@@ -435,7 +435,7 @@ public class DiscordVerifyModule extends SpotPlugin {
         );
 
         Dialog dialog = Dialog.create(builder -> builder.empty()
-                .base(DialogBase.builder(color("&8• &#48ab76Link Discord Account &8•"))
+                .base(DialogBase.builder(color("&#48ab76Link Discord Account"))
                         .body(bodies)
                         .canCloseWithEscape(true)
                         .build())

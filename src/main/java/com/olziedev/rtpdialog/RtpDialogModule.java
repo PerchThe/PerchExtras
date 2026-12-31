@@ -245,13 +245,13 @@ public class RtpDialogModule extends SpotPlugin implements Listener {
             String bar = buildLegacyBar(rem, Math.max(10, rem));
             bodies.add(DialogBody.plainMessage(
                     color("&cCooldown Active &8| " + bar + " &f" + dur
-                            + "\n&7Permanent worlds on the left, monthly Resource worlds on the right."),
+                            + "\n&7Permanent worlds on the left, monthly resetting Resource worlds on the right."),
                     330
             ));
         } else {
             bodies.add(DialogBody.plainMessage(
                     color("&#48ab76✔ Ready to Teleport! &7Pick a destination below."
-                            + "\n&7Permanent worlds on the left, monthly Resource worlds on the right."),
+                            + "\n&7Permanent worlds on the left, monthly resetting Resource worlds on the right."),
                     330
             ));
         }
@@ -345,7 +345,7 @@ public class RtpDialogModule extends SpotPlugin implements Listener {
                 .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(color("&8• &#48ab76Random Teleport &8•"))
+                .base(DialogBase.builder(color("&#48ab76Random Teleport"))
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)

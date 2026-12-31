@@ -937,7 +937,7 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
                 .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(color("&8• &#48ab76Excavation Treasures &8•"))
+                .base(DialogBase.builder(color("&#48ab76Excavation Treasures"))
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)
@@ -1045,7 +1045,7 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
                 .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(color("&8• &#48ab76Fishing Treasures &8•"))
+                .base(DialogBase.builder(color("&#48ab76Fishing Treasures"))
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)

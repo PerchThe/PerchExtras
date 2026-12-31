@@ -364,7 +364,7 @@ public class JobsLeaderboardDialogModule extends SpotPlugin implements Listener 
                 .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(color("&8• &#48ab76Jobs Leaderboards &8•"))
+                .base(DialogBase.builder(color("&#48ab76Jobs Leaderboards"))
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)

@@ -169,7 +169,7 @@ public class WorkbenchesDialogModule extends SpotPlugin implements Listener, Com
                 .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(color("&8• &#48ab76Workbenches &8•"))
+                .base(DialogBase.builder(color("&#48ab76Workbenches"))
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)

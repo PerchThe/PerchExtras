@@ -192,7 +192,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
 
         buttons.add(backToMenuBtn("claimsettings", "Back to Claim Settings", 152, opts));
 
-        showMultiDialog(player, "&8• &#48ab76Claim Time &8•", bodies, buttons, 2, silent, opts);
+        showMultiDialog(player, "&#48ab76Claim Time", bodies, buttons, 2, silent, opts);
     }
 
     // -------------------------------------------------------------------------
@@ -257,7 +257,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
 
         buttons.add(backToMenuBtn("claimsettings", "Back to Claim Settings", 152, opts));
 
-        showMultiDialog(player, "&8• &#48ab76Claim Weather &8•", bodies, buttons, 2, silent, opts);
+        showMultiDialog(player, "&#48ab76Claim Weather", bodies, buttons, 2, silent, opts);
     }
 
     // -------------------------------------------------------------------------
@@ -311,7 +311,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
 
         buttons.add(backToMenuBtn("claimsettingspage2", "Back to Claim Settings", 260, opts));
 
-        showMultiDialog(player, "&8• &#48ab76Claim Elevators &8•", bodies, buttons, 1, silent, opts);
+        showMultiDialog(player, "&#48ab76Claim Elevators", bodies, buttons, 1, silent, opts);
     }
 
     // -------------------------------------------------------------------------
@@ -374,7 +374,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
 
         buttons.add(backToMenuBtn("claimsettingspage2", "Back to Claim Settings", 260, opts));
 
-        showMultiDialog(player, "&8• &#48ab76Note Blocks & Jukeboxes &8•", bodies, buttons, 1, silent, opts);
+        showMultiDialog(player, "&#48ab76Note Blocks & Jukeboxes", bodies, buttons, 1, silent, opts);
     }
 
     // -------------------------------------------------------------------------
@@ -462,7 +462,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
 
         buttons.add(backToMenuBtn("claimsettings", "Back to Claim Settings", 260, opts));
 
-        showMultiDialog(player, "&8• &#48ab76No Monster Spawns &8•", bodies, buttons, 1, silent, opts);
+        showMultiDialog(player, "&#48ab76No Monster Spawns", bodies, buttons, 1, silent, opts);
     }
 
     // -------------------------------------------------------------------------
@@ -532,7 +532,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
 
         buttons.add(backToMenuBtn("claimsettings", "Back to Claim Settings", 152, opts));
 
-        showMultiDialog(player, "&8• &#48ab76Public Trust &8•", bodies, buttons, 2, silent, opts);
+        showMultiDialog(player, "&#48ab76Public Trust", bodies, buttons, 2, silent, opts);
     }
 
     private void openTrustConfirmDialog(Player player, String trustTitle, String command, String warning) {
@@ -569,7 +569,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
                 .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(color("&8• &#48ab76Are you sure? &8•"))
+                .base(DialogBase.builder(color("&#48ab76Are you sure?"))
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)
@@ -623,7 +623,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
                 .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(color("&8• &#48ab76Confirm Reset &8•"))
+                .base(DialogBase.builder(color("&#48ab76Confirm Reset"))
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)

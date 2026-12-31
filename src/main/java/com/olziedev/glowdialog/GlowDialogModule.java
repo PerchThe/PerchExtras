@@ -263,9 +263,9 @@ public class GlowDialogModule extends SpotPlugin implements Listener {
             case EVENT -> "&#48ab76Event &fGlows";
         };
         String titleLine = switch (tab) {
-            case STANDARD -> "&8• &#48ab76Standard Glows &8•";
-            case PRIDE -> "&8• &#48ab76Pride Glows &8•";
-            case EVENT -> "&8• &#48ab76Event Glows &8•";
+            case STANDARD -> "&#48ab76Standard Glows";
+            case PRIDE -> "&#48ab76Pride Glows";
+            case EVENT -> "&#48ab76Event Glows";
         };
 
         int headerW = Math.min(340, Math.max(150, estimateTextWidth(headerLine) + 16));

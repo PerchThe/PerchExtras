@@ -316,7 +316,7 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
                 .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(color("&8• &#48ab76Sound Effects &8•"))
+                .base(DialogBase.builder(color("&#48ab76Sound Effects"))
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)
@@ -472,7 +472,7 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
                 .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(color("&8• &#48ab76Particle Effects &8•"))
+                .base(DialogBase.builder(color("&#48ab76Particle Effects"))
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)

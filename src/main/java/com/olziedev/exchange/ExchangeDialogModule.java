@@ -198,7 +198,7 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
                 .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(color("&8• &#48ab76Exchange &8•"))
+                .base(DialogBase.builder(color("&#48ab76Exchange"))
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)
@@ -315,7 +315,7 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
                 .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(color("&8• &#48ab76Money Vouchers &8•"))
+                .base(DialogBase.builder(color("&#48ab76Money Vouchers"))
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)
@@ -460,7 +460,7 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
                 .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(color("&8• &#48ab76Claim Blocks &8•"))
+                .base(DialogBase.builder(color("&#48ab76Claim Blocks"))
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)

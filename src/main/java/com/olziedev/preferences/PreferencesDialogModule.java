@@ -542,7 +542,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
                 .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(color("&8• &#48ab76Preferences &8•"))
+                .base(DialogBase.builder(color("&#48ab76Preferences"))
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)

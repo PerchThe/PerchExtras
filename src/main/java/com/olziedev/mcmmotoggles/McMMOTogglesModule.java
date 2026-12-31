@@ -386,7 +386,7 @@ public class McMMOTogglesModule extends SpotPlugin implements Listener {
                 .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(color("&8• &#48ab76mcMMO Abilities &8•"))
+                .base(DialogBase.builder(color("&#48ab76mcMMO Abilities"))
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)
