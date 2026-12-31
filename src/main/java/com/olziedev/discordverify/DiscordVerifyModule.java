@@ -408,8 +408,8 @@ public class DiscordVerifyModule extends SpotPlugin {
 
         List<DialogBody> bodies = List.of(
                 DialogBody.plainMessage(color("&fDiscord account &#7db597@" + req.discordTag + displaySuffix)),
-                DialogBody.plainMessage(color("&fwants to link with your Minecraft account.")),
-                DialogBody.plainMessage(color("&7Only click Confirm if this is you!"))
+                DialogBody.plainMessage(color("&fDo you want to link with your Minecraft account?")),
+                DialogBody.plainMessage(color("&7Click Confirm if this is you."))
         );
 
         ActionButton confirmBtn = ActionButton.create(
@@ -479,7 +479,7 @@ public class DiscordVerifyModule extends SpotPlugin {
                         player.sendMessage(color("&8» &#48ab76\u2714 &fLinked your Minecraft account to Discord (&#7db597@" + req.discordTag + "&f)!"));
                     }
                 });
-                editHookSafe(req.hook, "\uD83C\uDF89 **Verified!** Your Discord account is now linked to **" + escapeMd(player.getName()) + "**. Enjoy your stay on Evergreen!");
+                editHookSafe(req.hook, "\uD83C\uDF89 **Verified!** Your Discord account is now linked to **" + escapeMd(player.getName()) + "**. Happy to have you around! \uD83D\uDC9A");
             } catch (Throwable t) {
                 getLogger().warn("[DiscordVerify] Failed linking " + req.discordId + " <-> " + player.getName() + ": " + t.getMessage());
                 Bukkit.getScheduler().runTask(plugin, () -> {
