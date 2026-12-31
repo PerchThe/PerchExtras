@@ -291,7 +291,7 @@ public class AdminCommandModule extends SpotPlugin implements CommandExecutor, T
         sendHelpRow(sender, "/admin startrestart <time>", "Schedule a full server restart (5m, 60s, 30s...)");
         sendHelpRow(sender, "/admin cancelrestart", "Abort an active scheduled restart");
         sendHelpRow(sender, "/admin celebrate [player]", "Trigger the quiet firework celebration");
-        sendHelpRow(sender, "/admin survey <open|send|reset> [player]", "Manage the 24h new player survey");
+        sendHelpRow(sender, "/admin survey <open|send|reset|recap>", "Manage the new player survey & monthly recaps");
         sendHelpRow(sender, "/admin vote sync", "Sync online players' vote statuses to the website");
         sendHelpRow(sender, "/admin locatorrange <blocks>", "Set global locator bar range");
         sendHelpRow(sender, "/admin armorstandcmd <...>", "Manage armor stand commands");
@@ -345,7 +345,7 @@ public class AdminCommandModule extends SpotPlugin implements CommandExecutor, T
             return switch (sub) {
                 case "startrestart" -> filterPrefix(List.of("30s", "60s", "2m", "5m", "10m", "15m"), args[1]);
                 case "celebrate" -> filterPrefix(onlinePlayerNames(), args[1]);
-                case "survey" -> filterPrefix(List.of("open", "send", "reset"), args[1]);
+                case "survey" -> filterPrefix(List.of("open", "send", "reset", "recap", "reload"), args[1]);
                 case "vote" -> filterPrefix(List.of("sync"), args[1]);
                 case "armorstandcmd" -> filterPrefix(List.of("addcmd", "clear", "info", "edit", "config"), args[1]);
                 case "snowball" -> filterPrefix(onlinePlayerNames(), args[1]);
