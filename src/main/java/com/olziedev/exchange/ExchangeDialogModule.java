@@ -181,6 +181,19 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
                 }, opts))
                 .build());
 
+        buttons.add(ActionButton.builder(color("&#48ab76Convert Old Keys"))
+                .tooltip(color("&#48ab76Convert Old Keys\n&fExchanges any old physical crate keys in your inventory\n&finto the new stackable Evergreen crate keys.\n\n&#7db597Click here &fto convert all old keys in your inventory."))
+                .width(260)
+                .action(DialogAction.customClick((res, aud) -> {
+                    if (aud instanceof Player p) {
+                        Bukkit.getScheduler().runTask(this.plugin, () -> {
+                            p.closeDialog();
+                            p.performCommand("exchangekeys");
+                        });
+                    }
+                }, opts))
+                .build());
+
         ActionButton closeBtn = ActionButton.builder(color("&cClose"))
                 .tooltip(color("&#7db597Click here &fto close Exchange."))
                 .width(120)
