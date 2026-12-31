@@ -75,13 +75,13 @@ public class RunFasterOnPathsModule implements PurpurExtrasModule, Listener {
 
     @EventHandler(ignoreCancelled = true, priority = EventPriority.NORMAL)
     public void onPlayerMoveOnPath(PlayerMoveEvent event) {
-        if (!event.hasChangedPosition()) return;
+        if (!event.hasChangedBlock()) return;
         Player player = event.getPlayer();
-        if (player.isFlying()) return;
-        if (player.isGliding()) return;
-        if (player.isInsideVehicle()) return;
+        if (player.isFlying() || player.isGliding() || player.isInsideVehicle()) return;
 
-        Block block = player.getLocation().clone().subtract(0.0, 0.1, 0.0).getBlock();
+        org.bukkit.Location to = event.getTo();
+        if (to == null || to.getWorld() == null) return;
+        Block block = to.getWorld().getBlockAt(to.getBlockX(), (int) Math.floor(to.getY() - 0.1), to.getBlockZ());
         if (block.getType().isAir()) return;
         AttributeInstance attributeInstance = player.getAttribute(Attribute.MOVEMENT_SPEED);
         if (attributeInstance == null) return;

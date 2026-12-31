@@ -51,10 +51,12 @@ public class VoidTotemModule implements PurpurExtrasModule, Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlayerMove(PlayerMoveEvent event) {
-        if (!event.hasChangedPosition() || event.getTo() == null) return;
-        Location location = event.getTo().clone();
-        if (location.subtract(0, 0.05, 0).getBlock().getType().isAir()) return;
-        lastGroundedLocations.put(event.getPlayer().getUniqueId(), event.getTo().toCenterLocation());
+        if (!event.hasChangedBlock()) return;
+        Location to = event.getTo();
+        if (to == null || to.getWorld() == null) return;
+        int by = (int) Math.floor(to.getY() - 0.05);
+        if (to.getWorld().getBlockAt(to.getBlockX(), by, to.getBlockZ()).getType().isAir()) return;
+        lastGroundedLocations.put(event.getPlayer().getUniqueId(), to.toCenterLocation());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
