@@ -290,33 +290,31 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
                 }, opts))
                 .build());
 
-        if (fromPreferences) {
-            buttons.add(ActionButton.builder(color("&8« &#7db597Back to Preferences"))
-                    .tooltip(color("&#7db597Click here &fto return to Preferences."))
-                    .width(260)
-                    .action(DialogAction.customClick((res, aud) -> {
-                        if (aud instanceof Player p) {
-                            Bukkit.getScheduler().runTask(this.plugin, () -> {
-                                PreferencesDialogModule prefs = PreferencesDialogModule.getInstance();
-                                if (prefs != null) prefs.openDialog(p, true);
-                                else p.closeDialog();
-                            });
-                        }
-                    }, opts))
-                    .build());
-        }
-
-        ActionButton closeBtn = ActionButton.builder(color("&cClose"))
-                .tooltip(color("&#7db597Click here &fto close this menu."))
-                .width(120)
-                .action(DialogAction.customClick((res, aud) -> {
-                    if (aud instanceof Player p) {
-                        Bukkit.getScheduler().runTask(this.plugin, p::closeDialog);
-                    } else {
-                        aud.closeDialog();
-                    }
-                }, opts))
-                .build();
+        ActionButton exitBtn = fromPreferences
+                ? ActionButton.builder(color("&8« &#7db597Back to Preferences"))
+                        .tooltip(color("&#7db597Click here &fto return to Preferences."))
+                        .width(160)
+                        .action(DialogAction.customClick((res, aud) -> {
+                            if (aud instanceof Player p) {
+                                Bukkit.getScheduler().runTask(this.plugin, () -> {
+                                    PreferencesDialogModule prefs = PreferencesDialogModule.getInstance();
+                                    if (prefs != null) prefs.openDialog(p, true);
+                                    else p.closeDialog();
+                                });
+                            }
+                        }, opts))
+                        .build()
+                : ActionButton.builder(color("&cClose"))
+                        .tooltip(color("&#7db597Click here &fto close this menu."))
+                        .width(120)
+                        .action(DialogAction.customClick((res, aud) -> {
+                            if (aud instanceof Player p) {
+                                Bukkit.getScheduler().runTask(this.plugin, p::closeDialog);
+                            } else {
+                                aud.closeDialog();
+                            }
+                        }, opts))
+                        .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
                 .base(DialogBase.builder(Component.empty())
@@ -325,7 +323,7 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
                         .afterAction(DialogBase.DialogAfterAction.NONE)
                         .body(bodies)
                         .build())
-                .type(DialogType.multiAction(buttons, closeBtn, 1)));
+                .type(DialogType.multiAction(buttons, exitBtn, 1)));
 
         if (!silent && isSoundEnabled(player, SoundPref.MENU)) {
             player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.2f, 1.3f);
@@ -449,33 +447,31 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
                     .build());
         }
 
-        if (fromPreferences) {
-            buttons.add(ActionButton.builder(color("&8« &#7db597Back to Preferences"))
-                    .tooltip(color("&#7db597Click here &fto return to Preferences."))
-                    .width(260)
-                    .action(DialogAction.customClick((res, aud) -> {
-                        if (aud instanceof Player p) {
-                            Bukkit.getScheduler().runTask(this.plugin, () -> {
-                                PreferencesDialogModule prefs = PreferencesDialogModule.getInstance();
-                                if (prefs != null) prefs.openDialog(p, true);
-                                else p.closeDialog();
-                            });
-                        }
-                    }, opts))
-                    .build());
-        }
-
-        ActionButton closeBtn = ActionButton.builder(color("&cClose"))
-                .tooltip(color("&#7db597Click here &fto close this menu."))
-                .width(120)
-                .action(DialogAction.customClick((res, aud) -> {
-                    if (aud instanceof Player p) {
-                        Bukkit.getScheduler().runTask(this.plugin, p::closeDialog);
-                    } else {
-                        aud.closeDialog();
-                    }
-                }, opts))
-                .build();
+        ActionButton exitBtn = fromPreferences
+                ? ActionButton.builder(color("&8« &#7db597Back to Preferences"))
+                        .tooltip(color("&#7db597Click here &fto return to Preferences."))
+                        .width(160)
+                        .action(DialogAction.customClick((res, aud) -> {
+                            if (aud instanceof Player p) {
+                                Bukkit.getScheduler().runTask(this.plugin, () -> {
+                                    PreferencesDialogModule prefs = PreferencesDialogModule.getInstance();
+                                    if (prefs != null) prefs.openDialog(p, true);
+                                    else p.closeDialog();
+                                });
+                            }
+                        }, opts))
+                        .build()
+                : ActionButton.builder(color("&cClose"))
+                        .tooltip(color("&#7db597Click here &fto close this menu."))
+                        .width(120)
+                        .action(DialogAction.customClick((res, aud) -> {
+                            if (aud instanceof Player p) {
+                                Bukkit.getScheduler().runTask(this.plugin, p::closeDialog);
+                            } else {
+                                aud.closeDialog();
+                            }
+                        }, opts))
+                        .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
                 .base(DialogBase.builder(Component.empty())
@@ -484,7 +480,7 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
                         .afterAction(DialogBase.DialogAfterAction.NONE)
                         .body(bodies)
                         .build())
-                .type(DialogType.multiAction(buttons, closeBtn, 1)));
+                .type(DialogType.multiAction(buttons, exitBtn, 1)));
 
         if (!silent && isSoundEnabled(player, SoundPref.MENU)) {
             player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.2f, 1.3f);

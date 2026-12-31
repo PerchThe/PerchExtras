@@ -380,9 +380,8 @@ public class GlowDialogModule extends SpotPlugin implements Listener {
                         .build());
             }
 
-            // Bottom row: Disable + Features back
+            // Bottom centered: Remove Glow
             buttons.add(disableGlowButton(tab, opts));
-            buttons.add(backToFeaturesButton(opts));
         } else {
             buttons.add(tabButton("« Standard Glows", "Return to the 14 Standard glow colors.", GlowTab.STANDARD, opts));
             buttons.add(tabButton("« Pride Glows", "View all 14 Pride glow animations.", GlowTab.PRIDE, opts));
@@ -462,21 +461,6 @@ public class GlowDialogModule extends SpotPlugin implements Listener {
                             Bukkit.getScheduler().runTaskLater(this.plugin, () -> {
                                 if (p.isOnline()) openDialog(p, currentTab, true, "&7Removed your current glow.");
                             }, 2L);
-                        });
-                    }
-                }, opts))
-                .build();
-    }
-
-    private ActionButton backToFeaturesButton(ClickCallback.Options opts) {
-        return ActionButton.builder(color("&8« &#7db597Features Guide"))
-                .tooltip(color("&#7db597Click here &fto open the Features menu."))
-                .width(156)
-                .action(DialogAction.customClick((res, aud) -> {
-                    if (aud instanceof Player p) {
-                        Bukkit.getScheduler().runTask(this.plugin, () -> {
-                            p.closeDialog();
-                            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "dm open features " + p.getName());
                         });
                     }
                 }, opts))

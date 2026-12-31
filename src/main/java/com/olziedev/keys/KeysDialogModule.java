@@ -263,35 +263,35 @@ public class KeysDialogModule extends SpotPlugin implements Listener {
                 }, opts))
                 .build());
 
-        buttons.add(ActionButton.builder(color("&8« &#7db597Back to Exchange"))
-                .tooltip(color("&#7db597Click here &fto open the Exchange hub."))
-                .width(156)
-                .action(DialogAction.customClick((res, aud) -> {
-                    if (aud instanceof Player p) {
-                        Bukkit.getScheduler().runTask(this.plugin, () -> {
-                            ExchangeDialogModule ex = ExchangeDialogModule.getInstance();
-                            if (ex != null) {
-                                ex.openHubDialog(p, true);
-                            } else {
-                                p.closeDialog();
-                                p.performCommand("exchange");
+        ActionButton exitBtn = fromExchange
+                ? ActionButton.builder(color("&8« &#7db597Back to Exchange"))
+                        .tooltip(color("&#7db597Click here &fto return to the Exchange hub."))
+                        .width(160)
+                        .action(DialogAction.customClick((res, aud) -> {
+                            if (aud instanceof Player p) {
+                                Bukkit.getScheduler().runTask(this.plugin, () -> {
+                                    ExchangeDialogModule ex = ExchangeDialogModule.getInstance();
+                                    if (ex != null) {
+                                        ex.openHubDialog(p, true);
+                                    } else {
+                                        p.closeDialog();
+                                        p.performCommand("exchange");
+                                    }
+                                });
                             }
-                        });
-                    }
-                }, opts))
-                .build());
-
-        ActionButton closeBtn = ActionButton.builder(color("&cClose"))
-                .tooltip(color("&#7db597Click here &fto close Virtual Keys."))
-                .width(120)
-                .action(DialogAction.customClick((res, aud) -> {
-                    if (aud instanceof Player p) {
-                        Bukkit.getScheduler().runTask(this.plugin, p::closeDialog);
-                    } else {
-                        aud.closeDialog();
-                    }
-                }, opts))
-                .build();
+                        }, opts))
+                        .build()
+                : ActionButton.builder(color("&cClose"))
+                        .tooltip(color("&#7db597Click here &fto close Virtual Keys."))
+                        .width(120)
+                        .action(DialogAction.customClick((res, aud) -> {
+                            if (aud instanceof Player p) {
+                                Bukkit.getScheduler().runTask(this.plugin, p::closeDialog);
+                            } else {
+                                aud.closeDialog();
+                            }
+                        }, opts))
+                        .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
                 .base(DialogBase.builder(Component.empty())
@@ -300,7 +300,7 @@ public class KeysDialogModule extends SpotPlugin implements Listener {
                         .afterAction(DialogBase.DialogAfterAction.NONE)
                         .body(bodies)
                         .build())
-                .type(DialogType.multiAction(buttons, closeBtn, 2)));
+                .type(DialogType.multiAction(buttons, exitBtn, 2)));
 
         if (!silent && PlayerEffectsModule.isSoundEnabled(player, PlayerEffectsModule.SoundPref.MENU)) {
             player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.2f, 1.3f);

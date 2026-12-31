@@ -322,20 +322,7 @@ public class JobsLeaderboardDialogModule extends SpotPlugin implements Listener 
                     .build());
         }
 
-        // Bottom utility row: Back to Jobs + View More in Chat (/evergreenlb top)
-        buttons.add(ActionButton.builder(color("&8« &#7db597Back to Jobs"))
-                .tooltip(color("&#7db597Click here &fto return to the Jobs menu."))
-                .width(156)
-                .action(DialogAction.customClick((res, aud) -> {
-                    if (aud instanceof Player p) {
-                        Bukkit.getScheduler().runTask(this.plugin, () -> {
-                            p.closeDialog();
-                            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "dm open jobs " + p.getName());
-                        });
-                    }
-                }, opts))
-                .build());
-
+        // Full Pages in Chat (/evergreenlb top)
         buttons.add(ActionButton.builder(color("&#7db597Full Pages in Chat &8»"))
                 .tooltip(color("&#48ab76Full Leaderboard\n&fPrint paginated rankings in chat.\n\n&#7db597Click here &fto view in chat."))
                 .width(156)
@@ -349,14 +336,15 @@ public class JobsLeaderboardDialogModule extends SpotPlugin implements Listener 
                 }, opts))
                 .build());
 
-        ActionButton closeBtn = ActionButton.builder(color("&cClose"))
-                .tooltip(color("&#7db597Click here &fto close Jobs Leaderboards."))
-                .width(120)
+        ActionButton backBtn = ActionButton.builder(color("&8« &#7db597Back to Jobs"))
+                .tooltip(color("&#7db597Click here &fto return to the Jobs menu."))
+                .width(160)
                 .action(DialogAction.customClick((res, aud) -> {
                     if (aud instanceof Player p) {
-                        Bukkit.getScheduler().runTask(this.plugin, p::closeDialog);
-                    } else {
-                        aud.closeDialog();
+                        Bukkit.getScheduler().runTask(this.plugin, () -> {
+                            p.closeDialog();
+                            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "dm open jobs " + p.getName());
+                        });
                     }
                 }, opts))
                 .build();
@@ -368,7 +356,7 @@ public class JobsLeaderboardDialogModule extends SpotPlugin implements Listener 
                         .afterAction(DialogBase.DialogAfterAction.NONE)
                         .body(bodies)
                         .build())
-                .type(DialogType.multiAction(buttons, closeBtn, 2)));
+                .type(DialogType.multiAction(buttons, backBtn, 2)));
 
         if (!silent && PlayerEffectsModule.isSoundEnabled(player, PlayerEffectsModule.SoundPref.MENU)) {
             player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.2f, 1.3f);

@@ -285,25 +285,12 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
                 }, opts))
                 .build());
 
-        // Back button (balances the row!)
-        buttons.add(ActionButton.builder(color("&8« &#7db597Back to Exchange"))
+        ActionButton backBtn = ActionButton.builder(color("&8« &#7db597Back to Exchange"))
                 .tooltip(color("&#7db597Click here &fto return to the Exchange hub."))
-                .width(152)
+                .width(160)
                 .action(DialogAction.customClick((res, aud) -> {
                     if (aud instanceof Player p) {
                         Bukkit.getScheduler().runTask(this.plugin, () -> openHubDialog(p, true));
-                    }
-                }, opts))
-                .build());
-
-        ActionButton closeBtn = ActionButton.builder(color("&cClose"))
-                .tooltip(color("&#7db597Click here &fto close this menu."))
-                .width(120)
-                .action(DialogAction.customClick((res, aud) -> {
-                    if (aud instanceof Player p) {
-                        Bukkit.getScheduler().runTask(this.plugin, p::closeDialog);
-                    } else {
-                        aud.closeDialog();
                     }
                 }, opts))
                 .build();
@@ -316,7 +303,7 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
                         .body(bodies)
                         .inputs(List.of(customInput))
                         .build())
-                .type(DialogType.multiAction(buttons, closeBtn, 2)));
+                .type(DialogType.multiAction(buttons, backBtn, 2)));
 
         if (!silent && PlayerEffectsModule.isSoundEnabled(player, PlayerEffectsModule.SoundPref.MENU)) {
             player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.2f, 1.3f);
@@ -429,24 +416,12 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
                 }, opts))
                 .build());
 
-        buttons.add(ActionButton.builder(color("&8« &#7db597Back to Exchange"))
+        ActionButton backBtn = ActionButton.builder(color("&8« &#7db597Back to Exchange"))
                 .tooltip(color("&#7db597Click here &fto return to the Exchange hub."))
-                .width(152)
+                .width(160)
                 .action(DialogAction.customClick((res, aud) -> {
                     if (aud instanceof Player p) {
                         Bukkit.getScheduler().runTask(this.plugin, () -> openHubDialog(p, true));
-                    }
-                }, opts))
-                .build());
-
-        ActionButton closeBtn = ActionButton.builder(color("&cClose"))
-                .tooltip(color("&#7db597Click here &fto close this menu."))
-                .width(120)
-                .action(DialogAction.customClick((res, aud) -> {
-                    if (aud instanceof Player p) {
-                        Bukkit.getScheduler().runTask(this.plugin, p::closeDialog);
-                    } else {
-                        aud.closeDialog();
                     }
                 }, opts))
                 .build();
@@ -459,7 +434,7 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
                         .body(bodies)
                         .inputs(List.of(customInput))
                         .build())
-                .type(DialogType.multiAction(buttons, closeBtn, 2)));
+                .type(DialogType.multiAction(buttons, backBtn, 2)));
 
         if (!silent && PlayerEffectsModule.isSoundEnabled(player, PlayerEffectsModule.SoundPref.MENU)) {
             player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.2f, 1.3f);

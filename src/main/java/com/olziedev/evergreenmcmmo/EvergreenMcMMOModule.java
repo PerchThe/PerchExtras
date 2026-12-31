@@ -910,28 +910,15 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
                 .lifetime(Duration.ofMinutes(20))
                 .build();
 
-        List<ActionButton> buttons = new ArrayList<>();
-        buttons.add(ActionButton.builder(color("&8« &#7db597Back to Excavation"))
+        ActionButton backBtn = ActionButton.builder(color("&8« &#7db597Back to Excavation"))
                 .tooltip(color("&#7db597Click here &fto return to the Excavation skill menu."))
-                .width(220)
+                .width(160)
                 .action(DialogAction.customClick((res, aud) -> {
                     if (aud instanceof Player p) {
                         Bukkit.getScheduler().runTask(this.plugin, () -> {
                             p.closeDialog();
                             openDm(p, "skills_excavation");
                         });
-                    }
-                }, opts))
-                .build());
-
-        ActionButton closeBtn = ActionButton.builder(color("&cClose"))
-                .tooltip(color("&#7db597Click here &fto close."))
-                .width(120)
-                .action(DialogAction.customClick((res, aud) -> {
-                    if (aud instanceof Player p) {
-                        Bukkit.getScheduler().runTask(this.plugin, p::closeDialog);
-                    } else {
-                        aud.closeDialog();
                     }
                 }, opts))
                 .build();
@@ -943,7 +930,7 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
                         .afterAction(DialogBase.DialogAfterAction.NONE)
                         .body(bodies)
                         .build())
-                .type(DialogType.multiAction(buttons, closeBtn, 1)));
+                .type(DialogType.notice(backBtn)));
 
         if (!silent && PlayerEffectsModule.isSoundEnabled(player, PlayerEffectsModule.SoundPref.MENU)) {
             player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.2f, 1.3f);
@@ -1019,27 +1006,15 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
                     .build());
         }
 
-        buttons.add(ActionButton.builder(color("&8« &#7db597Back to Fishing"))
+        ActionButton backBtn = ActionButton.builder(color("&8« &#7db597Back to Fishing"))
                 .tooltip(color("&#7db597Click here &fto return to the Fishing skill menu."))
-                .width(102)
+                .width(160)
                 .action(DialogAction.customClick((res, aud) -> {
                     if (aud instanceof Player p) {
                         Bukkit.getScheduler().runTask(this.plugin, () -> {
                             p.closeDialog();
                             openDm(p, "skills_fishing");
                         });
-                    }
-                }, opts))
-                .build());
-
-        ActionButton closeBtn = ActionButton.builder(color("&cClose"))
-                .tooltip(color("&#7db597Click here &fto close."))
-                .width(120)
-                .action(DialogAction.customClick((res, aud) -> {
-                    if (aud instanceof Player p) {
-                        Bukkit.getScheduler().runTask(this.plugin, p::closeDialog);
-                    } else {
-                        aud.closeDialog();
                     }
                 }, opts))
                 .build();
@@ -1051,7 +1026,7 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
                         .afterAction(DialogBase.DialogAfterAction.NONE)
                         .body(bodies)
                         .build())
-                .type(DialogType.multiAction(buttons, closeBtn, 3)));
+                .type(DialogType.multiAction(buttons, backBtn, 3)));
 
         if (!silent && PlayerEffectsModule.isSoundEnabled(player, PlayerEffectsModule.SoundPref.MENU)) {
             player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.2f, 1.3f);

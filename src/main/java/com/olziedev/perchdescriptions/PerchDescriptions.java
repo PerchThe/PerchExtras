@@ -517,33 +517,31 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
                     .build());
         }
 
-        if (fromPreferences) {
-            buttons.add(ActionButton.builder(color("&8« &#7db597Back to Preferences"))
-                    .tooltip(color("&#7db597Click here &fto return to Preferences."))
-                    .width(280)
-                    .action(DialogAction.customClick((res, aud) -> {
-                        if (aud instanceof Player p) {
-                            Bukkit.getScheduler().runTask(this.plugin, () -> {
-                                PreferencesDialogModule prefs = PreferencesDialogModule.getInstance();
-                                if (prefs != null) prefs.openDialog(p, true);
-                                else p.closeDialog();
-                            });
-                        }
-                    }, opts))
-                    .build());
-        }
-
-        ActionButton closeBtn = ActionButton.builder(color("&cClose"))
-                .tooltip(color("&#7db597Click here &fto close this menu."))
-                .width(120)
-                .action(DialogAction.customClick((res, aud) -> {
-                    if (aud instanceof Player p) {
-                        Bukkit.getScheduler().runTask(this.plugin, p::closeDialog);
-                    } else {
-                        aud.closeDialog();
-                    }
-                }, opts))
-                .build();
+        ActionButton exitBtn = fromPreferences
+                ? ActionButton.builder(color("&8« &#7db597Back to Preferences"))
+                        .tooltip(color("&#7db597Click here &fto return to Preferences."))
+                        .width(160)
+                        .action(DialogAction.customClick((res, aud) -> {
+                            if (aud instanceof Player p) {
+                                Bukkit.getScheduler().runTask(this.plugin, () -> {
+                                    PreferencesDialogModule prefs = PreferencesDialogModule.getInstance();
+                                    if (prefs != null) prefs.openDialog(p, true);
+                                    else p.closeDialog();
+                                });
+                            }
+                        }, opts))
+                        .build()
+                : ActionButton.builder(color("&cClose"))
+                        .tooltip(color("&#7db597Click here &fto close this menu."))
+                        .width(120)
+                        .action(DialogAction.customClick((res, aud) -> {
+                            if (aud instanceof Player p) {
+                                Bukkit.getScheduler().runTask(this.plugin, p::closeDialog);
+                            } else {
+                                aud.closeDialog();
+                            }
+                        }, opts))
+                        .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
                 .base(DialogBase.builder(Component.empty())
@@ -552,7 +550,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
                         .afterAction(DialogBase.DialogAfterAction.NONE)
                         .body(bodies)
                         .build())
-                .type(DialogType.multiAction(buttons, closeBtn, 1)));
+                .type(DialogType.multiAction(buttons, exitBtn, 1)));
 
         if (!silent) {
             player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.4f, 1.15f);
@@ -613,9 +611,9 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
                 }, opts))
                 .build());
 
-        ActionButton backBtn = ActionButton.builder(color("&8« &cBack"))
+        ActionButton backBtn = ActionButton.builder(color("&8« &#7db597Back"))
                 .tooltip(color("&#7db597Click here &fto return to Player Information."))
-                .width(120)
+                .width(160)
                 .action(DialogAction.customClick((res, aud) -> {
                     if (aud instanceof Player p) {
                         Bukkit.getScheduler().runTask(this.plugin, () -> openProfileDialog(p, true, fromPreferences));
@@ -728,9 +726,9 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
                     .build());
         }
 
-        ActionButton backBtn = ActionButton.builder(color("&8« &cBack"))
+        ActionButton backBtn = ActionButton.builder(color("&8« &#7db597Back"))
                 .tooltip(color("&#7db597Click here &fto return to Player Information."))
-                .width(120)
+                .width(160)
                 .action(DialogAction.customClick((res, aud) -> {
                     if (aud instanceof Player p) {
                         Bukkit.getScheduler().runTask(this.plugin, () -> openProfileDialog(p, true, fromPreferences));

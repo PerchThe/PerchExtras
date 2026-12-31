@@ -190,9 +190,8 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
                 }, opts))
                 .build());
 
-        buttons.add(backToMenuBtn("claimsettings", "Back to Claim Settings", 152, opts));
-
-        showMultiDialog(player, "&#48ab76Claim Time", bodies, buttons, 2, silent, opts);
+        showMultiDialog(player, bodies, buttons,
+                backToMenuBtn("claimsettings", "Back to Claim Settings", 160, opts), 2, silent);
     }
 
     // -------------------------------------------------------------------------
@@ -255,9 +254,8 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
                 }, opts))
                 .build());
 
-        buttons.add(backToMenuBtn("claimsettings", "Back to Claim Settings", 152, opts));
-
-        showMultiDialog(player, "&#48ab76Claim Weather", bodies, buttons, 2, silent, opts);
+        showMultiDialog(player, bodies, buttons,
+                backToMenuBtn("claimsettings", "Back to Claim Settings", 160, opts), 2, silent);
     }
 
     // -------------------------------------------------------------------------
@@ -309,9 +307,8 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
                     openElevatorsDialog(p, true);
                 }));
 
-        buttons.add(backToMenuBtn("claimsettingspage2", "Back to Claim Settings", 260, opts));
-
-        showMultiDialog(player, "&#48ab76Claim Elevators", bodies, buttons, 1, silent, opts);
+        showMultiDialog(player, bodies, buttons,
+                backToMenuBtn("claimsettingspage2", "Back to Claim Settings", 160, opts), 1, silent);
     }
 
     // -------------------------------------------------------------------------
@@ -372,9 +369,8 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
                     openMusicDialog(p, true);
                 }));
 
-        buttons.add(backToMenuBtn("claimsettingspage2", "Back to Claim Settings", 260, opts));
-
-        showMultiDialog(player, "&#48ab76Note Blocks & Jukeboxes", bodies, buttons, 1, silent, opts);
+        showMultiDialog(player, bodies, buttons,
+                backToMenuBtn("claimsettingspage2", "Back to Claim Settings", 160, opts), 1, silent);
     }
 
     // -------------------------------------------------------------------------
@@ -460,9 +456,8 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
             }
         }
 
-        buttons.add(backToMenuBtn("claimsettings", "Back to Claim Settings", 260, opts));
-
-        showMultiDialog(player, "&#48ab76No Monster Spawns", bodies, buttons, 1, silent, opts);
+        showMultiDialog(player, bodies, buttons,
+                backToMenuBtn("claimsettings", "Back to Claim Settings", 160, opts), 1, silent);
     }
 
     // -------------------------------------------------------------------------
@@ -530,9 +525,8 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
                 }, opts))
                 .build());
 
-        buttons.add(backToMenuBtn("claimsettings", "Back to Claim Settings", 152, opts));
-
-        showMultiDialog(player, "&#48ab76Public Trust", bodies, buttons, 2, silent, opts);
+        showMultiDialog(player, bodies, buttons,
+                backToMenuBtn("claimsettings", "Back to Claim Settings", 160, opts), 2, silent);
     }
 
     private void openTrustConfirmDialog(Player player, String trustTitle, String command, String warning) {
@@ -674,20 +668,12 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
                 .build();
     }
 
-    private void showMultiDialog(Player player, String title, List<DialogBody> bodies,
-                                 List<ActionButton> buttons, int columns, boolean silent,
-                                 ClickCallback.Options opts) {
-        ActionButton closeBtn = ActionButton.builder(color("&cClose"))
-                .tooltip(color("&#7db597Click here &fto close this menu."))
-                .width(120)
-                .action(DialogAction.customClick((res, aud) -> {
-                    if (aud instanceof Player p) {
-                        Bukkit.getScheduler().runTask(this.plugin, p::closeDialog);
-                    } else {
-                        aud.closeDialog();
-                    }
-                }, opts))
-                .build();
+    private void showMultiDialog(Player player, List<DialogBody> bodies,
+                                 List<ActionButton> buttons, ActionButton exitBtn,
+                                 int columns, boolean silent) {
+        DialogType dialogType = buttons.isEmpty()
+                ? DialogType.notice(exitBtn)
+                : DialogType.multiAction(buttons, exitBtn, columns);
 
         Dialog dialog = Dialog.create(b -> b.empty()
                 .base(DialogBase.builder(Component.empty())
@@ -696,7 +682,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
                         .afterAction(DialogBase.DialogAfterAction.NONE)
                         .body(bodies)
                         .build())
-                .type(DialogType.multiAction(buttons, closeBtn, columns)));
+                .type(dialogType));
 
         if (!silent && PlayerEffectsModule.isSoundEnabled(player, PlayerEffectsModule.SoundPref.MENU)) {
             player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.2f, 1.3f);
