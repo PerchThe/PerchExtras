@@ -7,6 +7,7 @@ import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
@@ -15,6 +16,10 @@ import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
+import org.bukkit.event.server.PluginEnableEvent;
+import org.bukkit.plugin.Plugin;
+
+import java.lang.reflect.Method;
 
 import java.util.Locale;
 import java.util.Map;
@@ -33,6 +38,7 @@ public class TeleportEffectsModule extends SpotPlugin implements Listener {
 
     private final Map<UUID, Long> lastPlayerWarpCmd = new ConcurrentHashMap<>();
     private final Map<UUID, Long> lastEffectAt = new ConcurrentHashMap<>();
+    private final Listener ewHookListener = new Listener() {};
 
     @Override
     public String getName() {
@@ -42,20 +48,61 @@ public class TeleportEffectsModule extends SpotPlugin implements Listener {
     @Override
     public void onEnable() {
         Bukkit.getPluginManager().registerEvents(this, this.plugin);
+        hookEvergreenWarpsTeleportEvent();
     }
 
     @Override
     public void onDisable() {
         HandlerList.unregisterAll(this);
+        HandlerList.unregisterAll(ewHookListener);
         lastPlayerWarpCmd.clear();
         lastEffectAt.clear();
+    }
+
+    @EventHandler
+    public void onPluginEnable(PluginEnableEvent event) {
+        if (event.getPlugin().getName().equalsIgnoreCase("EvergreenWarps")) {
+            hookEvergreenWarpsTeleportEvent();
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private void hookEvergreenWarpsTeleportEvent() {
+        HandlerList.unregisterAll(ewHookListener);
+        Plugin ew = Bukkit.getPluginManager().getPlugin("EvergreenWarps");
+        if (ew == null || !ew.isEnabled()) return;
+        try {
+            Class<?> raw = Class.forName("ever.green.warps.api.events.EvergreenWarpTeleportEvent", false, ew.getClass().getClassLoader());
+            if (!Event.class.isAssignableFrom(raw)) return;
+            Class<? extends Event> eventClass = (Class<? extends Event>) raw;
+            Method getPlayer = raw.getMethod("getPlayer");
+            Bukkit.getPluginManager().registerEvent(
+                    eventClass,
+                    ewHookListener,
+                    EventPriority.MONITOR,
+                    (l, ev) -> {
+                        try {
+                            Object pObj = getPlayer.invoke(ev);
+                            if (pObj instanceof Player p) {
+                                lastPlayerWarpCmd.put(p.getUniqueId(), System.currentTimeMillis());
+                            }
+                        } catch (Throwable ignored) {}
+                    },
+                    this.plugin,
+                    true
+            );
+        } catch (Throwable ignored) {}
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onCommand(PlayerCommandPreprocessEvent event) {
         String lower = event.getMessage().trim().toLowerCase(Locale.ROOT);
-        if (lower.startsWith("/w ") || lower.startsWith("/warp ") || lower.startsWith("/warps ")
-                || lower.startsWith("/pw ") || lower.startsWith("/pwarp ") || lower.startsWith("/playerwarps ")) {
+        if (lower.equals("/w") || lower.startsWith("/w ")
+                || lower.equals("/warp") || lower.startsWith("/warp ")
+                || lower.equals("/warps") || lower.startsWith("/warps ")
+                || lower.equals("/pw") || lower.startsWith("/pw ")
+                || lower.equals("/pwarp") || lower.startsWith("/pwarp ")
+                || lower.equals("/playerwarps") || lower.startsWith("/playerwarps ")) {
             lastPlayerWarpCmd.put(event.getPlayer().getUniqueId(), System.currentTimeMillis());
         }
     }
