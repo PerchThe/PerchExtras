@@ -831,7 +831,6 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
     private void openRemindLaterDialog(Player player, int returnStep, boolean manualTrigger) {
         List<DialogBody> bodies = new ArrayList<>();
         bodies.add(DialogBody.item(makeIcon("CLOCK", true))
-                .description(DialogBody.plainMessage(color("&#7db597&lSchedule a Reminder"), estimateMaxLineWidth("&#7db597&lSchedule a Reminder") + 14))
                 .showDecorations(false)
                 .showTooltip(false)
                 .width(20)

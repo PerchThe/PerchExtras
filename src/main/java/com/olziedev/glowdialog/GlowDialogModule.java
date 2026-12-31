@@ -270,7 +270,6 @@ public class GlowDialogModule extends SpotPlugin implements Listener {
 
         int headerW = Math.min(340, Math.max(150, estimateTextWidth(headerLine) + 16));
         bodies.add(DialogBody.item(makeGlowingIcon(headerMat))
-                .description(DialogBody.plainMessage(color(headerLine), headerW))
                 .showDecorations(false)
                 .showTooltip(false)
                 .width(20)
@@ -280,7 +279,7 @@ public class GlowDialogModule extends SpotPlugin implements Listener {
         String subtitle = switch (tab) {
             case STANDARD -> "&7Pick any color below. Switch between &#7db597Solid &7and &#7db597Slow Blink &7mode!";
             case PRIDE -> "&7Celebrate with animated Pride flag glow outlines!";
-            case EVENT -> "&7Seasonal Evergreen event glow animations!";
+            case EVENT -> "&7Seasonal event glow animations!";
         };
         if (currentGlow != null && !currentGlow.isEmpty()) {
             subtitle = "&7Active Glow: " + currentGlow + "\n" + subtitle;

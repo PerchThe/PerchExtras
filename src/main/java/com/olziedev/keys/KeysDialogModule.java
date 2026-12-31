@@ -213,7 +213,6 @@ public class KeysDialogModule extends SpotPlugin implements Listener {
         String headerLine = "&#48ab76Virtual Key &fExchange";
         int headerW = Math.min(340, Math.max(150, estimateTextWidth(headerLine) + 16));
         bodies.add(DialogBody.item(makeGlowingIcon(Material.TRIPWIRE_HOOK))
-                .description(DialogBody.plainMessage(color(headerLine), headerW))
                 .showDecorations(false)
                 .showTooltip(false)
                 .width(20)

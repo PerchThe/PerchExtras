@@ -193,10 +193,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
     public void openDialog(Player player, boolean silent) {
         List<DialogBody> bodies = new ArrayList<>();
 
-        String headerLine = "&#48ab76" + player.getName() + "'s &fPreferences";
-        int headerW = Math.min(340, Math.max(150, estimateTextWidth(headerLine) + 16));
         bodies.add(DialogBody.item(makeGlowingIcon(Material.COMPARATOR))
-                .description(DialogBody.plainMessage(color(headerLine), headerW))
                 .showDecorations(false)
                 .showTooltip(false)
                 .width(20)
@@ -204,7 +201,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
                 .build());
 
         bodies.add(DialogBody.plainMessage(
-                color("&fCustomize your Evergreen experience. Click any toggle to flip it live."),
+                color("&fCustomize your experience. Click any toggle to flip it live."),
                 320
         ));
 
@@ -218,7 +215,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
         // --- Sub-Menus (8 items = 4 clean rows of 2 columns) ---
 
         buttons.add(subMenuButton("Sound Effects",
-                "Toggle individual Evergreen sounds (teleports, menus, DMs, celebrations, etc.).",
+                "Toggle individual sound effects (teleports, menus, DMs, celebrations, etc.).",
                 opts, p -> {
                     PlayerEffectsModule m = PlayerEffectsModule.getInstance();
                     if (m != null) m.openSoundPrefsDialog(p, false, true);
@@ -314,7 +311,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
         // 4. Auto-Announcements (%infiniteannouncements_toggle_announcement% == "True" means OFF)
         boolean announceOn = !papiEquals(player, "%infiniteannouncements_toggle_announcement%", "True");
         buttons.add(toggleButton("Auto-Announcements",
-                "Show periodic Evergreen server tips and announcements in chat.",
+                "Show periodic server tips and announcements in chat.",
                 announceOn, opts, p -> {
                     p.performCommand("ia toggle announcement");
                     p.sendMessage(color("&8» &fAuto-announcements " + (announceOn ? "&cdisabled" : "&aenabled") + "&f."));

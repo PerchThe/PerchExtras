@@ -161,7 +161,6 @@ public class ClaimMessagesModule extends SpotPlugin implements Listener {
         String headerLine = "&#48ab76Claim #" + claimId + "  &8•  &fEnter & Exit Messages";
         int headerW = Math.min(340, Math.max(150, estimateTextWidth(headerLine) + 16));
         bodies.add(DialogBody.item(makeGlowingIcon(Material.OAK_SIGN))
-                .description(DialogBody.plainMessage(color(headerLine), headerW))
                 .showDecorations(false)
                 .showTooltip(false)
                 .width(20)

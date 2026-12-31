@@ -91,7 +91,6 @@ public class WarpCategoryDialogModule extends SpotPlugin implements Listener {
         String headerLine = "&#48ab76Categorize Warp: &#7db597" + warpName;
         int headerW = Math.min(340, Math.max(150, estimateTextWidth(headerLine) + 16));
         bodies.add(DialogBody.item(makeGlowingIcon(Material.COMPASS))
-                .description(DialogBody.plainMessage(color(headerLine), headerW))
                 .showDecorations(false)
                 .showTooltip(false)
                 .width(20)

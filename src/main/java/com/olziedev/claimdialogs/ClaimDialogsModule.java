@@ -719,7 +719,6 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
     private static DialogBody headerBody(Material mat, String text) {
         int headerW = Math.min(340, Math.max(150, estimateTextWidth(text) + 16));
         return DialogBody.item(makeGlowingIcon(mat))
-                .description(DialogBody.plainMessage(color(text), headerW))
                 .showDecorations(false)
                 .showTooltip(false)
                 .width(20)

@@ -123,10 +123,7 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
 
         List<DialogBody> bodies = new ArrayList<>();
 
-        String headerLine = "&#48ab76Evergreen &fVoucher Exchange";
-        int headerW = Math.min(340, Math.max(150, estimateTextWidth(headerLine) + 16));
         bodies.add(DialogBody.item(makeGlowingIcon(Material.EMERALD))
-                .description(DialogBody.plainMessage(color(headerLine), headerW))
                 .showDecorations(false)
                 .showTooltip(false)
                 .width(20)
@@ -134,9 +131,7 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
                 .build());
 
         bodies.add(DialogBody.plainMessage(
-                color("&fConvert your money, claim blocks, or virtual keys into physical vouchers.\n"
-                        + "&7Balance: &#7db597$" + formatLong((long) Math.floor(balance))
-                        + "  &8•  &7Claim Blocks: &#7db597" + formatLong(remainingCb)),
+                color("&fConvert your money, claim blocks, or virtual keys into physical vouchers."),
                 320
         ));
 
@@ -221,10 +216,7 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
 
         List<DialogBody> bodies = new ArrayList<>();
 
-        String headerLine = "&#48ab76Money &fVouchers";
-        int headerW = Math.min(320, Math.max(140, estimateTextWidth(headerLine) + 16));
         bodies.add(DialogBody.item(makeGlowingIcon(Material.PAPER))
-                .description(DialogBody.plainMessage(color(headerLine), headerW))
                 .showDecorations(false)
                 .showTooltip(false)
                 .width(20)
@@ -369,10 +361,7 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
 
         List<DialogBody> bodies = new ArrayList<>();
 
-        String headerLine = "&#48ab76Claim Block &fVouchers";
-        int headerW = Math.min(320, Math.max(150, estimateTextWidth(headerLine) + 16));
         bodies.add(DialogBody.item(makeGlowingIcon(Material.MAP))
-                .description(DialogBody.plainMessage(color(headerLine), headerW))
                 .showDecorations(false)
                 .showTooltip(false)
                 .width(20)

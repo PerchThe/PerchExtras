@@ -233,7 +233,6 @@ public class RtpDialogModule extends SpotPlugin implements Listener {
         String headerLine = "&#48ab76Random Teleport &fSelector";
         int headerW = Math.min(340, Math.max(160, estimateTextWidth(headerLine) + 16));
         bodies.add(DialogBody.item(makeGlowingIcon(Material.ENDER_PEARL))
-                .description(DialogBody.plainMessage(color(headerLine), headerW))
                 .showDecorations(false)
                 .showTooltip(false)
                 .width(20)

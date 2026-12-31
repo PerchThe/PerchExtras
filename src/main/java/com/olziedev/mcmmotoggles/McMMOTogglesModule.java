@@ -286,7 +286,6 @@ public class McMMOTogglesModule extends SpotPlugin implements Listener {
         String headerLine = "&#48ab76mcMMO &fAbility Toggles";
         int headerW = Math.min(320, Math.max(150, estimateTextWidth(headerLine) + 16));
         bodies.add(DialogBody.item(makeGlowingIcon(Material.DIAMOND_SHOVEL))
-                .description(DialogBody.plainMessage(color(headerLine), headerW))
                 .showDecorations(false)
                 .showTooltip(false)
                 .width(20)

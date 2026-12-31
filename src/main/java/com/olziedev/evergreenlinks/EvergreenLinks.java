@@ -203,7 +203,6 @@ public class EvergreenLinks extends SpotPlugin implements CommandExecutor, Liste
         String headerLine = "&#48ab76Evergreen &fLinks";
         int headerW = Math.min(340, Math.max(130, estimateTextWidth(headerLine) + 16));
         bodies.add(DialogBody.item(makeGlowingIcon(Material.COMPASS))
-                .description(DialogBody.plainMessage(color(headerLine), headerW))
                 .showDecorations(false)
                 .showTooltip(false)
                 .width(20)

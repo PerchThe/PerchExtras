@@ -238,10 +238,7 @@ public class JobsLeaderboardDialogModule extends SpotPlugin implements Listener 
     public void openDialog(Player player, JobBoard board, boolean silent) {
         List<DialogBody> bodies = new ArrayList<>();
 
-        String headerLine = board.gradientHeader + " &8| &fTop 10";
-        int headerW = Math.min(340, Math.max(160, estimateTextWidth(headerLine) + 16));
         bodies.add(DialogBody.item(makeGlowingIcon(board.icon))
-                .description(DialogBody.plainMessage(color(headerLine), headerW))
                 .showDecorations(false)
                 .showTooltip(false)
                 .width(20)
@@ -339,7 +336,7 @@ public class JobsLeaderboardDialogModule extends SpotPlugin implements Listener 
                 .build());
 
         buttons.add(ActionButton.builder(color("&#7db597Full Pages in Chat &8»"))
-                .tooltip(color("&#48ab76Full Leaderboard\n&fPrint paginated rankings in chat via EvergreenLeaderboards.\n\n&#7db597Click here &fto view in chat."))
+                .tooltip(color("&#48ab76Full Leaderboard\n&fPrint paginated rankings in chat.\n\n&#7db597Click here &fto view in chat."))
                 .width(156)
                 .action(DialogAction.customClick((res, aud) -> {
                     if (aud instanceof Player p) {
@@ -364,7 +361,7 @@ public class JobsLeaderboardDialogModule extends SpotPlugin implements Listener 
                 .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(color("&#48ab76Jobs Leaderboards"))
+                .base(DialogBase.builder(color(board.gradientHeader))
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)

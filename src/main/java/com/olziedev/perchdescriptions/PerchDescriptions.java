@@ -298,7 +298,6 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
         String headerLine = "&#48ab76" + resolvedName + "'s &fPlayer Information  " + statusDot;
         int headerW = Math.min(340, Math.max(160, estimateTextWidth(headerLine) + 16));
         bodies.add(DialogBody.item(head)
-                .description(DialogBody.plainMessage(color(headerLine), headerW))
                 .showDecorations(false)
                 .showTooltip(false)
                 .width(20)
@@ -424,7 +423,6 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
         String headerLine = "&#48ab76" + player.getName() + "'s &fPlayer Information";
         int headerW = Math.min(340, Math.max(150, estimateTextWidth(headerLine) + 16));
         bodies.add(DialogBody.item(makeGlowingIcon(Material.OAK_SIGN))
-                .description(DialogBody.plainMessage(color(headerLine), headerW))
                 .showDecorations(false)
                 .showTooltip(false)
                 .width(20)

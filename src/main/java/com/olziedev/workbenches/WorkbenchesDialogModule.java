@@ -119,7 +119,6 @@ public class WorkbenchesDialogModule extends SpotPlugin implements Listener, Com
         List<DialogBody> bodies = new ArrayList<>();
 
         bodies.add(DialogBody.item(makeGlowingIcon(Material.CRAFTING_TABLE))
-                .description(DialogBody.plainMessage(color("&#48ab76Portable Workbenches"), 180))
                 .showDecorations(false)
                 .showTooltip(false)
                 .width(20)

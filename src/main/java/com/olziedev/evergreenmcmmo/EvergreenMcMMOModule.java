@@ -872,7 +872,6 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
         String headerLine = "&#48ab76Excavation &fTreasure Drops  &8•  &7Lv. &#7db597" + fmtInt(level);
         int headerW = Math.min(350, Math.max(180, estimateTextWidth(headerLine) + 16));
         bodies.add(DialogBody.item(makeGlowingIcon(Material.DIAMOND_SHOVEL))
-                .description(DialogBody.plainMessage(color(headerLine), headerW))
                 .showDecorations(false)
                 .showTooltip(false)
                 .width(20)
@@ -964,7 +963,6 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
         String headerLine = "&#48ab76Fishing &fTreasures  &8•  &7Lv. &#7db597" + fmtInt(level) + " &8(Tier " + tier + ")";
         int headerW = Math.min(350, Math.max(180, estimateTextWidth(headerLine) + 16));
         bodies.add(DialogBody.item(makeGlowingIcon(Material.FISHING_ROD))
-                .description(DialogBody.plainMessage(color(headerLine), headerW))
                 .showDecorations(false)
                 .showTooltip(false)
                 .width(20)

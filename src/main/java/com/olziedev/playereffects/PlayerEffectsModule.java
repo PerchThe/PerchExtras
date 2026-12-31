@@ -216,7 +216,6 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
         String headerLine = "&#48ab76Sound &fPreferences";
         int headerW = Math.min(320, Math.max(130, estimateTextWidth(headerLine) + 16));
         bodies.add(DialogBody.item(makeGlowingIcon(Material.NOTE_BLOCK))
-                .description(DialogBody.plainMessage(color(headerLine), headerW))
                 .showDecorations(false)
                 .showTooltip(false)
                 .width(20)
@@ -224,7 +223,7 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
                 .build());
 
         bodies.add(DialogBody.plainMessage(
-                color("&fChoose which Evergreen sound effects you want to hear."),
+                color("&fChoose which sound effects you want to hear."),
                 310
         ));
 
@@ -271,7 +270,7 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
         }
         final boolean targetAll = !anyOn;
         buttons.add(ActionButton.builder(color(targetAll ? "&#7db597Enable All Sounds" : "&7Mute All Sounds"))
-                .tooltip(color("&#7db597Click here &fto " + (targetAll ? "&aenable" : "&cmute") + " &fall Evergreen sounds."))
+                .tooltip(color("&#7db597Click here &fto " + (targetAll ? "&aenable" : "&cmute") + " &fall sound effects."))
                 .width(260)
                 .action(DialogAction.customClick((res, aud) -> {
                     if (!(aud instanceof Player p)) return;
@@ -344,7 +343,6 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
         String headerLine = "&#48ab76Particle &fPreferences";
         int headerW = Math.min(320, Math.max(130, estimateTextWidth(headerLine) + 16));
         bodies.add(DialogBody.item(makeGlowingIcon(Material.AMETHYST_SHARD))
-                .description(DialogBody.plainMessage(color(headerLine), headerW))
                 .showDecorations(false)
                 .showTooltip(false)
                 .width(20)

@@ -345,14 +345,14 @@ public class VoteModule extends SpotPlugin implements Listener {
         String summaryLine = dots + "   &8•   " + countText
                 + (totalVotes > 0 ? "   &8•   &fVotes: &#7db597" + totalVotes : "");
 
-        int summaryW = Math.min(340, Math.max(120, estimateTextWidth(summaryLine) + 16));
         bodies.add(DialogBody.item(makeGlowingIcon(Material.TRIPWIRE_HOOK))
-                .description(DialogBody.plainMessage(color(summaryLine), summaryW))
                 .showDecorations(false)
                 .showTooltip(false)
                 .width(20)
                 .height(20)
                 .build());
+
+        bodies.add(DialogBody.plainMessage(color(summaryLine), 320));
 
         bodies.add(DialogBody.plainMessage(
                 color("&fSelect a site below to vote, or open the website."),
