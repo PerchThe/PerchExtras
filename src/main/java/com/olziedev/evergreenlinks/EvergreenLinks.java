@@ -208,7 +208,7 @@ public class EvergreenLinks extends SpotPlugin implements CommandExecutor, Liste
                 .width(20)
                 .height(20)
                 .build());
-        bodies.add(DialogBody.plainMessage(color("&#48ab76Links"), 320));
+        bodies.add(DialogBody.plainMessage(color("&8• &#48ab76Links &8•"), 320));
 
         bodies.add(DialogBody.plainMessage(
                 color("&fClick any button below to open it in your browser."),

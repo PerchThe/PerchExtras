@@ -199,7 +199,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
                 .width(20)
                 .height(20)
                 .build());
-        bodies.add(DialogBody.plainMessage(color("&#48ab76Preferences"), 320));
+        bodies.add(DialogBody.plainMessage(color("&8• &#48ab76Preferences &8•"), 320));
 
         bodies.add(DialogBody.plainMessage(
                 color("&fCustomize your experience. Click any toggle to flip it live."),

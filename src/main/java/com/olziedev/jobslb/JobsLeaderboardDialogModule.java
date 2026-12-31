@@ -244,7 +244,7 @@ public class JobsLeaderboardDialogModule extends SpotPlugin implements Listener 
                 .width(20)
                 .height(20)
                 .build());
-        bodies.add(DialogBody.plainMessage(color(board.gradientHeader), 320));
+        bodies.add(DialogBody.plainMessage(color("&8• " + board.gradientHeader + " &8•"), 320));
 
         // Build Top-10 lines live from EvergreenLeaderboards via PlaceholderAPI
         StringBuilder rows = new StringBuilder();

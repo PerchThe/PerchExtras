@@ -124,7 +124,7 @@ public class WorkbenchesDialogModule extends SpotPlugin implements Listener, Com
                 .width(20)
                 .height(20)
                 .build());
-        bodies.add(DialogBody.plainMessage(color("&#48ab76Workbenches"), 320));
+        bodies.add(DialogBody.plainMessage(color("&8• &#48ab76Workbenches &8•"), 320));
 
         bodies.add(DialogBody.plainMessage(
                 color("&fOpen any portable crafting or utility station right from here."),

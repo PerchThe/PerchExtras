@@ -291,7 +291,7 @@ public class McMMOTogglesModule extends SpotPlugin implements Listener {
                 .width(20)
                 .height(20)
                 .build());
-        bodies.add(DialogBody.plainMessage(color("&#48ab76mcMMO Abilities"), 320));
+        bodies.add(DialogBody.plainMessage(color("&8• &#48ab76mcMMO Abilities &8•"), 320));
 
         bodies.add(DialogBody.plainMessage(
                 color("&fToggle individual mcMMO drops and right-click abilities without losing XP."),

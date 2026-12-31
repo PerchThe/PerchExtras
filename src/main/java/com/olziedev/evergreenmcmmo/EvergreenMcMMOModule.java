@@ -877,7 +877,7 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
                 .width(20)
                 .height(20)
                 .build());
-        bodies.add(DialogBody.plainMessage(color("&#48ab76Excavation Treasures"), 320));
+        bodies.add(DialogBody.plainMessage(color("&8• &#48ab76Excavation Treasures &8•"), 320));
 
         bodies.add(DialogBody.plainMessage(
                 color("&fTreasures found while digging with Excavation (&#48ab76✔ &f= unlocked at your level)."),
@@ -969,7 +969,7 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
                 .width(20)
                 .height(20)
                 .build());
-        bodies.add(DialogBody.plainMessage(color("&#48ab76Fishing Treasures"), 320));
+        bodies.add(DialogBody.plainMessage(color("&8• &#48ab76Fishing Treasures &8•"), 320));
 
         String rColor = rarityColor(rarity);
         String rLabel = prettifyCategory(rarity);

@@ -303,7 +303,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
                 .width(20)
                 .height(20)
                 .build());
-        bodies.add(DialogBody.plainMessage(color("&#48ab76" + resolvedName + "'s Info"), 320));
+        bodies.add(DialogBody.plainMessage(color("&8• &#48ab76" + resolvedName + "'s Info &8•"), 320));
 
         StringBuilder info = new StringBuilder();
         info.append("&fPronouns: &#7db597").append(pronouns).append("\n");
@@ -429,7 +429,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
                 .width(20)
                 .height(20)
                 .build());
-        bodies.add(DialogBody.plainMessage(color("&#48ab76Player Information"), 320));
+        bodies.add(DialogBody.plainMessage(color("&8• &#48ab76Player Information &8•"), 320));
 
         bodies.add(DialogBody.plainMessage(
                 color("&fYour pronouns and timezone can be viewed by hovering over your name in chat."),
@@ -565,7 +565,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
         String currentId = matchPronounId(current);
 
         List<DialogBody> bodies = List.of(
-                DialogBody.plainMessage(color("&#48ab76Set Pronouns"), 300),
+                DialogBody.plainMessage(color("&8• &#48ab76Set Pronouns &8•"), 300),
                 DialogBody.plainMessage(color("&fSelect your pronouns below."), 300)
         );
 
@@ -642,7 +642,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
         TimezoneOption detectedOpt = (detectedId != null && !detectedId.isEmpty()) ? TIMEZONE_BY_ID.get(detectedId) : null;
 
         List<DialogBody> bodies = new ArrayList<>();
-        bodies.add(DialogBody.plainMessage(color("&#48ab76Set Timezone"), 320));
+        bodies.add(DialogBody.plainMessage(color("&8• &#48ab76Set Timezone &8•"), 320));
         if (detectedOpt != null) {
             bodies.add(DialogBody.plainMessage(
                     color("&fSelect your timezone below. &7(Detected: &#7db597" + detectedOpt.value() + " " + utcTag(detectedOpt) + "&7)"),

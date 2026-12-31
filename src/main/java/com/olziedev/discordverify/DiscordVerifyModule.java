@@ -407,7 +407,7 @@ public class DiscordVerifyModule extends SpotPlugin {
                 : " &7(" + req.discordDisplay + ")";
 
         List<DialogBody> bodies = List.of(
-                DialogBody.plainMessage(color("&#48ab76Link Discord Account")),
+                DialogBody.plainMessage(color("&8• &#48ab76Link Discord Account &8•")),
                 DialogBody.plainMessage(color("&fDiscord account &#7db597@" + req.discordTag + displaySuffix)),
                 DialogBody.plainMessage(color("&fDo you want to link with your Minecraft account?")),
                 DialogBody.plainMessage(color("&7Click Confirm if this is you."))

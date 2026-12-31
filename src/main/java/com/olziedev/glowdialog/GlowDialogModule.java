@@ -275,7 +275,7 @@ public class GlowDialogModule extends SpotPlugin implements Listener {
                 .width(20)
                 .height(20)
                 .build());
-        bodies.add(DialogBody.plainMessage(color(titleLine), 320));
+        bodies.add(DialogBody.plainMessage(color("&8• " + titleLine + " &8•"), 320));
 
         String subtitle = switch (tab) {
             case STANDARD -> "&7Pick any color below. Switch between &#7db597Solid &7and &#7db597Slow Blink &7mode!";

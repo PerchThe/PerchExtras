@@ -221,7 +221,7 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
                 .width(20)
                 .height(20)
                 .build());
-        bodies.add(DialogBody.plainMessage(color("&#48ab76Sound Effects"), 320));
+        bodies.add(DialogBody.plainMessage(color("&8• &#48ab76Sound Effects &8•"), 320));
 
         bodies.add(DialogBody.plainMessage(
                 color("&fChoose which sound effects you want to hear."),
@@ -352,7 +352,7 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
                 .width(20)
                 .height(20)
                 .build());
-        bodies.add(DialogBody.plainMessage(color("&#48ab76Particle Effects"), 320));
+        bodies.add(DialogBody.plainMessage(color("&8• &#48ab76Particle Effects &8•"), 320));
 
         bodies.add(DialogBody.plainMessage(
                 color("&fChoose which particle effects you want to see."),

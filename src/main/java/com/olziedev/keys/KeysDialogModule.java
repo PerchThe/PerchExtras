@@ -218,7 +218,7 @@ public class KeysDialogModule extends SpotPlugin implements Listener {
                 .width(20)
                 .height(20)
                 .build());
-        bodies.add(DialogBody.plainMessage(color("&#48ab76Virtual Keys"), 320));
+        bodies.add(DialogBody.plainMessage(color("&8• &#48ab76Virtual Keys &8•"), 320));
 
         bodies.add(DialogBody.plainMessage(
                 color("&#7db597Evergreen: &f" + formatInt(evergreenCount)

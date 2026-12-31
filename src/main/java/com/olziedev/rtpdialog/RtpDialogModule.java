@@ -296,7 +296,7 @@ public class RtpDialogModule extends SpotPlugin implements Listener {
                 .width(20)
                 .height(20)
                 .build());
-        bodies.add(DialogBody.plainMessage(color("&#48ab76Random Teleport"), 320));
+        bodies.add(DialogBody.plainMessage(color("&8• &#48ab76Random Teleport &8•"), 320));
 
         if (rem > 0) {
             String dur = cdMod != null ? cdMod.formatDuration(rem) : (rem + "s");

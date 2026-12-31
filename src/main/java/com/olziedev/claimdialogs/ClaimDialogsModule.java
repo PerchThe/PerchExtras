@@ -723,7 +723,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
                 .width(20)
                 .height(20)
                 .build());
-        bodies.add(DialogBody.plainMessage(color(text), 320));
+        bodies.add(DialogBody.plainMessage(color("&8• " + text + " &8•"), 320));
     }
 
     private static String papi(Player player, String placeholder) {

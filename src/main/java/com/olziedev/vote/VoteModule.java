@@ -164,7 +164,7 @@ public class VoteModule extends SpotPlugin implements Listener {
         def.set("web.sync-url", "https://evergreen.you/api/vote-sync");
         def.set("web.sync-secret", "");
         def.set("web.checklist-url", "https://evergreen.you/vote/?player=%player%");
-        def.set("dialog.title", "&#48ab76Voting");
+        def.set("dialog.title", "&8• &#48ab76Voting &8•");
 
         List<Map<String, Object>> defaultSites = new ArrayList<>();
         defaultSites.add(siteMap("msl", "Minecraft Server List", "voted.msl", "MCSL",
@@ -210,7 +210,7 @@ public class VoteModule extends SpotPlugin implements Listener {
         this.syncUrl = config.getString("web.sync-url", "https://evergreen.you/api/vote-sync").trim();
         this.syncSecret = config.getString("web.sync-secret", "").trim();
         this.webChecklistUrl = config.getString("web.checklist-url", "https://evergreen.you/vote/?player=%player%").trim();
-        this.dialogTitle = config.getString("dialog.title", "&#48ab76Voting");
+        this.dialogTitle = config.getString("dialog.title", "&8• &#48ab76Voting &8•");
 
         List<VoteSite> loaded = new ArrayList<>();
         for (Map<?, ?> raw : config.getMapList("sites")) {

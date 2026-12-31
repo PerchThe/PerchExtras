@@ -129,7 +129,7 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
                 .width(20)
                 .height(20)
                 .build());
-        bodies.add(DialogBody.plainMessage(color("&#48ab76Exchange"), 320));
+        bodies.add(DialogBody.plainMessage(color("&8• &#48ab76Exchange &8•"), 320));
 
         bodies.add(DialogBody.plainMessage(
                 color("&fConvert your money, claim blocks, or virtual keys into physical vouchers."),
@@ -223,7 +223,7 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
                 .width(20)
                 .height(20)
                 .build());
-        bodies.add(DialogBody.plainMessage(color("&#48ab76Money Vouchers"), 320));
+        bodies.add(DialogBody.plainMessage(color("&8• &#48ab76Money Vouchers &8•"), 320));
 
         bodies.add(DialogBody.plainMessage(
                 color("&fAvailable Balance: &#7db597$" + formatLong((long) Math.floor(balance))
@@ -369,7 +369,7 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
                 .width(20)
                 .height(20)
                 .build());
-        bodies.add(DialogBody.plainMessage(color("&#48ab76Claim Blocks"), 320));
+        bodies.add(DialogBody.plainMessage(color("&8• &#48ab76Claim Blocks &8•"), 320));
 
         bodies.add(DialogBody.plainMessage(
                 color("&fRemaining Claim Blocks: &#7db597" + formatLong(remaining)
