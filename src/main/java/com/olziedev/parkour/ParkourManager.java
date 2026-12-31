@@ -10,6 +10,7 @@ import com.olziedev.parkour.utils.Configuration;
 import com.olziedev.parkour.utils.Messages;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -54,6 +55,7 @@ public class ParkourManager {
     private final Map<UUID, Long> lastMissingCheckpointNotice = new HashMap<>();
     private final Map<UUID, PendingDeletion> pendingDeletions = new ConcurrentHashMap<>();
     private final Map<UUID, BossBar> bossBars = new HashMap<>();
+    private final Map<UUID, Set<BossBar>> fadingBossBars = new HashMap<>();
 
     private File coursesFile;
     private FileConfiguration coursesConfig;
@@ -263,12 +265,50 @@ public class ParkourManager {
             List<PotionEffect> savedEffects = deserializeEffects(section.getStringList(uuid + ".saved-effects"));
             if (parkour == null) continue;
             // Drop progress for courses that no longer exist.
-            if (!courses.containsKey(parkour.toLowerCase(Locale.ROOT))) continue;
+            ParkourCourse course = courses.get(parkour.toLowerCase(Locale.ROOT));
+            if (course == null) continue;
             try {
-                // Loaded paused; timing resumes when the player rejoins (reapplyRestrictions).
-                progress.put(UUID.fromString(uuid), new PlayerProgress(parkour, checkpoint, flight, elapsed, savedEffects));
+                UUID playerId = UUID.fromString(uuid);
+                PlayerProgress loaded = new PlayerProgress(parkour, checkpoint, flight, elapsed, savedEffects);
+                progress.put(playerId, loaded);
+
+                // If the plugin was reloaded while the player is online, sweep any orphaned parkour
+                // bossbars, resume their timer immediately, and re-attach a single live bossbar.
+                Player online = Bukkit.getPlayer(playerId);
+                if (online != null) {
+                    sweepOrphanedParkourBossBars(online);
+                    loaded.startSession(System.currentTimeMillis());
+                    applyRestrictions(online);
+                    showBossBar(online, course, loaded);
+                }
             } catch (IllegalArgumentException ignored) {
             }
+        }
+        // Also sweep any orphaned parkour bars on online players who are no longer in progress
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (!progress.containsKey(online.getUniqueId())) {
+                sweepOrphanedParkourBossBars(online);
+            }
+        }
+    }
+
+    private void sweepOrphanedParkourBossBars(Player player) {
+        if (courses.isEmpty()) return;
+        List<BossBar> toHide = new ArrayList<>();
+        BossBar tracked = bossBars.get(player.getUniqueId());
+        for (BossBar active : player.activeBossBars()) {
+            if (active == tracked) continue;
+            String plain = PlainTextComponentSerializer.plainText().serialize(active.name()).toLowerCase(Locale.ROOT);
+            for (ParkourCourse course : courses.values()) {
+                String prefix = course.getName().toLowerCase(Locale.ROOT) + " »";
+                if (plain.startsWith(prefix)) {
+                    toHide.add(active);
+                    break;
+                }
+            }
+        }
+        for (BossBar stale : toHide) {
+            player.hideBossBar(stale);
         }
     }
 
@@ -307,6 +347,23 @@ public class ParkourManager {
             writePlayer(uuid);
         }
         savePlayersFile();
+
+        // Hide all active and fading parkour bossbars so reloads never leave frozen duplicate bars.
+        for (Map.Entry<UUID, BossBar> entry : bossBars.entrySet()) {
+            Player player = Bukkit.getPlayer(entry.getKey());
+            if (player != null) player.hideBossBar(entry.getValue());
+        }
+        bossBars.clear();
+
+        for (Map.Entry<UUID, Set<BossBar>> entry : fadingBossBars.entrySet()) {
+            Player player = Bukkit.getPlayer(entry.getKey());
+            if (player != null) {
+                for (BossBar bar : entry.getValue()) {
+                    player.hideBossBar(bar);
+                }
+            }
+        }
+        fadingBossBars.clear();
     }
 
     public boolean handlePlate(Player player, Block block) {
@@ -360,6 +417,9 @@ public class ParkourManager {
         if (current == null || !current.getParkourName().equalsIgnoreCase(course.getName())) return;
         if (index != current.getCheckpointIndex() + 1) return;
 
+        if (!current.isRunning()) {
+            current.startSession(System.currentTimeMillis());
+        }
         current.setCheckpointIndex(index);
         persist(player.getUniqueId());
         showBossBar(player, course, current);
@@ -473,6 +533,7 @@ public class ParkourManager {
 
     private void showBossBar(Player player, ParkourCourse course, PlayerProgress p) {
         if (!bossBarEnabled()) return;
+        clearFadingBossBars(player);
         BossBar bar = bossBars.get(player.getUniqueId());
         if (bar == null) {
             bar = BossBar.bossBar(bossBarTitle(course, p), progressFraction(course, p),
@@ -485,17 +546,37 @@ public class ParkourManager {
         player.showBossBar(bar);
     }
 
+    private void clearFadingBossBars(Player player) {
+        Set<BossBar> fading = fadingBossBars.remove(player.getUniqueId());
+        if (fading != null) {
+            for (BossBar bar : fading) {
+                player.hideBossBar(bar);
+            }
+        }
+    }
+
     private void removeBossBar(Player player) {
+        clearFadingBossBars(player);
         BossBar bar = bossBars.remove(player.getUniqueId());
         if (bar != null) player.hideBossBar(bar);
     }
 
     private void completeBossBar(Player player, ParkourCourse course, long finalMillis) {
+        clearFadingBossBars(player);
         BossBar bar = bossBars.remove(player.getUniqueId());
         if (bar == null) return;
         bar.name(Messages.get("bossbar", "parkour", course.getName(), "time", formatTime(finalMillis)));
         bar.progress(1.0f);
-        Bukkit.getScheduler().runTaskLater(plugin.plugin, () -> player.hideBossBar(bar), 40L);
+        UUID uuid = player.getUniqueId();
+        fadingBossBars.computeIfAbsent(uuid, k -> new HashSet<>()).add(bar);
+        Bukkit.getScheduler().runTaskLater(plugin.plugin, () -> {
+            Set<BossBar> set = fadingBossBars.get(uuid);
+            if (set != null) {
+                set.remove(bar);
+                if (set.isEmpty()) fadingBossBars.remove(uuid);
+            }
+            player.hideBossBar(bar);
+        }, 40L);
     }
 
     private void tickBossBars() {
