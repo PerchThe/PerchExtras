@@ -174,17 +174,30 @@ public class DiscordVerifyModule extends SpotPlugin {
             embed.setColor(new Color(0x48AB76));
             embed.setTitle("\uD83C\uDF32 Verification");
             embed.setDescription(
-                    "Welcome to **Evergreen's Discord**! Link your Minecraft account to unlock all channels and automatically sync your ranks.\n\n"
+                    "Welcome to **Evergreen's Discord**!\n"
+                            + "Link your Minecraft account to unlock all channels and automatically sync your ranks.\n\n"
                             + "**How to verify (no code needed!):**\n"
                             + "1. Open Minecraft and log onto **`evergreen.you`**\n"
                             + "2. Click **Link Minecraft Account** below\n"
-                            + "3. Click **Confirm Link** on the popup in Minecraft — you're all set!\n\n"
+                            + "3. Click **Confirm Link** on the popup in Minecraft, and you're all set!\n\n"
                             + "*Prefer using a code? Running `/verify` in-game and sending the 4-digit code here still works too.*"
             );
-            embed.setFooter("Evergreen • evergreen.you");
 
             Button btn = Button.success(BTN_START_ID, "Link Minecraft Account")
                     .withEmoji(Emoji.fromUnicode("\uD83D\uDD17"));
+
+            if (explicitChannelId != null && explicitChannelId.startsWith("edit:")) {
+                String msgId = explicitChannelId.substring("edit:".length()).trim();
+                TextChannel ch = resolveVerifyChannel(null);
+                if (ch == null) return false;
+                ch.editMessageEmbedsById(msgId, embed.build())
+                        .setActionRows(ActionRow.of(btn))
+                        .queue(
+                                msg -> getLogger().info("[DiscordVerify] Updated verification panel in #" + ch.getName() + " (id=" + msg.getId() + ")."),
+                                err -> getLogger().warn("[DiscordVerify] Failed updating verification panel: " + err.getMessage())
+                        );
+                return true;
+            }
 
             channel.sendMessageEmbeds(embed.build())
                     .setActionRows(ActionRow.of(btn))
@@ -200,7 +213,7 @@ public class DiscordVerifyModule extends SpotPlugin {
     }
 
     private @Nullable TextChannel resolveVerifyChannel(@Nullable String explicitChannelId) {
-        if (explicitChannelId != null && !explicitChannelId.isBlank()) {
+        if (explicitChannelId != null && !explicitChannelId.isBlank() && !explicitChannelId.startsWith("edit:")) {
             return DiscordUtil.getTextChannelById(explicitChannelId.trim());
         }
         try {
@@ -358,7 +371,7 @@ public class DiscordVerifyModule extends SpotPlugin {
 
         Long targetCd = targetCooldowns.get(targetUuid);
         if (targetCd != null && now < targetCd) {
-            hook.editOriginal("⏳ **" + escapeMd(target.getName()) + "** already has a link popup open — check Minecraft or wait a few seconds!").queue();
+            hook.editOriginal("⏳ **" + escapeMd(target.getName()) + "** already has a link popup open. Check Minecraft or wait a few seconds!").queue();
             return;
         }
 
