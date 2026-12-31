@@ -37,6 +37,12 @@ final class BulkMapartCommand implements CommandExecutor, TabCompleter {
     private static final NamespacedKey COPYRIGHT_OWNER_KEY = Objects.requireNonNull(
             NamespacedKey.fromString("perchcopyright:owner")
     );
+    private static final NamespacedKey COPYRIGHT_LORE_LINE_KEY = Objects.requireNonNull(
+            NamespacedKey.fromString("perchcopyright:lore_line")
+    );
+    private static final NamespacedKey LEGACY_COPYRIGHT_OWNER_KEY = Objects.requireNonNull(
+            NamespacedKey.fromString("tradermarker:owner")
+    );
 
     private final JavaPlugin plugin;
     private final Messages messages;
@@ -332,9 +338,11 @@ final class BulkMapartCommand implements CommandExecutor, TabCompleter {
     }
 
     private static boolean isOwnedByOrUnclaimed(ItemStack map, UUID playerId) {
-        String owner = map.getItemMeta()
-                .getPersistentDataContainer()
-                .get(COPYRIGHT_OWNER_KEY, PersistentDataType.STRING);
+        var pdc = map.getItemMeta().getPersistentDataContainer();
+        String owner = pdc.get(COPYRIGHT_OWNER_KEY, PersistentDataType.STRING);
+        if (owner == null) {
+            owner = pdc.get(LEGACY_COPYRIGHT_OWNER_KEY, PersistentDataType.STRING);
+        }
         if (owner == null) {
             return true;
         }
@@ -375,7 +383,9 @@ final class BulkMapartCommand implements CommandExecutor, TabCompleter {
             return false;
         }
         for (NamespacedKey key : meta.getPersistentDataContainer().getKeys()) {
-            if (!key.equals(COPYRIGHT_OWNER_KEY)) {
+            if (!key.equals(COPYRIGHT_OWNER_KEY)
+                    && !key.equals(COPYRIGHT_LORE_LINE_KEY)
+                    && !key.equals(LEGACY_COPYRIGHT_OWNER_KEY)) {
                 return false;
             }
         }
