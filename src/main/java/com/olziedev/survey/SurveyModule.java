@@ -258,7 +258,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
                 "&fThanks for spending &#7db597&l1 day &fon &#48ab76&lEvergreen&f!\n"
                         + "&fFinish 4 quick questions for &#48ab76&l1 Evergreen Key &f& &#F06CB5&l1 Tag Key&f!");
         def.set("dialog.next-button", "&#55FF99&lNext »");
-        def.set("dialog.back-button", "&f« Back");
+        def.set("dialog.back-button", "&8« &#7db597Back");
         def.set("dialog.submit-button.label", "&#55FF99&l✔ Submit & Claim Keys");
         def.set("dialog.submit-button.tooltip", "&fSend your answers and receive 1 Evergreen Key & 1 Tag Key!");
         def.set("dialog.later-button.label", "&fRemind Me Later");
@@ -276,7 +276,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
         def.set("remind-dialog.step-hours", 1);
         def.set("remind-dialog.initial-hours", 2);
         def.set("remind-dialog.confirm-button", "&#55FF99&lSet Reminder");
-        def.set("remind-dialog.back-button", "&f« Back to Survey");
+        def.set("remind-dialog.back-button", "&8« &#7db597Back to Survey");
         def.set("remind-dialog.skip-button", "&8Skip Survey");
 
         def.set("rewards.commands", List.of(
@@ -392,7 +392,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
                 "&fThanks for spending &#7db597&l13 hours &fon &#48ab76&lEvergreen&f!\n"
                         + "&fFinish these quick questions for &#48ab76&l1 Evergreen Key &f& &#F06CB5&l1 Tag Key&f!");
         this.nextButtonLabel = config.getString("dialog.next-button", "&#55FF99&lNext »");
-        this.backButtonLabel = config.getString("dialog.back-button", "&f« Back");
+        this.backButtonLabel = config.getString("dialog.back-button", "&8« &#7db597Back");
         this.submitButtonLabel = config.getString("dialog.submit-button.label", "&#55FF99&l✔ Submit & Claim Keys");
         this.submitButtonTooltip = config.getString("dialog.submit-button.tooltip", "&fSend your answers and claim your keys!");
         this.laterButtonLabel = config.getString("dialog.later-button.label", "&fRemind Me Later");
@@ -413,7 +413,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
         this.remindStepHours = Math.max(1, config.getInt("remind-dialog.step-hours", 1));
         this.remindInitialHours = Math.max(this.remindMinHours, Math.min(this.remindMaxHours, config.getInt("remind-dialog.initial-hours", 2)));
         this.remindConfirmLabel = config.getString("remind-dialog.confirm-button", "&#55FF99&lSet Reminder");
-        this.remindBackLabel = config.getString("remind-dialog.back-button", "&f« Back to Survey");
+        this.remindBackLabel = config.getString("remind-dialog.back-button", "&8« &#7db597Back to Survey");
         this.remindSkipLabel = config.getString("remind-dialog.skip-button", "&8Skip Survey");
 
         this.rewardCommands = config.getStringList("rewards.commands");

@@ -63,7 +63,7 @@ public class RentManageMenu extends Menu {
                     Utils.sendMessage(player, Configuration.getString(
                             Configuration.getConfig(),
                             "lang.already-cancelled",
-                            "{#fec300}RealEstate &8|&7 &cYour rent is already set to end after this cycle."
+                            "{#48ab76}RealEstate &8» &cYour rent is already set to end after this cycle."
                     ));
                     player.closeInventory();
                     return true;

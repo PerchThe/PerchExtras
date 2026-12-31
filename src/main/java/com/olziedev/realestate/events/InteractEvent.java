@@ -55,7 +55,7 @@ public class InteractEvent implements Listener {
                 Utils.sendMessage(player, Configuration.getString(
                         Configuration.getConfig(),
                         "lang.invalid-estate-claim",
-                        "{#fec300}RealEstate &8|&7 &cThis plot's claim no longer exists. Please contact the claim owner."
+                        "{#48ab76}RealEstate &8» &cThis plot's claim no longer exists. Please contact the claim owner."
                 ));
                 return;
             }
@@ -74,7 +74,7 @@ public class InteractEvent implements Listener {
             Utils.sendMessage(player, Configuration.getString(
                     Configuration.getConfig(),
                     "lang.invalid-estate-claim",
-                    "{#fec300}RealEstate &8|&7 &cThis plot's claim no longer exists. Please contact the claim owner."
+                    "{#48ab76}RealEstate &8» &cThis plot's claim no longer exists. Please contact the claim owner."
             ));
             return;
         }
