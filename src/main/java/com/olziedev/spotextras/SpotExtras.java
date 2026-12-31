@@ -47,6 +47,7 @@ import com.olziedev.exchange.ExchangeDialogModule;
 import com.olziedev.loginnudges.LoginNudgesModule;
 import com.olziedev.lpextracontexts.LPExtraContexts;
 import com.olziedev.milestonetracker.MilestoneTrackerModule;
+import com.olziedev.terminator.EvergreenTerminatorModule;
 import com.olziedev.mcmmotoggles.McMMOTogglesModule;
 import com.olziedev.menusounds.MenuSoundsModule;
 import com.olziedev.playereffects.PlayerEffectsModule;
@@ -157,7 +158,8 @@ public class SpotExtras extends JavaPlugin {
                 new QuickShopChunkFixModule(),
                 new WorkbenchesDialogModule(),
                 new LPExtraContexts(),
-                new MilestoneTrackerModule()
+                new MilestoneTrackerModule(),
+                new EvergreenTerminatorModule()
         ));
 
         for (SpotPlugin plugin : plugins) {
