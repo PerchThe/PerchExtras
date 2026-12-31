@@ -138,7 +138,7 @@ public class JobsLeaderboardDialogModule extends SpotPlugin implements Listener 
                         return true;
                     }
                     JobBoard board = args.length >= 1 ? JobBoard.fromArg(args[0]) : JobBoard.COMBINED;
-                    scheduleOpenAfterGuiClose(p, board, 3L);
+                    scheduleOpenAfterGuiClose(p, board, 1L);
                     return true;
                 }
 
@@ -228,10 +228,8 @@ public class JobsLeaderboardDialogModule extends SpotPlugin implements Listener 
         event.setCancelled(true);
         Player player = event.getPlayer();
         boolean inGui = player.getOpenInventory().getTopInventory().getType() != InventoryType.CRAFTING;
-        long lastClose = lastGuiCloseMs.getOrDefault(player.getUniqueId(), 0L);
-        boolean justClosedGui = (System.currentTimeMillis() - lastClose) < 250L;
-        if (inGui || justClosedGui) {
-            scheduleOpenAfterGuiClose(player, targetBoard, 3L);
+        if (inGui) {
+            scheduleOpenAfterGuiClose(player, targetBoard, 1L);
         } else {
             openDialog(player, targetBoard, false);
         }

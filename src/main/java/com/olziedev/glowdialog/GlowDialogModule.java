@@ -155,7 +155,7 @@ public class GlowDialogModule extends SpotPlugin implements Listener {
                         return true;
                     }
                     GlowTab tab = tabForLabel(label);
-                    scheduleOpenAfterGuiClose(p, tab, 3L);
+                    scheduleOpenAfterGuiClose(p, tab, 1L);
                     return true;
                 }
             };
@@ -239,10 +239,8 @@ public class GlowDialogModule extends SpotPlugin implements Listener {
             return;
         }
         boolean inGui = player.getOpenInventory().getTopInventory().getType() != InventoryType.CRAFTING;
-        long lastClose = lastGuiCloseMs.getOrDefault(player.getUniqueId(), 0L);
-        boolean justClosedGui = (System.currentTimeMillis() - lastClose) < 250L;
-        if (inGui || justClosedGui) {
-            scheduleOpenAfterGuiClose(player, tab, 3L);
+        if (inGui) {
+            scheduleOpenAfterGuiClose(player, tab, 1L);
         } else {
             openDialog(player, tab, false, null);
         }

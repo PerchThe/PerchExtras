@@ -112,8 +112,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
                         sender.sendMessage("Usage: /preferences <player>");
                         return true;
                     }
-                    // Defer 3 ticks so any closing chest GUI (e.g. DeluxeMenus [close] + [player] preferences) finishes first
-                    scheduleOpenAfterGuiClose(target, 3L);
+                    scheduleOpenAfterGuiClose(target, 1L);
                     return true;
                 }
             };
@@ -182,13 +181,9 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
                 player.sendMessage(color("&cYou don't have permission to do that!"));
                 return;
             }
-            // If triggered from inside a chest GUI (or right after DeluxeMenus [close] ran synchronously),
-            // wait 3 ticks so any container-close packet finishes on the client BEFORE showDialog()!
             boolean inGui = player.getOpenInventory().getTopInventory().getType() != InventoryType.CRAFTING;
-            long lastClose = lastGuiCloseMs.getOrDefault(player.getUniqueId(), 0L);
-            boolean justClosedGui = (System.currentTimeMillis() - lastClose) < 250L;
-            if (inGui || justClosedGui) {
-                scheduleOpenAfterGuiClose(player, 3L);
+            if (inGui) {
+                scheduleOpenAfterGuiClose(player, 1L);
             } else {
                 openDialog(player, false);
             }

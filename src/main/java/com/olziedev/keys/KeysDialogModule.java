@@ -128,7 +128,7 @@ public class KeysDialogModule extends SpotPlugin implements Listener {
                         p.sendMessage(color("&cYou don't have permission to do that!"));
                         return true;
                     }
-                    scheduleOpenAfterGuiClose(p, 3L);
+                    scheduleOpenAfterGuiClose(p, 1L);
                     return true;
                 }
             };
@@ -193,10 +193,8 @@ public class KeysDialogModule extends SpotPlugin implements Listener {
                 return;
             }
             boolean inGui = player.getOpenInventory().getTopInventory().getType() != InventoryType.CRAFTING;
-            long lastClose = lastGuiCloseMs.getOrDefault(player.getUniqueId(), 0L);
-            boolean justClosedGui = (System.currentTimeMillis() - lastClose) < 250L;
-            if (inGui || justClosedGui) {
-                scheduleOpenAfterGuiClose(player, 3L);
+            if (inGui) {
+                scheduleOpenAfterGuiClose(player, 1L);
             } else {
                 openDialog(player, false, null, false);
             }
