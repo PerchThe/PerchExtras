@@ -47,8 +47,12 @@ import java.io.File;
 import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -101,6 +105,9 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
     private boolean skipAltAccounts;
     private String discordChannelId;
     private String discordEmbedTitle;
+    private boolean discordNotifySkips;
+    private boolean monthlyRecapEnabled;
+    private ZoneId recapZoneId = ZoneId.systemDefault();
 
     private String dialogTitle;
     private String welcomeBannerText;
@@ -240,7 +247,10 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
         def.set("skip-alt-accounts", false);
 
         def.set("discord.channel-id", "1082393618469376001");
-        def.set("discord.embed-title", "New Player Survey — %player%");
+        def.set("discord.embed-title", "New Player Survey - %player%");
+        def.set("discord.notify-skips", true);
+        def.set("recap.enabled", true);
+        def.set("recap.timezone", "");
 
         def.set("dialog.title", "<bold><gradient:#48AB76:#7DB597>✦ New Player Survey ✦</gradient></bold>");
         def.set("dialog.welcome-icon", "TRIPWIRE_HOOK");
@@ -362,7 +372,19 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
         this.skipAltAccounts = config.getBoolean("skip-alt-accounts", false);
 
         this.discordChannelId = config.getString("discord.channel-id", "1082393618469376001");
-        this.discordEmbedTitle = config.getString("discord.embed-title", "New Player Survey — %player%");
+        this.discordEmbedTitle = config.getString("discord.embed-title", "New Player Survey - %player%");
+        this.discordNotifySkips = config.getBoolean("discord.notify-skips", true);
+        this.monthlyRecapEnabled = config.getBoolean("recap.enabled", true);
+        String tzRaw = config.getString("recap.timezone", "");
+        if (tzRaw != null && !tzRaw.isBlank()) {
+            try {
+                this.recapZoneId = ZoneId.of(tzRaw.trim());
+            } catch (Exception ignored) {
+                this.recapZoneId = ZoneId.systemDefault();
+            }
+        } else {
+            this.recapZoneId = ZoneId.systemDefault();
+        }
 
         this.dialogTitle = config.getString("dialog.title", "<bold><gradient:#48AB76:#7DB597>✦ New Player Survey ✦</gradient></bold>");
         this.welcomeBannerIcon = config.getString("dialog.welcome-icon", "TRIPWIRE_HOOK");
@@ -543,6 +565,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
 
     private void checkOnlinePlayers() {
         if (!enabled) return;
+        checkMonthlyRecapDue();
         for (Player player : Bukkit.getOnlinePlayers()) {
             UUID uuid = player.getUniqueId();
             if (completedPlayers.contains(uuid) || skippedPlayers.contains(uuid)) {
@@ -882,15 +905,175 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
 
     private void handleSurveySkip(Player player) {
         UUID uuid = player.getUniqueId();
+        int playtimeMins = getPlaytimeMinutes(player);
+        String playtimeStr = formatPlaytime(playtimeMins);
+        String rankStr = getPlayerRankPlain(player);
+
         skippedPlayers.add(uuid);
         pendingPlayers.remove(uuid);
         remindAtMinutes.remove(uuid);
         autoPromptedThisSession.add(uuid);
         draftAnswers.remove(uuid);
+
+        String skipPath = "skips." + uuid + "." + Instant.now().toEpochMilli();
+        data.set(skipPath + ".player", player.getName());
+        data.set(skipPath + ".playtime", playtimeStr);
+        data.set(skipPath + ".rank", rankStr);
         saveData();
 
         player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.4f, 0.9f);
         player.sendMessage(color(msgSkipped));
+
+        if (discordNotifySkips && Bukkit.getPluginManager().isPluginEnabled("DiscordSRV")) {
+            SurveyDiscordBridge.sendSkipEmbed(
+                    discordChannelId,
+                    player.getName(),
+                    uuid,
+                    playtimeStr,
+                    rankStr,
+                    getLogger()
+            );
+        }
+    }
+
+    private void checkMonthlyRecapDue() {
+        if (!monthlyRecapEnabled) return;
+        if (!Bukkit.getPluginManager().isPluginEnabled("DiscordSRV")) return;
+
+        YearMonth prevMonth = YearMonth.now(recapZoneId).minusMonths(1);
+        String lastSent = data.getString("recap.last-sent-month", "");
+
+        if (lastSent == null || lastSent.isBlank()) {
+            // First time enabling monthly recaps: if previous month already has records, send it;
+            // otherwise baseline at previousMonth so the upcoming 1st of the month sends cleanly!
+            boolean hasPrevActivity = !collectSubmissionsForMonth(prevMonth).isEmpty()
+                    || !collectSkipsForMonth(prevMonth).isEmpty();
+            if (!hasPrevActivity) {
+                data.set("recap.last-sent-month", prevMonth.toString());
+                saveData();
+                return;
+            }
+        } else if (lastSent.equals(prevMonth.toString())) {
+            return;
+        }
+
+        boolean sent = dispatchMonthlyRecap(prevMonth, false);
+        if (sent) {
+            data.set("recap.last-sent-month", prevMonth.toString());
+            saveData();
+            getLogger().info("[Survey] Sent automatic monthly recap for " + prevMonth + ".");
+        }
+    }
+
+    public boolean dispatchMonthlyRecap(YearMonth month, boolean manualTrigger) {
+        if (!Bukkit.getPluginManager().isPluginEnabled("DiscordSRV")) {
+            getLogger().warn("[Survey] DiscordSRV is not enabled; cannot send monthly recap.");
+            return false;
+        }
+        List<SurveyDiscordBridge.RecapSubmission> submissions = collectSubmissionsForMonth(month);
+        List<SurveyDiscordBridge.RecapSkip> skips = collectSkipsForMonth(month);
+        return SurveyDiscordBridge.sendMonthlyRecap(
+                discordChannelId,
+                month,
+                recapZoneId,
+                submissions,
+                skips,
+                manualTrigger,
+                getLogger()
+        );
+    }
+
+    private List<SurveyDiscordBridge.RecapSubmission> collectSubmissionsForMonth(YearMonth month) {
+        List<SurveyDiscordBridge.RecapSubmission> list = new ArrayList<>();
+        ConfigurationSection subsSec = data.getConfigurationSection("submissions");
+        if (subsSec == null) return list;
+
+        for (String uuidStr : subsSec.getKeys(false)) {
+            UUID uuid;
+            try {
+                uuid = UUID.fromString(uuidStr);
+            } catch (IllegalArgumentException ignored) {
+                continue;
+            }
+            ConfigurationSection playerSec = subsSec.getConfigurationSection(uuidStr);
+            if (playerSec == null) continue;
+
+            for (String tsStr : playerSec.getKeys(false)) {
+                long epochMs;
+                try {
+                    epochMs = Long.parseLong(tsStr);
+                } catch (NumberFormatException ignored) {
+                    continue;
+                }
+                YearMonth entryMonth = YearMonth.from(Instant.ofEpochMilli(epochMs).atZone(recapZoneId));
+                if (!entryMonth.equals(month)) continue;
+
+                ConfigurationSection entrySec = playerSec.getConfigurationSection(tsStr);
+                if (entrySec == null) continue;
+
+                String playerName = entrySec.getString("player", "Unknown");
+                String playtime = entrySec.getString("playtime", "Unknown");
+                boolean manual = entrySec.getBoolean("manual", false);
+
+                List<SurveyDiscordBridge.FieldEntry> answers = new ArrayList<>();
+                ConfigurationSection ansSec = entrySec.getConfigurationSection("answers");
+                Set<String> seenIds = new HashSet<>();
+                for (QuestionDef q : questions) {
+                    seenIds.add(q.id());
+                    String val = ansSec != null ? ansSec.getString(q.id(), "") : "";
+                    answers.add(new SurveyDiscordBridge.FieldEntry(q.discordLabel(), val, false));
+                }
+                if (ansSec != null) {
+                    for (String extraKey : ansSec.getKeys(false)) {
+                        if (!seenIds.contains(extraKey)) {
+                            answers.add(new SurveyDiscordBridge.FieldEntry(extraKey, ansSec.getString(extraKey, ""), false));
+                        }
+                    }
+                }
+
+                list.add(new SurveyDiscordBridge.RecapSubmission(uuid, playerName, playtime, epochMs, manual, answers));
+            }
+        }
+        list.sort(Comparator.comparingLong(SurveyDiscordBridge.RecapSubmission::epochMillis));
+        return list;
+    }
+
+    private List<SurveyDiscordBridge.RecapSkip> collectSkipsForMonth(YearMonth month) {
+        List<SurveyDiscordBridge.RecapSkip> list = new ArrayList<>();
+        ConfigurationSection skipsSec = data.getConfigurationSection("skips");
+        if (skipsSec == null) return list;
+
+        for (String uuidStr : skipsSec.getKeys(false)) {
+            UUID uuid;
+            try {
+                uuid = UUID.fromString(uuidStr);
+            } catch (IllegalArgumentException ignored) {
+                continue;
+            }
+            ConfigurationSection playerSec = skipsSec.getConfigurationSection(uuidStr);
+            if (playerSec == null) continue;
+
+            for (String tsStr : playerSec.getKeys(false)) {
+                long epochMs;
+                try {
+                    epochMs = Long.parseLong(tsStr);
+                } catch (NumberFormatException ignored) {
+                    continue;
+                }
+                YearMonth entryMonth = YearMonth.from(Instant.ofEpochMilli(epochMs).atZone(recapZoneId));
+                if (!entryMonth.equals(month)) continue;
+
+                ConfigurationSection entrySec = playerSec.getConfigurationSection(tsStr);
+                if (entrySec == null) continue;
+
+                String playerName = entrySec.getString("player", "Unknown");
+                String playtime = entrySec.getString("playtime", "Unknown");
+                String rank = entrySec.getString("rank", "");
+                list.add(new SurveyDiscordBridge.RecapSkip(uuid, playerName, playtime, rank, epochMs));
+            }
+        }
+        list.sort(Comparator.comparingLong(SurveyDiscordBridge.RecapSkip::epochMillis));
+        return list;
     }
 
     private void scheduleReminder(Player player, int hoursFromNow) {
@@ -1179,6 +1362,36 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
                 sender.sendMessage(color("&8» &#48ab76Reset survey state & reward eligibility for &f" + name + "&#48ab76."));
                 return true;
             }
+            case "recap" -> {
+                YearMonth targetMonth;
+                if (args.length >= 2) {
+                    String arg = args[1].trim().toLowerCase(Locale.ROOT);
+                    if (arg.equals("previous") || arg.equals("last")) {
+                        targetMonth = YearMonth.now(recapZoneId).minusMonths(1);
+                    } else if (arg.equals("current") || arg.equals("this")) {
+                        targetMonth = YearMonth.now(recapZoneId);
+                    } else {
+                        try {
+                            targetMonth = YearMonth.parse(arg);
+                        } catch (DateTimeParseException ex) {
+                            sender.sendMessage(color("&8» &cInvalid month '&f" + args[1] + "&c'. Use YYYY-MM (e.g. " + YearMonth.now(recapZoneId) + "), current, or previous."));
+                            return true;
+                        }
+                    }
+                } else {
+                    targetMonth = YearMonth.now(recapZoneId);
+                }
+                int subCount = collectSubmissionsForMonth(targetMonth).size();
+                int skipCount = collectSkipsForMonth(targetMonth).size();
+                boolean ok = dispatchMonthlyRecap(targetMonth, true);
+                if (ok) {
+                    sender.sendMessage(color("&8» &#48ab76Sent Survey monthly recap for &f" + targetMonth
+                            + " &#48ab76to Discord &7(" + subCount + " completed, " + skipCount + " skipped)&f."));
+                } else {
+                    sender.sendMessage(color("&8» &cCould not send monthly recap to Discord. Check console logs."));
+                }
+                return true;
+            }
             case "reload" -> {
                 loadConfig();
                 startTask();
@@ -1186,7 +1399,7 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
                 return true;
             }
             default -> {
-                sender.sendMessage(color("&8» &7Usage: &#7db597/survey &8| &#7db597/survey open <player> &8| &#7db597/survey reset <player> &8| &#7db597/survey reload"));
+                sender.sendMessage(color("&8» &7Usage: &#7db597/survey &8| &#7db597/survey open <player> &8| &#7db597/survey reset <player> &8| &#7db597/survey recap [YYYY-MM|previous] &8| &#7db597/survey reload"));
                 return true;
             }
         }
@@ -1198,7 +1411,11 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
             return Collections.emptyList();
         }
         if (args.length == 1) {
-            return filterPrefix(List.of("open", "send", "reset", "reload"), args[0]);
+            return filterPrefix(List.of("open", "send", "reset", "recap", "reload"), args[0]);
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("recap")) {
+            YearMonth now = YearMonth.now(recapZoneId);
+            return filterPrefix(List.of("current", "previous", now.toString(), now.minusMonths(1).toString()), args[1]);
         }
         if (args.length == 2 && (args[0].equalsIgnoreCase("open") || args[0].equalsIgnoreCase("send")
                 || args[0].equalsIgnoreCase("trigger") || args[0].equalsIgnoreCase("reset"))) {
