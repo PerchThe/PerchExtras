@@ -233,8 +233,11 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
                 .lifetime(Duration.ofMinutes(30))
                 .build();
 
+        List<SoundPref> sortedSounds = new ArrayList<>(List.of(SoundPref.values()));
+        sortedSounds.sort((a, b) -> Integer.compare(estimateTextWidth("✔ " + b.label), estimateTextWidth("✔ " + a.label)));
+
         List<ActionButton> buttons = new ArrayList<>();
-        for (SoundPref pref : SoundPref.values()) {
+        for (SoundPref pref : sortedSounds) {
             boolean on = readBoolPref(player, pref.keyName, true);
             String label = on
                     ? "&#48ab76✔ &f" + pref.label
@@ -361,9 +364,12 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
                 .lifetime(Duration.ofMinutes(30))
                 .build();
 
+        List<ParticlePref> sortedParticles = new ArrayList<>(List.of(ParticlePref.values()));
+        sortedParticles.sort((a, b) -> Integer.compare(estimateTextWidth("✔ " + b.label), estimateTextWidth("✔ " + a.label)));
+
         List<ActionButton> buttons = new ArrayList<>();
 
-        for (ParticlePref pref : ParticlePref.values()) {
+        for (ParticlePref pref : sortedParticles) {
             boolean on = readBoolPref(player, pref.keyName, true);
             String label = on
                     ? "&#48ab76✔ &f" + pref.label

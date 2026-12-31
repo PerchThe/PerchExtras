@@ -220,15 +220,10 @@ public class KeysDialogModule extends SpotPlugin implements Listener {
                 .build());
         bodies.add(DialogBody.plainMessage(color("&#48ab76Virtual Keys"), 320));
 
-        String invStatus = freeSlots > 0
-                ? "&7Free Inventory Slots: &#7db597" + freeSlots
-                : "&cInventory Full! &7Clear at least 1 slot to claim keys.";
-
         bodies.add(DialogBody.plainMessage(
-                color("&#EE74B9Tag: &f" + formatInt(tagCount)
+                color("&#7db597Evergreen: &f" + formatInt(evergreenCount)
                         + "  &8•  &#4BC6D5Vote: &f" + formatInt(voteCount)
-                        + "  &8•  &#7db597Evergreen: &f" + formatInt(evergreenCount)
-                        + "\n" + invStatus),
+                        + "  &8•  &#EE74B9Tag: &f" + formatInt(tagCount)),
                 330
         ));
 
@@ -243,12 +238,12 @@ public class KeysDialogModule extends SpotPlugin implements Listener {
 
         List<ActionButton> buttons = new ArrayList<>();
 
-        // Row 1: Tag Keys
-        addKeyRow(buttons, KeyType.TAG, tagCount, freeSlots, fromExchange, opts);
+        // Row 1: Evergreen Keys
+        addKeyRow(buttons, KeyType.EVERGREEN, evergreenCount, freeSlots, fromExchange, opts);
         // Row 2: Vote Keys
         addKeyRow(buttons, KeyType.VOTE, voteCount, freeSlots, fromExchange, opts);
-        // Row 3: Evergreen Keys
-        addKeyRow(buttons, KeyType.EVERGREEN, evergreenCount, freeSlots, fromExchange, opts);
+        // Row 3: Tag Keys
+        addKeyRow(buttons, KeyType.TAG, tagCount, freeSlots, fromExchange, opts);
 
         // Row 4: Claim All Keys + Back to Exchange
         String claimAllLabel = totalKeys > 0
@@ -406,8 +401,8 @@ public class KeysDialogModule extends SpotPlugin implements Listener {
         int claimedTotal = 0;
         boolean stoppedEarly = false;
 
-        KeyType[] order = {KeyType.TAG, KeyType.VOTE, KeyType.EVERGREEN};
-        int[] counts = {tagCount, voteCount, evergreenCount};
+        KeyType[] order = {KeyType.EVERGREEN, KeyType.VOTE, KeyType.TAG};
+        int[] counts = {evergreenCount, voteCount, tagCount};
 
         for (int i = 0; i < order.length; i++) {
             if (counts[i] <= 0) continue;

@@ -349,7 +349,9 @@ public class GlowDialogModule extends SpotPlugin implements Listener {
                                     playApplySound(p);
                                     String msg = "&#48ab76✔ Applied " + sc.styledName()
                                             + (blink ? " &f(Slow Blink)" : "") + " &fglow!";
-                                    openDialog(p, GlowTab.STANDARD, true, msg);
+                                    Bukkit.getScheduler().runTaskLater(this.plugin, () -> {
+                                        if (p.isOnline()) openDialog(p, GlowTab.STANDARD, true, msg);
+                                    }, 2L);
                                 });
                             }
                         }, opts))
@@ -369,7 +371,9 @@ public class GlowDialogModule extends SpotPlugin implements Listener {
                                 Bukkit.getScheduler().runTask(this.plugin, () -> {
                                     p.performCommand(glow.command());
                                     playApplySound(p);
-                                    openDialog(p, GlowTab.PRIDE, true, "&#48ab76✔ Toggled " + glow.styledName() + " &fglow!");
+                                    Bukkit.getScheduler().runTaskLater(this.plugin, () -> {
+                                        if (p.isOnline()) openDialog(p, GlowTab.PRIDE, true, "&#48ab76✔ Toggled " + glow.styledName() + " &fglow!");
+                                    }, 2L);
                                 });
                             }
                         }, opts))
@@ -392,7 +396,9 @@ public class GlowDialogModule extends SpotPlugin implements Listener {
                                 Bukkit.getScheduler().runTask(this.plugin, () -> {
                                     p.performCommand(glow.command());
                                     playApplySound(p);
-                                    openDialog(p, GlowTab.EVENT, true, "&#48ab76✔ Toggled " + glow.styledName() + " &fglow!");
+                                    Bukkit.getScheduler().runTaskLater(this.plugin, () -> {
+                                        if (p.isOnline()) openDialog(p, GlowTab.EVENT, true, "&#48ab76✔ Toggled " + glow.styledName() + " &fglow!");
+                                    }, 2L);
                                 });
                             }
                         }, opts))
@@ -453,7 +459,9 @@ public class GlowDialogModule extends SpotPlugin implements Listener {
                             if (PlayerEffectsModule.isSoundEnabled(p, PlayerEffectsModule.SoundPref.MENU)) {
                                 p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.25f, 0.9f);
                             }
-                            openDialog(p, currentTab, true, "&7Removed your current glow.");
+                            Bukkit.getScheduler().runTaskLater(this.plugin, () -> {
+                                if (p.isOnline()) openDialog(p, currentTab, true, "&7Removed your current glow.");
+                            }, 2L);
                         });
                     }
                 }, opts))
@@ -483,13 +491,17 @@ public class GlowDialogModule extends SpotPlugin implements Listener {
 
     private static String readCurrentGlow(Player player) {
         if (!Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) return null;
-        String raw = PlaceholderAPI.setPlaceholders(player, "%eglow_glowcolor%");
-        if (raw == null || raw.isEmpty() || raw.contains("%eglow_")) return null;
-        String plain = raw.replaceAll("(?i)[&\u00A7][0-9a-fk-orx]", "").trim();
+        String activeName = PlaceholderAPI.setPlaceholders(player, "%eglow_activeglow%");
+        if (activeName == null || activeName.isEmpty() || activeName.contains("%eglow_")) return null;
+        String plain = activeName.replaceAll("(?i)[&\u00A7][0-9a-fk-orx]", "").trim();
         if (plain.isEmpty() || plain.equalsIgnoreCase("none") || plain.equalsIgnoreCase("disabled")) {
             return "&7None";
         }
-        return raw;
+        String colorCode = PlaceholderAPI.setPlaceholders(player, "%eglow_glowcolor%");
+        if (colorCode != null && !colorCode.isEmpty() && !colorCode.contains("%eglow_")) {
+            return colorCode.replace('\u00A7', '&') + plain;
+        }
+        return "&#7db597" + plain;
     }
 
     private static ItemStack makeGlowingIcon(Material mat) {

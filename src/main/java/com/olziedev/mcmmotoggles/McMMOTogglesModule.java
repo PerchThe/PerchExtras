@@ -303,8 +303,11 @@ public class McMMOTogglesModule extends SpotPlugin implements Listener {
                 .lifetime(Duration.ofMinutes(30))
                 .build();
 
+        List<AbilityPref> sortedPrefs = new ArrayList<>(List.of(AbilityPref.values()));
+        sortedPrefs.sort((a, b) -> Integer.compare(estimateTextWidth("✔ " + b.label), estimateTextWidth("✔ " + a.label)));
+
         List<ActionButton> buttons = new ArrayList<>();
-        for (AbilityPref pref : AbilityPref.values()) {
+        for (AbilityPref pref : sortedPrefs) {
             boolean on = isEnabled(player, pref);
             String label = on
                     ? "&#48ab76✔ &f" + pref.label
