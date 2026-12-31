@@ -29,9 +29,12 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -59,6 +62,8 @@ public class RtpDialogModule extends SpotPlugin implements Listener {
     private static volatile RtpDialogModule activeInstance;
     private Command registeredCmd;
     private final Map<UUID, Long> lastGuiCloseMs = new ConcurrentHashMap<>();
+    private final Map<UUID, Integer> liveCooldownViewers = new ConcurrentHashMap<>();
+    private BukkitTask cooldownRefreshTask;
 
     private record WorldEntry(
             String displayName,
@@ -117,6 +122,7 @@ public class RtpDialogModule extends SpotPlugin implements Listener {
         activeInstance = this;
         Bukkit.getPluginManager().registerEvents(this, this.plugin);
         registerCommand();
+        this.cooldownRefreshTask = Bukkit.getScheduler().runTaskTimer(this.plugin, this::tickLiveCooldowns, 10L, 10L);
     }
 
     @Override
@@ -124,9 +130,14 @@ public class RtpDialogModule extends SpotPlugin implements Listener {
         if (activeInstance == this) {
             activeInstance = null;
         }
+        if (this.cooldownRefreshTask != null) {
+            this.cooldownRefreshTask.cancel();
+            this.cooldownRefreshTask = null;
+        }
         unregisterCommand();
         HandlerList.unregisterAll(this);
         lastGuiCloseMs.clear();
+        liveCooldownViewers.clear();
     }
 
     public static RtpDialogModule getInstance() {
@@ -202,25 +213,72 @@ public class RtpDialogModule extends SpotPlugin implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        lastGuiCloseMs.remove(event.getPlayer().getUniqueId());
+        UUID id = event.getPlayer().getUniqueId();
+        lastGuiCloseMs.remove(id);
+        liveCooldownViewers.remove(id);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onInventoryOpen(InventoryOpenEvent event) {
+        liveCooldownViewers.remove(event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onMove(PlayerMoveEvent event) {
+        if (liveCooldownViewers.isEmpty()) return;
+        UUID id = event.getPlayer().getUniqueId();
+        if (!liveCooldownViewers.containsKey(id)) return;
+        if (event.hasChangedBlock()) {
+            // Player closed dialog and walked away
+            liveCooldownViewers.remove(id);
+        }
+    }
+
+    private void tickLiveCooldowns() {
+        if (liveCooldownViewers.isEmpty()) return;
+        RtpCooldownModule cdMod = RtpCooldownModule.getInstance();
+        var it = liveCooldownViewers.entrySet().iterator();
+        while (it.hasNext()) {
+            var entry = it.next();
+            Player p = Bukkit.getPlayer(entry.getKey());
+            if (p == null || !p.isOnline()) {
+                it.remove();
+                continue;
+            }
+            int rem = cdMod != null ? cdMod.getRemainingSeconds(p) : 0;
+            if (rem == entry.getValue()) continue;
+
+            if (rem <= 0) {
+                it.remove();
+                if (PlayerEffectsModule.isSoundEnabled(p, PlayerEffectsModule.SoundPref.MENU)) {
+                    p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.35f, 1.4f);
+                }
+                openDialog(p, true, null);
+            } else {
+                entry.setValue(rem);
+                openDialog(p, true, null);
+            }
+        }
     }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onCommandPreprocess(PlayerCommandPreprocessEvent event) {
         String lower = event.getMessage().trim().toLowerCase(Locale.ROOT);
-        if (lower.equals("/rtpselection") || lower.equals("/randomteleport")) {
-            event.setCancelled(true);
-            Player player = event.getPlayer();
-            if (!player.hasPermission("deluxemenus.open")) {
-                player.sendMessage(color("&cYou don't have permission to do that!"));
-                return;
-            }
-            boolean inGui = player.getOpenInventory().getTopInventory().getType() != InventoryType.CRAFTING;
-            if (inGui) {
-                scheduleOpenAfterGuiClose(player, 1L);
-            } else {
-                openDialog(player, false, null);
-            }
+        if (!lower.equals("/rtpselection") && !lower.equals("/randomteleport")) {
+            liveCooldownViewers.remove(event.getPlayer().getUniqueId());
+            return;
+        }
+        event.setCancelled(true);
+        Player player = event.getPlayer();
+        if (!player.hasPermission("deluxemenus.open")) {
+            player.sendMessage(color("&cYou don't have permission to do that!"));
+            return;
+        }
+        boolean inGui = player.getOpenInventory().getTopInventory().getType() != InventoryType.CRAFTING;
+        if (inGui) {
+            scheduleOpenAfterGuiClose(player, 1L);
+        } else {
+            openDialog(player, false, null);
         }
     }
 
@@ -308,34 +366,12 @@ public class RtpDialogModule extends SpotPlugin implements Listener {
                     .build());
         }
 
-        if (rem > 0) {
-            buttons.add(ActionButton.builder(color("&#7db597↻ Refresh Cooldown"))
-                    .tooltip(color("&#7db597Click here &fto check your updated RTP cooldown."))
-                    .width(156)
-                    .action(DialogAction.customClick((res, aud) -> {
-                        if (aud instanceof Player p) {
-                            Bukkit.getScheduler().runTask(this.plugin, () -> openDialog(p, true, null));
-                        }
-                    }, opts))
-                    .build());
-
-            buttons.add(ActionButton.builder(color("&7Quick Shortcuts Tip"))
-                    .tooltip(color("&#48ab76RTP Command Shortcuts\n&f/rtp o &7(Overworld)\n&f/rtp n &7(Nether)\n&f/rtp e &7(End)\n&f/rtp r &7(Resource World)\n&f/rtp rn &7(Resource Nether)\n&f/rtp re &7(Resource End)"))
-                    .width(156)
-                    .action(DialogAction.customClick((res, aud) -> {
-                        if (aud instanceof Player p) {
-                            Bukkit.getScheduler().runTask(this.plugin, () -> openDialog(p, true,
-                                    "&7Shortcuts: &#7db597/rtp o, /rtp n, /rtp e, /rtp r, /rtp rn, /rtp re"));
-                        }
-                    }, opts))
-                    .build());
-        }
-
         ActionButton closeBtn = ActionButton.builder(color("&cClose"))
                 .tooltip(color("&#7db597Click here &fto close Random Teleport."))
                 .width(120)
                 .action(DialogAction.customClick((res, aud) -> {
                     if (aud instanceof Player p) {
+                        liveCooldownViewers.remove(p.getUniqueId());
                         Bukkit.getScheduler().runTask(this.plugin, p::closeDialog);
                     } else {
                         aud.closeDialog();
@@ -351,6 +387,12 @@ public class RtpDialogModule extends SpotPlugin implements Listener {
                         .body(bodies)
                         .build())
                 .type(DialogType.multiAction(buttons, closeBtn, 2)));
+
+        if (rem > 0) {
+            liveCooldownViewers.put(player.getUniqueId(), rem);
+        } else {
+            liveCooldownViewers.remove(player.getUniqueId());
+        }
 
         if (!silent && PlayerEffectsModule.isSoundEnabled(player, PlayerEffectsModule.SoundPref.MENU)) {
             player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.2f, 1.3f);
@@ -368,6 +410,7 @@ public class RtpDialogModule extends SpotPlugin implements Listener {
             return;
         }
 
+        liveCooldownViewers.remove(player.getUniqueId());
         player.closeDialog();
         if (cdMod != null) {
             cdMod.triggerActionBarWatch(player, true);
