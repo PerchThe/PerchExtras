@@ -56,6 +56,7 @@ import com.olziedev.survey.SurveyModule;
 import com.olziedev.teleporteffects.TeleportEffectsModule;
 import com.olziedev.vote.VoteModule;
 import com.olziedev.warpcategory.WarpCategoryDialogModule;
+import com.olziedev.workbenches.WorkbenchesDialogModule;
 
 import org.bukkit.NamespacedKey;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -151,7 +152,8 @@ public class SpotExtras extends JavaPlugin {
                 new RestartBossbarModule(),
                 new MilestoneCelebrationModule(),
                 new AdminCommandModule(),
-                new QuickShopChunkFixModule()
+                new QuickShopChunkFixModule(),
+                new WorkbenchesDialogModule()
         ));
 
         for (SpotPlugin plugin : plugins) {

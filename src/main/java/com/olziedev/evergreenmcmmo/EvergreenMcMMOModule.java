@@ -42,6 +42,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -98,12 +99,18 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
     private BukkitTask leaderboardTask;
     private BukkitTask playerRankTask;
 
+    private static final String DEFAULT_HEAD_TEXTURE =
+            "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvNjBhNWJkMDE2YjNjOWExYjkyNzJlNDkyOWUzMDgyN2E2N2JlNGViYjIxOTAxN2FkYmJjNGE0ZDIyZWJkNWIxIn19fQ==";
+    private static final Pattern PROFILE_NAME_PATTERN = Pattern.compile("\"profileName\"\\s*:\\s*\"([^\"]+)\"");
+
     // category ("overall" or lowercase skill) -> top 10 PlayerStat list
     private final Map<String, List<PlayerStat>> leaderboardCache = new ConcurrentHashMap<>();
     // uuid -> category -> rank (1-based, 0 if unranked)
     private final Map<UUID, Map<String, Integer>> playerRankCache = new ConcurrentHashMap<>();
     // uuid -> currently selected leaderboard category in skills_top.yml
     private final Map<UUID, String> selectedTopCategory = new ConcurrentHashMap<>();
+    // lowercase playerName -> Mojang Base64 skin texture value (prevents DeluxeMenus head-%name% HTTP 429 storms!)
+    private final Map<String, String> skinTextureCache = new ConcurrentHashMap<>();
 
     @Override
     public String getName() {
@@ -126,6 +133,70 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
         // Refresh online players' ranks asynchronously every 60 seconds (start 3s after enable)
         playerRankTask = Bukkit.getScheduler().runTaskTimerAsynchronously(
                 this.plugin, this::refreshOnlinePlayerRanksAsync, 60L, 1200L);
+
+        // Seed skin textures from online players & PlayerWarps/EvergreenWarps skulls cache (eliminates Mojang 429s)
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            cachePlayerSkin(online);
+        }
+        Bukkit.getScheduler().runTaskAsynchronously(this.plugin, this::loadSkinCacheFromDiskAsync);
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        cachePlayerSkin(event.getPlayer());
+    }
+
+    private void cachePlayerSkin(Player player) {
+        if (player == null) return;
+        try {
+            for (com.destroystokyo.paper.profile.ProfileProperty prop : player.getPlayerProfile().getProperties()) {
+                if ("textures".equals(prop.getName()) && prop.getValue() != null && !prop.getValue().isBlank()) {
+                    skinTextureCache.put(player.getName().toLowerCase(Locale.ROOT), prop.getValue());
+                    break;
+                }
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void loadSkinCacheFromDiskAsync() {
+        File pluginsDir = this.plugin.getDataFolder().getParentFile();
+        if (pluginsDir == null) return;
+        File[] candidates = new File[] {
+                new File(pluginsDir, "PlayerWarps/data/skulls.yml"),
+                new File(pluginsDir, "EvergreenWarps/skulls.yml")
+        };
+        for (File f : candidates) {
+            if (!f.isFile()) continue;
+            try {
+                YamlConfiguration yml = YamlConfiguration.loadConfiguration(f);
+                ConfigurationSection sec = yml.getConfigurationSection("skulls");
+                if (sec == null) continue;
+                for (String uuidKey : sec.getKeys(false)) {
+                    String val = sec.getString(uuidKey + ".value");
+                    if (val == null || val.isBlank()) continue;
+                    try {
+                        String decoded = new String(java.util.Base64.getDecoder().decode(val), java.nio.charset.StandardCharsets.UTF_8);
+                        var matcher = PROFILE_NAME_PATTERN.matcher(decoded);
+                        if (matcher.find()) {
+                            String name = matcher.group(1);
+                            if (name != null && !name.isBlank()) {
+                                skinTextureCache.putIfAbsent(name.toLowerCase(Locale.ROOT), val);
+                            }
+                        }
+                    } catch (Throwable ignored) {}
+                }
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    private String resolveCachedHeadTexture(String playerName) {
+        if (playerName == null || playerName.isBlank()) return DEFAULT_HEAD_TEXTURE;
+        Player online = Bukkit.getPlayerExact(playerName);
+        if (online != null) {
+            cachePlayerSkin(online);
+        }
+        String cached = skinTextureCache.get(playerName.toLowerCase(Locale.ROOT));
+        return (cached != null && !cached.isBlank()) ? cached : DEFAULT_HEAD_TEXTURE;
     }
 
     @Override
@@ -148,6 +219,7 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
         leaderboardCache.clear();
         playerRankCache.clear();
         selectedTopCategory.clear();
+        skinTextureCache.clear();
     }
 
     @EventHandler
@@ -523,6 +595,7 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
             case "has" -> has ? "yes" : "no";
             case "name" -> has ? list.get(idx).playerName() : "Steve";
             case "level" -> has ? fmtInt(list.get(idx).value()) : "0";
+            case "texture" -> has ? resolveCachedHeadTexture(list.get(idx).playerName()) : DEFAULT_HEAD_TEXTURE;
             default -> "";
         };
     }

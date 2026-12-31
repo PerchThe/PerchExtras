@@ -206,3 +206,6 @@ commands:
     usage: /admin <startrestart|cancelrestart|celebrate|survey|vote|locatorrange|...>
     permission: evergreen.admin
     permission-message: §cYou do not have permission to use this command.
+  workbenches:
+    description: Open the Evergreen portable workbenches dialog.
+    usage: /workbenches
