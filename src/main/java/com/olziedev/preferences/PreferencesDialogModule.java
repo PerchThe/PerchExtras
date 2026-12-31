@@ -210,25 +210,26 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
                 .lifetime(Duration.ofMinutes(30))
                 .build();
 
-        List<ActionButton> buttons = new ArrayList<>();
+        List<ScoredButton> subMenus = new ArrayList<>();
+        List<ScoredButton> toggles = new ArrayList<>();
 
-        // --- Sub-Menus (8 items = 4 clean rows of 2 columns) ---
+        // --- Sub-Menus (always at top, sorted longest -> shortest pixel width) ---
 
-        buttons.add(subMenuButton("Sound Effects",
+        subMenus.add(subMenuButton("Sound Effects",
                 "Toggle individual sound effects (teleports, menus, DMs, celebrations, etc.).",
                 opts, p -> {
                     PlayerEffectsModule m = PlayerEffectsModule.getInstance();
                     if (m != null) m.openSoundPrefsDialog(p, false, true);
                 }));
 
-        buttons.add(subMenuButton("Particle Effects",
+        subMenus.add(subMenuButton("Particle Effects",
                 "Toggle teleport sparkles, milestone fireworks, and /pp visibility.",
                 opts, p -> {
                     PlayerEffectsModule m = PlayerEffectsModule.getInstance();
                     if (m != null) m.openParticlePrefsDialog(p, false, true);
                 }));
 
-        buttons.add(subMenuButton("mcMMO Abilities",
+        subMenus.add(subMenuButton("mcMMO Abilities",
                 "Toggle individual mcMMO drops (Excavation, Bonus Drops, etc.) and right-click abilities.",
                 opts, p -> {
                     McMMOTogglesModule m = McMMOTogglesModule.getInstance();
@@ -237,7 +238,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
 
         String curPronouns = papi(player, "%perchdescriptions_pronouns%");
         String curTz = papi(player, "%perchdescriptions_timezone%");
-        buttons.add(subMenuButton("Pronouns & Timezone",
+        subMenus.add(subMenuButton("Pronouns & Timezone",
                 "Pronouns: &#7db597" + curPronouns + "\n&7Timezone: &#7db597" + curTz,
                 opts, p -> {
                     PerchDescriptions m = PerchDescriptions.getInstance();
@@ -245,7 +246,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
                     else p.performCommand("pdesc");
                 }));
 
-        buttons.add(subMenuButton("Scoreboard",
+        subMenus.add(subMenuButton("Scoreboard",
                 "Manage your sidebar scoreboard style and active modules.",
                 opts, p -> {
                     p.closeDialog();
@@ -253,7 +254,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
                 }));
 
         String hlColor = papi(player, "%perchshopfinder_colour%");
-        buttons.add(subMenuButton("Highlight Colour",
+        subMenus.add(subMenuButton("Highlight Colour",
                 "Set your /wtb, /wts, /wtg shop highlight colour.\n&fCurrently: " + hlColor,
                 opts, p -> {
                     p.closeDialog();
@@ -261,18 +262,18 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
                 }));
 
         String locColor = papi(player, "%perchlocator_color%");
-        buttons.add(subMenuButton("Locator Bar Colour",
+        subMenus.add(subMenuButton("Locator Bar Colour",
                 "Set your character's colour on the Locator Bar.\n&fCurrently: " + locColor,
                 opts, p -> {
                     p.closeDialog();
                     Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "dm open locatorbarcolours " + p.getName());
                 }));
 
-        // --- All 19 Individual Toggles (exact parity with Guide/toggle.yml) ---
+        // --- All 20 Individual Toggles (sorted longest -> shortest pixel width) ---
 
         // 1. Map Visibility (default ON; disabled when dm.toggle.map is explicitly set)
         boolean mapVisible = !papiContains(player, "%luckperms_has_permission_dm.toggle.map%", "yes");
-        buttons.add(toggleButton("Map Visibility",
+        toggles.add(toggleButton("Map Visibility",
                 "Show or hide yourself on the online server map.",
                 mapVisible, opts, p -> {
                     if (mapVisible) {
@@ -286,7 +287,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
 
         // 2. Chat Mentions (default ON; disabled when dm.toggle.mentions is set)
         boolean mentionsOn = !papiContains(player, "%luckperms_has_permission_dm.toggle.mentions%", "yes");
-        buttons.add(toggleButton("Chat Mentions",
+        toggles.add(toggleButton("Chat Mentions",
                 "Play a ping when someone mentions your name in chat.",
                 mentionsOn, opts, p -> {
                     p.performCommand("interactivechat mentiontoggle");
@@ -301,7 +302,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
 
         // 3. Locator Bar (%perchlocator_status% contains OFF when disabled)
         boolean locatorOn = !papiContains(player, "%perchlocator_status%", "OFF");
-        buttons.add(toggleButton("Locator Bar",
+        toggles.add(toggleButton("Locator Bar",
                 "Show or hide your on-screen player Locator Bar.",
                 locatorOn, opts, p -> {
                     p.performCommand(locatorOn ? "locatorbar off" : "locatorbar on");
@@ -310,7 +311,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
 
         // 4. Auto-Announcements (%infiniteannouncements_toggle_announcement% == "True" means OFF)
         boolean announceOn = !papiEquals(player, "%infiniteannouncements_toggle_announcement%", "True");
-        buttons.add(toggleButton("Auto-Announcements",
+        toggles.add(toggleButton("Auto-Announcements",
                 "Show periodic server tips and announcements in chat.",
                 announceOn, opts, p -> {
                     p.performCommand("ia toggle announcement");
@@ -320,7 +321,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
 
         // 5. Receiving Player Payments (%essentials_is_pay_enabled% contains "no" when OFF)
         boolean payOn = !papiContains(player, "%essentials_is_pay_enabled%", "no");
-        buttons.add(toggleButton("Receiving Payments",
+        toggles.add(toggleButton("Receiving Payments",
                 "Allow other players to send you money with /pay.",
                 payOn, opts, p -> {
                     p.performCommand("paytoggle");
@@ -329,7 +330,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
 
         // 6. PvP Status (%togglepvp_state% contains "isabled" when OFF)
         boolean pvpOn = !papiContains(player, "%togglepvp_state%", "isabled");
-        buttons.add(toggleButton("PvP Status",
+        toggles.add(toggleButton("PvP Status",
                 "Toggle whether you can participate in PvP combat.",
                 pvpOn, opts, p -> {
                     p.performCommand(pvpOn ? "pvp off" : "pvp on");
@@ -338,7 +339,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
 
         // 7. All mcMMO Skills (default ON; disabled when dm.toggle.mcmmo is set)
         boolean mcmmoAllOn = !papiContains(player, "%luckperms_has_permission_dm.toggle.mcmmo%", "yes");
-        buttons.add(toggleButton("All mcMMO Skills",
+        toggles.add(toggleButton("All mcMMO Skills",
                 "Master switch to enable or disable all mcMMO skills at once.",
                 mcmmoAllOn, opts, p -> {
                     if (mcmmoAllOn) {
@@ -359,7 +360,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
 
         // 8. mcMMO Bossbar (default ON; disabled when dm.toggle.mcmmobossbar is set)
         boolean mcmmoBarOn = !papiContains(player, "%luckperms_has_permission_dm.toggle.mcmmobossbar%", "yes");
-        buttons.add(toggleButton("mcMMO Bossbar",
+        toggles.add(toggleButton("mcMMO Bossbar",
                 "Show the mcMMO XP progress bossbar at the top of your screen.",
                 mcmmoBarOn, opts, p -> {
                     if (mcmmoBarOn) {
@@ -375,7 +376,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
 
         // 9. Hand-Open Iron Doors (purpurextras.openirondoors)
         boolean ironDoorsOn = !papiContains(player, "%luckperms_check_permission_purpurextras.openirondoors%", "no");
-        buttons.add(toggleButton("Iron (Trap)doors",
+        toggles.add(toggleButton("Iron (Trap)doors",
                 "Right-click iron doors and trapdoors by hand to open them.",
                 ironDoorsOn, opts, p -> {
                     boolean next = !ironDoorsOn;
@@ -392,7 +393,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
 
         // 10. Death Messages (Own) (%deathmessages_is_blacklisted% == "false" means ON)
         boolean ownDeathOn = !papiEquals(player, "%deathmessages_is_blacklisted%", "true");
-        buttons.add(toggleButton("Death Msgs (Yours)",
+        toggles.add(toggleButton("Death Msgs (Yours)",
                 "Broadcast death messages in chat when you die.",
                 ownDeathOn, opts, p -> {
                     Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "deathmessages blacklist " + p.getName());
@@ -402,7 +403,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
 
         // 11. Death Messages (Viewing) (%deathmessages_messages_enabled% == "true" means ON)
         boolean viewDeathOn = !papiEquals(player, "%deathmessages_messages_enabled%", "false");
-        buttons.add(toggleButton("Death Msgs (Viewing)",
+        toggles.add(toggleButton("Death Msgs (Viewing)",
                 "View other players' death messages in chat.",
                 viewDeathOn, opts, p -> {
                     p.performCommand("dmtoggle");
@@ -412,7 +413,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
 
         // 12. Name Tags (%tab_nametag_visibility% == "Disabled" means OFF)
         boolean nametagsOn = !papiEquals(player, "%tab_nametag_visibility%", "Disabled");
-        buttons.add(toggleButton("Player Nametags",
+        toggles.add(toggleButton("Player Nametags",
                 "Show or hide nametags floating above other players.",
                 nametagsOn, opts, p -> {
                     Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "tab nametag toggleview " + p.getName());
@@ -422,7 +423,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
 
         // 13. Warp Notifications (default ON; disabled when dm.toggle.warpnotify is set)
         boolean warpNotifyOn = !papiContains(player, "%luckperms_has_permission_dm.toggle.warpnotify%", "yes");
-        buttons.add(toggleButton("Warp Notifications",
+        toggles.add(toggleButton("Warp Notifications",
                 "Get notified when someone teleports to one of your warps.",
                 warpNotifyOn, opts, p -> {
                     if (warpNotifyOn) {
@@ -442,7 +443,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
 
         // 14. Advancement Notifications (default ON; disabled when dm.toggle.advancements is set)
         boolean advOn = !papiContains(player, "%luckperms_has_permission_dm.toggle.advancements%", "yes");
-        buttons.add(toggleButton("Advancement Popups",
+        toggles.add(toggleButton("Advancement Popups",
                 "Show advancement notifications (only affects viewing; progress still counts).",
                 advOn, opts, p -> {
                     if (advOn) {
@@ -462,7 +463,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
 
         // 15. Claim Ownership Actionbar (default ON; disabled when griefprevention.hideactionbar is set)
         boolean claimBarOn = !papiEquals(player, "%luckperms_has_permission_griefprevention.hideactionbar%", "yes");
-        buttons.add(toggleButton("Claim Ownership Bar",
+        toggles.add(toggleButton("Claim Ownership Bar",
                 "Show the actionbar displaying whose claim you're standing in.",
                 claimBarOn, opts, p -> {
                     if (claimBarOn) {
@@ -476,7 +477,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
 
         // 16. Right-Click to Sit (%gsit_toggle% contains "alse" when OFF)
         boolean sitOn = !papiContains(player, "%gsit_toggle%", "alse");
-        buttons.add(toggleButton("Right-Click to Sit",
+        toggles.add(toggleButton("Right-Click to Sit",
                 "Right-click stairs, slabs, and carpets to sit on them.",
                 sitOn, opts, p -> {
                     p.performCommand(sitOn ? "sit toggle off" : "sit toggle on");
@@ -486,7 +487,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
 
         // 17. Crate Announcements (crateannouncements)
         boolean crateAnnOn = !papiContains(player, "%luckperms_check_permission_crateannouncements%", "no");
-        buttons.add(toggleButton("Crate Announcements",
+        toggles.add(toggleButton("Crate Announcements",
                 "Show chat announcements when players win crate rewards.",
                 crateAnnOn, opts, p -> {
                     boolean next = !crateAnnOn;
@@ -500,7 +501,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
 
         // 18. Out-of-Stock Login Alerts (opt-in: evergreen.notify.oos)
         boolean oosOn = papiEquals(player, "%luckperms_has_permission_evergreen.notify.oos%", "yes");
-        buttons.add(toggleButton("Out-of-Stock Alerts",
+        toggles.add(toggleButton("Out-of-Stock Alerts",
                 "Get a login reminder if any of your chest shops are out of stock (/oos).",
                 oosOn, opts, p -> {
                     if (oosOn) {
@@ -514,7 +515,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
 
         // 19. Unclaimed Key Login Alerts (opt-in: evergreen.notify.keys, default OFF)
         boolean keysAlertOn = papiEquals(player, "%luckperms_has_permission_evergreen.notify.keys%", "yes");
-        buttons.add(toggleButton("Unclaimed Key Alerts",
+        toggles.add(toggleButton("Unclaimed Key Alerts",
                 "Get a login reminder when you have unclaimed crate keys waiting in /keys.",
                 keysAlertOn, opts, p -> {
                     if (keysAlertOn) {
@@ -528,7 +529,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
 
         // 20. Low Durability Warnings (default ON; disabled via evergreen.durability.disabled)
         boolean durOn = !papiEquals(player, "%luckperms_has_permission_evergreen.durability.disabled%", "yes");
-        buttons.add(toggleButton("Low Durability Alert",
+        toggles.add(toggleButton("Low Durability Alert",
                 "Warn you when valuable gear (Diamond/Netherite/Elytra/Trident/Mace) is about to break.",
                 durOn, opts, p -> {
                     if (durOn) {
@@ -539,6 +540,14 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
                         setLpNodeAndRefresh(p, PlayerEffectsModule.DURABILITY_DISABLED_PERM, false, true, null);
                     }
                 }));
+
+        // Sort both groups longest -> shortest pixel width (reverse pyramid!)
+        subMenus.sort((a, b) -> Integer.compare(b.pixelWidth(), a.pixelWidth()));
+        toggles.sort((a, b) -> Integer.compare(b.pixelWidth(), a.pixelWidth()));
+
+        List<ActionButton> buttons = new ArrayList<>(subMenus.size() + toggles.size());
+        for (ScoredButton sb : subMenus) buttons.add(sb.button());
+        for (ScoredButton tb : toggles) buttons.add(tb.button());
 
         ActionButton closeBtn = ActionButton.builder(color("&cClose"))
                 .tooltip(color("&#7db597Click here &fto close Preferences."))
@@ -567,10 +576,12 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
         player.showDialog(dialog);
     }
 
-    private ActionButton subMenuButton(String label, String desc, ClickCallback.Options opts,
+    private record ScoredButton(int pixelWidth, ActionButton button) {}
+
+    private ScoredButton subMenuButton(String label, String desc, ClickCallback.Options opts,
                                        java.util.function.Consumer<Player> onClick) {
         String tip = "&#48ab76" + label + "\n&7" + desc + "\n\n&#7db597Click here &fto open.";
-        return ActionButton.builder(color("&#7db597" + label + " &8»"))
+        ActionButton btn = ActionButton.builder(color("&#7db597" + label + " &8»"))
                 .tooltip(color(tip))
                 .width(156)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -579,9 +590,10 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
                     }
                 }, opts))
                 .build();
+        return new ScoredButton(estimateTextWidth(label + " »"), btn);
     }
 
-    private ActionButton toggleButton(String label, String desc, boolean enabled, ClickCallback.Options opts,
+    private ScoredButton toggleButton(String label, String desc, boolean enabled, ClickCallback.Options opts,
                                       java.util.function.Consumer<Player> onClick) {
         String btnText = enabled
                 ? "&#48ab76✔ &f" + label
@@ -590,7 +602,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
                 + "\n&7" + desc
                 + "\n&fCurrently: " + (enabled ? "&aEnabled" : "&cDisabled")
                 + "\n\n&#7db597Click here &fto " + (enabled ? "&cdisable" : "&aenable") + "&f.";
-        return ActionButton.builder(color(btnText))
+        ActionButton btn = ActionButton.builder(color(btnText))
                 .tooltip(color(tip))
                 .width(156)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -604,6 +616,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
                     }
                 }, opts))
                 .build();
+        return new ScoredButton(estimateTextWidth("✔ " + label), btn);
     }
 
     private void setLpNodeAndRefresh(Player player, String nodeKey, boolean setTrue, boolean unset, Runnable after) {
