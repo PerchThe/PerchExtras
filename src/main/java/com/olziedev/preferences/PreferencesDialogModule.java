@@ -515,7 +515,21 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
                     }
                 }));
 
-        // 19. Low Durability Warnings (default ON; disabled via evergreen.durability.disabled)
+        // 19. Unclaimed Key Login Alerts (opt-in: evergreen.notify.keys, default OFF)
+        boolean keysAlertOn = papiEquals(player, "%luckperms_has_permission_evergreen.notify.keys%", "yes");
+        buttons.add(toggleButton("Unclaimed Key Alerts",
+                "Get a login reminder when you have unclaimed crate keys waiting in /keys.",
+                keysAlertOn, opts, p -> {
+                    if (keysAlertOn) {
+                        p.sendMessage(color("&8» &fYou have &cdisabled&f Unclaimed Key Login Alerts."));
+                        setLpNodeAndRefresh(p, "evergreen.notify.keys", false, true, null);
+                    } else {
+                        p.sendMessage(color("&8» &fYou have &aenabled&f Unclaimed Key Login Alerts."));
+                        setLpNodeAndRefresh(p, "evergreen.notify.keys", true, false, null);
+                    }
+                }));
+
+        // 20. Low Durability Warnings (default ON; disabled via evergreen.durability.disabled)
         boolean durOn = !papiEquals(player, "%luckperms_has_permission_evergreen.durability.disabled%", "yes");
         buttons.add(toggleButton("Low Durability Alert",
                 "Warn you when valuable gear (Diamond/Netherite/Elytra/Trident/Mace) is about to break.",

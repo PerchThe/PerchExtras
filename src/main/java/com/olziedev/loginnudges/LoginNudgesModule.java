@@ -22,11 +22,12 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * Cozy, low-noise login nudges:
- * 1. Unclaimed /keys reminder (only when player actually has virtual keys waiting).
+ * 1. Opt-in unclaimed /keys reminder (off by default; enabled via /preferences -> evergreen.notify.keys).
  * 2. Opt-in /oos digest for shop owners (off by default; enabled via /preferences -> evergreen.notify.oos).
  */
 public class LoginNudgesModule extends SpotPlugin implements Listener {
 
+    public static final String KEYS_OPT_IN_PERM = "evergreen.notify.keys";
     public static final String OOS_OPT_IN_PERM = "evergreen.notify.oos";
     private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.builder()
             .character('&')
@@ -53,10 +54,11 @@ public class LoginNudgesModule extends SpotPlugin implements Listener {
         Player player = event.getPlayer();
         UUID uuid = player.getUniqueId();
 
-        // 1. Unclaimed /keys nudge (5s after join so it sits neatly below MOTD)
+        // 1. Opt-in unclaimed /keys nudge (5s after join, off by default via evergreen.notify.keys)
         Bukkit.getScheduler().runTaskLater(this.plugin, () -> {
             Player p = Bukkit.getPlayer(uuid);
             if (p == null || !p.isOnline()) return;
+            if (!isKeysNudgeOptedIn(p)) return;
             sendUnclaimedKeysNudge(p);
         }, 100L);
 
@@ -91,6 +93,11 @@ public class LoginNudgesModule extends SpotPlugin implements Listener {
                 .hoverEvent(HoverEvent.showText(color("&#48ab76Virtual Keys\n\n&#7db597Click here &fto open /keys.")))
                 .clickEvent(ClickEvent.runCommand("/keys"));
         player.sendMessage(comp);
+    }
+
+    private boolean isKeysNudgeOptedIn(Player player) {
+        // Strictly opt-in: require explicit permission node (default OFF for everyone, including OPs)
+        return player.isPermissionSet(KEYS_OPT_IN_PERM) && player.hasPermission(KEYS_OPT_IN_PERM);
     }
 
     private boolean isOosDigestOptedIn(Player player) {
