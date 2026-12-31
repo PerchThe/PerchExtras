@@ -14,6 +14,7 @@ import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
@@ -26,6 +27,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerItemDamageEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.Damageable;
@@ -57,6 +59,7 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
 
     public static final String DURABILITY_DISABLED_PERM = "evergreen.durability.disabled";
     private static final long DURABILITY_COOLDOWN_MS = 15_000L;
+    private static final double FIRST_JOIN_MOVE_BLOCKS = 5.0;
 
     private static final Pattern HEX_AMP_PATTERN = Pattern.compile("&#([0-9a-fA-F]{6})");
     private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.builder()
@@ -103,6 +106,17 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
 
     private final Listener essDummyListener = new Listener() {};
     private final Map<String, Long> durabilityCooldowns = new ConcurrentHashMap<>();
+    private final Map<UUID, PendingFirstJoinWelcome> pendingFirstJoinWelcome = new ConcurrentHashMap<>();
+
+    private static final class PendingFirstJoinWelcome {
+        volatile Location origin;
+        volatile boolean ready;
+
+        PendingFirstJoinWelcome(Location origin) {
+            this.origin = origin;
+            this.ready = false;
+        }
+    }
 
     @Override
     public String getName() {
@@ -124,6 +138,7 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
         HandlerList.unregisterAll(this);
         HandlerList.unregisterAll(essDummyListener);
         durabilityCooldowns.clear();
+        pendingFirstJoinWelcome.clear();
     }
 
     // -------------------------------------------------------------------------
@@ -181,7 +196,9 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        String prefix = event.getPlayer().getUniqueId() + ":";
+        UUID uuid = event.getPlayer().getUniqueId();
+        pendingFirstJoinWelcome.remove(uuid);
+        String prefix = uuid + ":";
         durabilityCooldowns.keySet().removeIf(k -> k.startsWith(prefix));
     }
 
@@ -638,7 +655,7 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
     }
 
     // -------------------------------------------------------------------------
-    // 5. First-Join Cozy Welcome
+    // 5. First-Join Cozy Welcome (triggers after moving 5 blocks from spawn)
     // -------------------------------------------------------------------------
 
     @EventHandler
@@ -647,31 +664,69 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
         if (player.hasPlayedBefore()) return;
         UUID uuid = player.getUniqueId();
 
-        // Wait 3 seconds so the client finishes rendering spawn before the welcome chime & actionbar
+        // Anchor origin 10 ticks after join so any spawn teleport settles before tracking movement
+        PendingFirstJoinWelcome pending = new PendingFirstJoinWelcome(player.getLocation().clone());
+        pendingFirstJoinWelcome.put(uuid, pending);
         Bukkit.getScheduler().runTaskLater(this.plugin, () -> {
-            Player p = Bukkit.getPlayer(uuid);
-            if (p == null || !p.isOnline()) return;
+            PendingFirstJoinWelcome cur = pendingFirstJoinWelcome.get(uuid);
+            if (cur == pending && player.isOnline()) {
+                cur.origin = player.getLocation().clone();
+                cur.ready = true;
+            }
+        }, 10L);
+    }
 
-            Component bar = color("&#48ab76Welcome to Evergreen! &fUse &#7db597/guide &fto get started");
-            p.sendActionBar(bar);
-            p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.45f, 1.0f);
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onFirstJoinMove(PlayerMoveEvent event) {
+        if (pendingFirstJoinWelcome.isEmpty()) return;
+        Location to = event.getTo();
+        if (to == null) return;
+        Location from = event.getFrom();
+        if (from.getBlockX() == to.getBlockX() && from.getBlockZ() == to.getBlockZ() && from.getWorld() == to.getWorld()) {
+            return;
+        }
 
-            // Second soft harmony note 5 ticks later
-            Bukkit.getScheduler().runTaskLater(this.plugin, () -> {
-                Player p2 = Bukkit.getPlayer(uuid);
-                if (p2 != null && p2.isOnline()) {
-                    p2.playSound(p2.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.4f, 1.25f);
-                }
-            }, 5L);
+        Player player = event.getPlayer();
+        UUID uuid = player.getUniqueId();
+        PendingFirstJoinWelcome pending = pendingFirstJoinWelcome.get(uuid);
+        if (pending == null || !pending.ready) return;
 
-            // Refresh actionbar once 2s later so it stays legible for ~4.5s total
-            Bukkit.getScheduler().runTaskLater(this.plugin, () -> {
-                Player p3 = Bukkit.getPlayer(uuid);
-                if (p3 != null && p3.isOnline()) {
-                    p3.sendActionBar(bar);
-                }
-            }, 40L);
-        }, 60L);
+        Location origin = pending.origin;
+        boolean movedEnough;
+        if (origin == null || origin.getWorld() != to.getWorld()) {
+            movedEnough = true;
+        } else {
+            double dx = to.getX() - origin.getX();
+            double dz = to.getZ() - origin.getZ();
+            movedEnough = (dx * dx + dz * dz) >= (FIRST_JOIN_MOVE_BLOCKS * FIRST_JOIN_MOVE_BLOCKS);
+        }
+
+        if (movedEnough && pendingFirstJoinWelcome.remove(uuid, pending)) {
+            sendCozyWelcome(player);
+        }
+    }
+
+    private void sendCozyWelcome(Player p) {
+        UUID uuid = p.getUniqueId();
+        Component bar = color("&#48ab76Welcome to Evergreen! &fUse &#7db597/guide &fto get started");
+        p.sendActionBar(bar);
+        p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.45f, 1.0f);
+
+        // Second soft harmony note 5 ticks later
+        Bukkit.getScheduler().runTaskLater(this.plugin, () -> {
+            Player p2 = Bukkit.getPlayer(uuid);
+            if (p2 != null && p2.isOnline()) {
+                p2.playSound(p2.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.4f, 1.25f);
+            }
+        }, 5L);
+
+        // Refresh actionbar once 2s later so it stays legible for ~4.5s total
+        Bukkit.getScheduler().runTaskLater(this.plugin, () -> {
+            Player p3 = Bukkit.getPlayer(uuid);
+            if (p3 != null && p3.isOnline()) {
+                p3.sendActionBar(bar);
+            }
+        }, 40L);
     }
 
     // -------------------------------------------------------------------------
