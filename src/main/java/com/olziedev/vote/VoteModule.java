@@ -25,6 +25,7 @@ import net.luckperms.api.node.NodeType;
 import net.luckperms.api.node.types.PermissionNode;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.Sound;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
@@ -72,6 +73,7 @@ public class VoteModule extends SpotPlugin implements Listener {
     private static final String ADMIN_PERM = "perchextras.vote.admin";
     private static final String FALLBACK_ADMIN_PERM = "perchextras.survey.admin";
     private static final long OPEN_DIALOG_TTL_MS = 10 * 60 * 1000L;
+    private static final long OFFLINE_BROADCAST_COOLDOWN_MS = 100L * 60L * 1000L;
     private static final Pattern HEX_AMP_PATTERN = Pattern.compile("&#([0-9a-fA-F]{6})");
 
     private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.builder()
@@ -88,6 +90,7 @@ public class VoteModule extends SpotPlugin implements Listener {
     private final Listener votifierDummyListener = new Listener() {};
     private final Map<UUID, Long> openVoteDialogs = new ConcurrentHashMap<>();
     private final Map<UUID, Long> lastLiveRefresh = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> lastOfflineBroadcast = new ConcurrentHashMap<>();
 
     private boolean enabled;
     private String syncUrl;
@@ -147,6 +150,7 @@ public class VoteModule extends SpotPlugin implements Listener {
         lpSubscriptions.clear();
         openVoteDialogs.clear();
         lastLiveRefresh.clear();
+        lastOfflineBroadcast.clear();
     }
 
     // -------------------------------------------------------------------------
@@ -472,12 +476,16 @@ public class VoteModule extends SpotPlugin implements Listener {
                     String service = String.valueOf(vote.getClass().getMethod("getServiceName").invoke(vote)).trim();
                     if (username.isEmpty() || service.isEmpty()) return;
 
+                    Player online = Bukkit.getPlayerExact(username);
+                    if (online == null) {
+                        maybeBroadcastOfflineVote(username);
+                    }
+
                     VoteSite matched = matchSiteByService(service);
                     if (matched == null) return;
 
                     // Compute immediate reset timestamp so even offline queued votes update the website live!
                     long nextResetMs = computeNextUtcResetMillis(matched.resetUtcHour());
-                    Player online = Bukkit.getPlayerExact(username);
                     if (online != null) {
                         // Delay 1s so SuperbVote's hasvotedservice LP permission applies first, then sync & live-refresh open Dialog!
                         Bukkit.getScheduler().runTaskLater(plugin, () -> {
@@ -506,6 +514,55 @@ public class VoteModule extends SpotPlugin implements Listener {
         } catch (Throwable t) {
             getLogger().warn("[Vote] Could not hook VotifierEvent: " + t.getMessage());
         }
+    }
+
+    private void maybeBroadcastOfflineVote(String rawUsername) {
+        OfflinePlayer offline = Bukkit.getOfflinePlayerIfCached(rawUsername);
+        if (offline == null) return;
+        UUID uuid = offline.getUniqueId();
+        String canonicalName = offline.getName() != null ? offline.getName() : rawUsername;
+
+        long now = System.currentTimeMillis();
+        boolean[] claimed = {false};
+        lastOfflineBroadcast.compute(uuid, (k, prev) -> {
+            if (prev != null && (now - prev) < OFFLINE_BROADCAST_COOLDOWN_MS) {
+                return prev;
+            }
+            claimed[0] = true;
+            return now;
+        });
+        if (!claimed[0]) return;
+
+        if (!Bukkit.getPluginManager().isPluginEnabled("LuckPerms")) {
+            dispatchOfflineVoteAnnouncement(uuid, canonicalName);
+            return;
+        }
+
+        try {
+            LuckPerms lp = LuckPermsProvider.get();
+            lp.getUserManager().loadUser(uuid).thenAccept(user -> {
+                if (user == null) return;
+                var perms = user.getCachedData().getPermissionData();
+                if (perms.checkPermission("altaccount").asBoolean()) {
+                    return;
+                }
+                if (perms.checkPermission("evergreen.votebroadcast.cooldown").asBoolean()) {
+                    return;
+                }
+                dispatchOfflineVoteAnnouncement(uuid, canonicalName);
+            });
+        } catch (Throwable t) {
+            getLogger().warn("[Vote] Failed offline vote broadcast check for " + canonicalName + ": " + t.getMessage());
+        }
+    }
+
+    private void dispatchOfflineVoteAnnouncement(UUID uuid, String canonicalName) {
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (Bukkit.getPlayer(uuid) != null) return; // Player came online in the meantime
+            Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
+                    "lp user " + canonicalName + " permission settemp evergreen.votebroadcast.cooldown true 100m");
+            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "thispersonhasvoted " + canonicalName);
+        });
     }
 
     private boolean isTrackedVoteNode(Node node) {
