@@ -1,6 +1,7 @@
 package com.olziedev.terminator;
 
 import com.olziedev.spotextras.api.SpotPlugin;
+import github.scarsz.discordsrv.DiscordSRV;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Statistic;
@@ -186,6 +187,9 @@ public class EvergreenTerminatorModule extends SpotPlugin implements Listener {
     }
 
     public static boolean isHistoricallyVerified(Player player) {
+        if (isDiscordLinked(player.getUniqueId())) {
+            return true;
+        }
         long playTicks = safeStat(player, Statistic.PLAY_ONE_MINUTE);
         if (playTicks >= AUTO_VERIFY_PLAY_TICKS) {
             return true;
@@ -198,6 +202,18 @@ public class EvergreenTerminatorModule extends SpotPlugin implements Listener {
             }
         }
         return false;
+    }
+
+    private static boolean isDiscordLinked(UUID uuid) {
+        if (!Bukkit.getPluginManager().isPluginEnabled("DiscordSRV")) return false;
+        try {
+            DiscordSRV srv = DiscordSRV.getPlugin();
+            return srv != null
+                    && srv.getAccountLinkManager() != null
+                    && srv.getAccountLinkManager().getDiscordId(uuid) != null;
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     private static long safeStat(Player player, Statistic stat) {
