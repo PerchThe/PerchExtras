@@ -221,6 +221,7 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
                 .width(20)
                 .height(20)
                 .build());
+        bodies.add(DialogBody.plainMessage(color("&#48ab76Sound Effects"), 320));
 
         bodies.add(DialogBody.plainMessage(
                 color("&fChoose which sound effects you want to hear."),
@@ -315,7 +316,7 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
                 .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(color("&#48ab76Sound Effects"))
+                .base(DialogBase.builder(Component.empty())
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)
@@ -348,6 +349,7 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
                 .width(20)
                 .height(20)
                 .build());
+        bodies.add(DialogBody.plainMessage(color("&#48ab76Particle Effects"), 320));
 
         bodies.add(DialogBody.plainMessage(
                 color("&fChoose which particle effects you want to see."),
@@ -470,7 +472,7 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
                 .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(color("&#48ab76Particle Effects"))
+                .base(DialogBase.builder(Component.empty())
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)

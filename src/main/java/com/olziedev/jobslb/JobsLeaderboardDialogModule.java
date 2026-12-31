@@ -244,6 +244,7 @@ public class JobsLeaderboardDialogModule extends SpotPlugin implements Listener 
                 .width(20)
                 .height(20)
                 .build());
+        bodies.add(DialogBody.plainMessage(color(board.gradientHeader), 320));
 
         // Build Top-10 lines live from EvergreenLeaderboards via PlaceholderAPI
         StringBuilder rows = new StringBuilder();
@@ -361,7 +362,7 @@ public class JobsLeaderboardDialogModule extends SpotPlugin implements Listener 
                 .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(color(board.gradientHeader))
+                .base(DialogBase.builder(Component.empty())
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)

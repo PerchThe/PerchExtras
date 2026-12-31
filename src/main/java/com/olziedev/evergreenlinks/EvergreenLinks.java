@@ -208,6 +208,7 @@ public class EvergreenLinks extends SpotPlugin implements CommandExecutor, Liste
                 .width(20)
                 .height(20)
                 .build());
+        bodies.add(DialogBody.plainMessage(color("&#48ab76Links"), 320));
 
         bodies.add(DialogBody.plainMessage(
                 color("&fClick any button below to open it in your browser."),
@@ -247,7 +248,7 @@ public class EvergreenLinks extends SpotPlugin implements CommandExecutor, Liste
                 .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(color("&#48ab76Links"))
+                .base(DialogBase.builder(Component.empty())
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)

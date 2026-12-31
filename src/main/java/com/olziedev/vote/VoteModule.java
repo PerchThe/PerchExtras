@@ -351,7 +351,7 @@ public class VoteModule extends SpotPlugin implements Listener {
                 .width(20)
                 .height(20)
                 .build());
-
+        bodies.add(DialogBody.plainMessage(color(dialogTitle), 320));
         bodies.add(DialogBody.plainMessage(color(summaryLine), 320));
 
         bodies.add(DialogBody.plainMessage(
@@ -420,7 +420,7 @@ public class VoteModule extends SpotPlugin implements Listener {
                 .build();
 
         Dialog dialog = Dialog.create(builder -> builder.empty()
-                .base(DialogBase.builder(color(dialogTitle))
+                .base(DialogBase.builder(Component.empty())
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)

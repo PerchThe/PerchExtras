@@ -199,6 +199,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
                 .width(20)
                 .height(20)
                 .build());
+        bodies.add(DialogBody.plainMessage(color("&#48ab76Preferences"), 320));
 
         bodies.add(DialogBody.plainMessage(
                 color("&fCustomize your experience. Click any toggle to flip it live."),
@@ -562,7 +563,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
                 .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(color("&#48ab76Preferences"))
+                .base(DialogBase.builder(Component.empty())
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)

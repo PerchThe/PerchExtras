@@ -96,6 +96,7 @@ public class WarpCategoryDialogModule extends SpotPlugin implements Listener {
                 .width(20)
                 .height(20)
                 .build());
+        bodies.add(DialogBody.plainMessage(color("&#48ab76Warp Category"), 320));
 
         bodies.add(DialogBody.plainMessage(
                 color("&fChoose which category your warp &#7db597" + warpName + " &fbelongs in."),
@@ -136,7 +137,7 @@ public class WarpCategoryDialogModule extends SpotPlugin implements Listener {
                 .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(color("&#48ab76Warp Category"))
+                .base(DialogBase.builder(Component.empty())
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)

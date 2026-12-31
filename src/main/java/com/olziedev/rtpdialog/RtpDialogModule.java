@@ -296,6 +296,7 @@ public class RtpDialogModule extends SpotPlugin implements Listener {
                 .width(20)
                 .height(20)
                 .build());
+        bodies.add(DialogBody.plainMessage(color("&#48ab76Random Teleport"), 320));
 
         if (rem > 0) {
             String dur = cdMod != null ? cdMod.formatDuration(rem) : (rem + "s");
@@ -380,7 +381,7 @@ public class RtpDialogModule extends SpotPlugin implements Listener {
                 .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(color("&#48ab76Random Teleport"))
+                .base(DialogBase.builder(Component.empty())
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)

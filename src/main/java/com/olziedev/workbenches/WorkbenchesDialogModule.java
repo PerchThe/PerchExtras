@@ -124,6 +124,7 @@ public class WorkbenchesDialogModule extends SpotPlugin implements Listener, Com
                 .width(20)
                 .height(20)
                 .build());
+        bodies.add(DialogBody.plainMessage(color("&#48ab76Workbenches"), 320));
 
         bodies.add(DialogBody.plainMessage(
                 color("&fOpen any portable crafting or utility station right from here."),
@@ -168,7 +169,7 @@ public class WorkbenchesDialogModule extends SpotPlugin implements Listener, Com
                 .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(color("&#48ab76Workbenches"))
+                .base(DialogBase.builder(Component.empty())
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)

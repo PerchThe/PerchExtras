@@ -218,6 +218,7 @@ public class KeysDialogModule extends SpotPlugin implements Listener {
                 .width(20)
                 .height(20)
                 .build());
+        bodies.add(DialogBody.plainMessage(color("&#48ab76Virtual Keys"), 320));
 
         String invStatus = freeSlots > 0
                 ? "&7Free Inventory Slots: &#7db597" + freeSlots
@@ -298,7 +299,7 @@ public class KeysDialogModule extends SpotPlugin implements Listener {
                 .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(color("&#48ab76Virtual Keys"))
+                .base(DialogBase.builder(Component.empty())
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)

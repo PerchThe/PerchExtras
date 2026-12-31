@@ -140,7 +140,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
 
     private void openTimeDialog(Player player, boolean silent) {
         List<DialogBody> bodies = new ArrayList<>();
-        bodies.add(headerBody(Material.CLOCK, "&#48ab76Claim &fVisual Time"));
+        addHeader(bodies, Material.CLOCK, "&#48ab76Claim &fVisual Time");
         bodies.add(DialogBody.plainMessage(
                 color("&fClaim time is &#7db597visual only &f— it does not change time-dependent mechanics.\n&7Re-enter the claim or relog to see changes."),
                 320
@@ -201,7 +201,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
 
     private void openWeatherDialog(Player player, boolean silent) {
         List<DialogBody> bodies = new ArrayList<>();
-        bodies.add(headerBody(Material.SUNFLOWER, "&#48ab76Claim &fVisual Weather"));
+        addHeader(bodies, Material.SUNFLOWER, "&#48ab76Claim &fVisual Weather");
         bodies.add(DialogBody.plainMessage(
                 color("&fChoose the visual weather inside this claim.\n&7Re-enter the claim or relog to see changes."),
                 320
@@ -270,7 +270,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
         boolean allowAll = !noAll && !noBlack;
 
         List<DialogBody> bodies = new ArrayList<>();
-        bodies.add(headerBody(Material.BLACK_CONCRETE, "&#48ab76Claim &fElevator Settings"));
+        addHeader(bodies, Material.BLACK_CONCRETE, "&#48ab76Claim &fElevator Settings");
         bodies.add(DialogBody.plainMessage(
                 color("&fControl whether black concrete and button elevators work in this claim."),
                 320
@@ -323,7 +323,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
         boolean allowJb = papiContains(player, "%gpflags_isflagactive_AllowJukeboxes%", "Yes");
 
         List<DialogBody> bodies = new ArrayList<>();
-        bodies.add(headerBody(Material.NOTE_BLOCK, "&#48ab76Note Blocks &f& Jukeboxes"));
+        addHeader(bodies, Material.NOTE_BLOCK, "&#48ab76Note Blocks &f& Jukeboxes");
         bodies.add(DialogBody.plainMessage(
                 color("&fChoose who can interact with note blocks and jukeboxes in this claim."),
                 320
@@ -394,7 +394,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
         String c3 = papi(player, "%gpflags_nomobspawns_claim_3%");
 
         List<DialogBody> bodies = new ArrayList<>();
-        bodies.add(headerBody(Material.ENDERMAN_SPAWN_EGG, "&#48ab76No Monster Spawns"));
+        addHeader(bodies, Material.ENDERMAN_SPAWN_EGG, "&#48ab76No Monster Spawns");
 
         StringBuilder info = new StringBuilder();
         if (!isOwner) {
@@ -471,7 +471,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
 
     private void openPublicTrustDialog(Player player, boolean silent) {
         List<DialogBody> bodies = new ArrayList<>();
-        bodies.add(headerBody(Material.OAK_DOOR, "&#48ab76Public &fClaim Trust"));
+        addHeader(bodies, Material.OAK_DOOR, "&#48ab76Public &fClaim Trust");
         bodies.add(DialogBody.plainMessage(
                 color("&fGrant or revoke public trust in the claim you are standing in.\n"
                         + "&cNOTE: &7If you are not standing inside a claim, trust applies to ALL of your claims!"),
@@ -537,7 +537,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
 
     private void openTrustConfirmDialog(Player player, String trustTitle, String command, String warning) {
         List<DialogBody> bodies = new ArrayList<>();
-        bodies.add(headerBody(Material.BARRIER, "&cConfirm Public " + trustTitle));
+        addHeader(bodies, Material.BARRIER, "&cConfirm Public " + trustTitle);
         bodies.add(DialogBody.plainMessage(
                 color("&fAre you sure you want to give &#48ab76" + trustTitle + " &fto the public?\n\n&7" + warning),
                 320
@@ -569,7 +569,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
                 .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(color("&#48ab76Are you sure?"))
+                .base(DialogBase.builder(Component.empty())
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)
@@ -586,7 +586,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
 
     private void openResetConfirmDialog(Player player) {
         List<DialogBody> bodies = new ArrayList<>();
-        bodies.add(headerBody(Material.TNT, "&cReset Claim Settings"));
+        addHeader(bodies, Material.TNT, "&cReset Claim Settings");
         bodies.add(DialogBody.plainMessage(
                 color("&fAre you sure you want to reset &#48ab76all claim flags &fin this claim back to default?\n&7This cannot be undone automatically."),
                 320
@@ -623,7 +623,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
                 .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(color("&#48ab76Confirm Reset"))
+                .base(DialogBase.builder(Component.empty())
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)
@@ -690,7 +690,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
                 .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(color(title))
+                .base(DialogBase.builder(Component.empty())
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)
@@ -716,14 +716,14 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
                 .build();
     }
 
-    private static DialogBody headerBody(Material mat, String text) {
-        int headerW = Math.min(340, Math.max(150, estimateTextWidth(text) + 16));
-        return DialogBody.item(makeGlowingIcon(mat))
+    private static void addHeader(List<DialogBody> bodies, Material mat, String text) {
+        bodies.add(DialogBody.item(makeGlowingIcon(mat))
                 .showDecorations(false)
                 .showTooltip(false)
                 .width(20)
                 .height(20)
-                .build();
+                .build());
+        bodies.add(DialogBody.plainMessage(color(text), 320));
     }
 
     private static String papi(Player player, String placeholder) {

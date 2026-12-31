@@ -166,6 +166,7 @@ public class ClaimMessagesModule extends SpotPlugin implements Listener {
                 .width(20)
                 .height(20)
                 .build());
+        bodies.add(DialogBody.plainMessage(color("&#48ab76Claim Messages"), 320));
 
         bodies.add(DialogBody.plainMessage(
                 color("&fSet custom messages shown when players enter or leave this claim."),
@@ -259,7 +260,7 @@ public class ClaimMessagesModule extends SpotPlugin implements Listener {
                 .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(color("&#48ab76Claim Messages"))
+                .base(DialogBase.builder(Component.empty())
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)
