@@ -65,7 +65,7 @@ dependencies {
     compileOnly("org.maxgamer:QuickShop:5.0.0.16-SNAPSHOT") {
         transitive = false
     }
-    compileOnly("com.discordsrv:discordsrv:1.25.1") {
+    compileOnly("com.discordsrv:discordsrv:1.30.1") {
         transitive = false
     }
     compileOnly("net.essentialsx:EssentialsX:2.19.0") {

@@ -1,6 +1,7 @@
 package com.olziedev.admin;
 
 import com.olziedev.celebrations.MilestoneCelebrationModule;
+import com.olziedev.discordverify.DiscordVerifyModule;
 import com.olziedev.playereffects.PlayerEffectsModule;
 import com.olziedev.restartbossbar.RestartBossbarModule;
 import com.olziedev.spotextras.api.SpotPlugin;
@@ -55,6 +56,7 @@ public class AdminCommandModule extends SpotPlugin implements CommandExecutor, T
             "celebrate",
             "survey",
             "vote",
+            "verifypanel",
             "locatorrange",
             "armorstandcmd",
             "snowball",
@@ -116,6 +118,18 @@ public class AdminCommandModule extends SpotPlugin implements CommandExecutor, T
                     sender.sendMessage(color("&8» &fUsage: &#7db597/admin vote sync"));
                 } else {
                     dispatch(sender, "vote sync");
+                }
+            }
+            case "verifypanel" -> {
+                DiscordVerifyModule mod = DiscordVerifyModule.getInstance();
+                if (mod == null) {
+                    sender.sendMessage(color("&8» &cDiscordVerify module is not loaded."));
+                } else {
+                    String channelArg = rest.length > 0 ? rest[0] : null;
+                    boolean ok = mod.sendVerifyPanel(channelArg);
+                    sender.sendMessage(color(ok
+                            ? "&8» &#48ab76Sent 1-click verification panel to #verify!"
+                            : "&8» &cCould not send verification panel (check DiscordSRV / channel ID)."));
                 }
             }
             case "locatorrange" -> dispatch(sender, "locatorrange" + (joinedRest.isEmpty() ? "" : " " + joinedRest));

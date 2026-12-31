@@ -46,6 +46,7 @@ import com.olziedev.evergreenmcmmo.EvergreenMcMMOModule;
 import com.olziedev.exchange.ExchangeDialogModule;
 import com.olziedev.loginnudges.LoginNudgesModule;
 import com.olziedev.lpextracontexts.LPExtraContexts;
+import com.olziedev.discordverify.DiscordVerifyModule;
 import com.olziedev.milestonetracker.MilestoneTrackerModule;
 import com.olziedev.terminator.EvergreenTerminatorModule;
 import com.olziedev.mcmmotoggles.McMMOTogglesModule;
@@ -159,7 +160,8 @@ public class SpotExtras extends JavaPlugin {
                 new WorkbenchesDialogModule(),
                 new LPExtraContexts(),
                 new MilestoneTrackerModule(),
-                new EvergreenTerminatorModule()
+                new EvergreenTerminatorModule(),
+                new DiscordVerifyModule()
         ));
 
         for (SpotPlugin plugin : plugins) {
