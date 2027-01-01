@@ -8,8 +8,11 @@ import io.papermc.paper.registry.data.dialog.DialogBase;
 import io.papermc.paper.registry.data.dialog.action.DialogAction;
 import io.papermc.paper.registry.data.dialog.body.DialogBody;
 import io.papermc.paper.registry.data.dialog.type.DialogType;
+import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.object.ObjectContents;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -48,17 +51,28 @@ public class WorkbenchesDialogModule extends SpotPlugin implements Listener, Com
             .hexColors()
             .build();
 
-    private record Station(String label, String description, String command) {}
+    private static final Key BLOCKS_ATLAS = Key.key("minecraft", "blocks");
+    private static final Key ITEMS_ATLAS = Key.key("minecraft", "items");
+
+    private record Station(String label, String description, String command, Key atlas, Key sprite) {}
 
     private static final List<Station> STATIONS = List.of(
-            new Station("Crafting Table", "Craft items anywhere on the go.", "workbench"),
-            new Station("Ender Chest", "Access your personal Ender Chest storage.", "ec"),
-            new Station("Anvil", "Repair, combine, and rename items.", "anvil"),
-            new Station("Smithing Table", "Upgrade gear and apply armor trims.", "smithingtable"),
-            new Station("Stonecutter", "Cut stone, copper, and building blocks.", "stonecutter"),
-            new Station("Grindstone", "Disenchant and repair tools or armor.", "grindstone"),
-            new Station("Loom", "Design custom banners and patterns.", "loom"),
-            new Station("Cartography Table", "Clone, extend, and lock maps.", "cartographytable")
+            new Station("Crafting Table", "Craft items anywhere on the go.", "workbench",
+                    BLOCKS_ATLAS, Key.key("minecraft", "block/crafting_table_front")),
+            new Station("Ender Chest", "Access your personal Ender Chest storage.", "ec",
+                    ITEMS_ATLAS, Key.key("minecraft", "item/ender_eye")),
+            new Station("Anvil", "Repair, combine, and rename items.", "anvil",
+                    BLOCKS_ATLAS, Key.key("minecraft", "block/anvil_top")),
+            new Station("Smithing Table", "Upgrade gear and apply armor trims.", "smithingtable",
+                    BLOCKS_ATLAS, Key.key("minecraft", "block/smithing_table_front")),
+            new Station("Stonecutter", "Cut stone, copper, and building blocks.", "stonecutter",
+                    BLOCKS_ATLAS, Key.key("minecraft", "block/stonecutter_side")),
+            new Station("Grindstone", "Disenchant and repair tools or armor.", "grindstone",
+                    BLOCKS_ATLAS, Key.key("minecraft", "block/grindstone_side")),
+            new Station("Loom", "Design custom banners and patterns.", "loom",
+                    BLOCKS_ATLAS, Key.key("minecraft", "block/loom_front")),
+            new Station("Cartography Table", "Clone, extend, and lock maps.", "cartographytable",
+                    BLOCKS_ATLAS, Key.key("minecraft", "block/cartography_table_side1"))
     );
 
     @Override
@@ -138,10 +152,15 @@ public class WorkbenchesDialogModule extends SpotPlugin implements Listener, Com
 
         List<ActionButton> buttons = new ArrayList<>(STATIONS.size());
         for (Station s : STATIONS) {
-            buttons.add(ActionButton.builder(color("&#48ab76" + s.label()))
+            Component buttonLabel = Component.empty()
+                    .append(Component.object(ObjectContents.sprite(s.atlas(), s.sprite()))
+                            .color(NamedTextColor.WHITE))
+                    .append(Component.text(" "))
+                    .append(color("&#48ab76" + s.label()));
+            buttons.add(ActionButton.builder(buttonLabel)
                     .tooltip(color("&#48ab76" + s.label() + "\n&f" + s.description()
                             + "\n\n&#7db597Click here &fto open."))
-                    .width(152)
+                    .width(160)
                     .action(DialogAction.customClick((res, aud) -> {
                         if (aud instanceof Player p) {
                             Bukkit.getScheduler().runTask(this.plugin, () -> {
