@@ -326,7 +326,7 @@ public class RtpDialogModule extends SpotPlugin implements Listener {
         List<ActionButton> buttons = new ArrayList<>();
 
         for (WorldEntry entry : WORLDS) {
-            int online = getWorldPlayerCount(entry.bukkitWorldName());
+            int online = getWorldPlayerCount(player, entry.bukkitWorldName());
             String countBadge = online > 0 ? " &8(&7" + online + "&8)" : "";
             String btnLabel = rem > 0
                     ? "&7" + entry.displayName() + countBadge
@@ -419,15 +419,24 @@ public class RtpDialogModule extends SpotPlugin implements Listener {
         player.performCommand(entry.rtpCommand());
     }
 
-    private static int getWorldPlayerCount(String worldName) {
+    private static int getWorldPlayerCount(Player viewer, String worldName) {
         World w = Bukkit.getWorld(worldName);
-        if (w != null) return w.getPlayers().size();
-        for (World candidate : Bukkit.getWorlds()) {
-            if (candidate.getName().equalsIgnoreCase(worldName)) {
-                return candidate.getPlayers().size();
+        if (w == null) {
+            for (World candidate : Bukkit.getWorlds()) {
+                if (candidate.getName().equalsIgnoreCase(worldName)) {
+                    w = candidate;
+                    break;
+                }
             }
         }
-        return 0;
+        if (w == null) return 0;
+        int count = 0;
+        for (Player p : w.getPlayers()) {
+            if (viewer == null || viewer.canSee(p)) {
+                count++;
+            }
+        }
+        return count;
     }
 
     private static String buildLegacyBar(int remainingSeconds, int totalSeconds) {
