@@ -335,11 +335,11 @@ public class RtpDialogModule extends SpotPlugin implements Listener {
             StringBuilder tip = new StringBuilder();
             tip.append(entry.colorHex()).append(entry.displayName());
             if (entry.resetsMonthly()) {
-                tip.append(" &7(Resets 1st of Month)");
+                tip.append("\n&7(Resets 1st of Month)");
             } else {
-                tip.append(" &7(Never Resets)");
+                tip.append("\n&7(Never Resets)");
             }
-            tip.append("\n&f").append(entry.description());
+            tip.append("\n\n&f").append(entry.description());
             tip.append("\n");
             tip.append("\n&7World Size &8| &f").append(entry.radius());
             tip.append("\n&7Claiming &8| ").append(entry.claiming() ? "&aEnabled" : "&cDisabled");
