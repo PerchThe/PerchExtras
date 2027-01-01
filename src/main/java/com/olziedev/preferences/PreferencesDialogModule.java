@@ -431,11 +431,13 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
                         p.sendMessage(color("&8» &fYou have &cdisabled&f Warp Notifications."));
                         modifyLpNodesAndRefresh(p, user -> {
                             user.data().remove(Node.builder("pw.warp.notify").value(true).build());
+                            user.data().add(Node.builder("pw.warp.notify").value(false).build());
                             user.data().add(Node.builder("dm.toggle.warpnotify").value(true).build());
                         });
                     } else {
                         p.sendMessage(color("&8» &fYou have &aenabled&f Warp Notifications."));
                         modifyLpNodesAndRefresh(p, user -> {
+                            user.data().remove(Node.builder("pw.warp.notify").value(false).build());
                             user.data().add(Node.builder("pw.warp.notify").value(true).build());
                             user.data().remove(Node.builder("dm.toggle.warpnotify").value(true).build());
                         });
