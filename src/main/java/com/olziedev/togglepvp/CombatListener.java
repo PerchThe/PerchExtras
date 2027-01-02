@@ -173,7 +173,33 @@ public class CombatListener implements Listener {
 
         if (!handler.handle(dmgr, e.getEntity(), msg, knockback, e.getCause())) return;
         e.setCancelled(true);
-        if (proj instanceof Arrow) proj.remove();
+        if (proj instanceof Arrow || proj instanceof FishHook) proj.remove();
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onFishHookHit(ProjectileHitEvent e) {
+        if (!(e.getEntity() instanceof FishHook hook)) return;
+        if (!(hook.getShooter() instanceof Player fisher)) return;
+        Entity hit = e.getHitEntity();
+        if (hit == null) return;
+
+        if (handler.handle(fisher, hit, module.sendNonMeleeMessages, false, EntityDamageEvent.DamageCause.PROJECTILE)) {
+            e.setCancelled(true);
+            hook.setHookedEntity(null);
+            hook.remove();
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onPlayerFish(PlayerFishEvent e) {
+        Entity target = e.getCaught() != null ? e.getCaught() : e.getHook().getHookedEntity();
+        if (target == null) return;
+
+        if (handler.handle(e.getPlayer(), target, module.sendNonMeleeMessages, false, EntityDamageEvent.DamageCause.PROJECTILE)) {
+            e.setCancelled(true);
+            e.getHook().setHookedEntity(null);
+            e.getHook().remove();
+        }
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
