@@ -28,7 +28,10 @@ import org.bukkit.Sound;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.defaults.BukkitCommand;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Cancellable;
+import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
@@ -36,15 +39,22 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.plugin.EventExecutor;
+import org.bukkit.plugin.Plugin;
 
+import java.io.File;
+import java.io.IOException;
+import java.lang.reflect.Method;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
@@ -65,9 +75,17 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
     private static final Key BLOCKS_ATLAS = Key.key("minecraft", "blocks");
     private static final Key ITEMS_ATLAS = Key.key("minecraft", "items");
 
+    public static final String BOOST_MAIL_DISABLED_PERM = "evergreen.mail.noboost";
+    public static final String KEY_MAIL_DISABLED_PERM = "evergreen.mail.nokeys";
+
     private static volatile PreferencesDialogModule activeInstance;
     private Command registeredCmd;
     private final Map<UUID, Long> lastGuiCloseMs = new ConcurrentHashMap<>();
+    private final Listener essMailListener = new Listener() {};
+    private final Set<UUID> optedOutBoostMail = ConcurrentHashMap.newKeySet();
+    private final Set<UUID> optedOutKeyMail = ConcurrentHashMap.newKeySet();
+    private final Object mailPrefsFileLock = new Object();
+    private File mailPrefsFile;
 
     @Override
     public String getName() {
@@ -77,7 +95,13 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
     @Override
     public void onEnable() {
         activeInstance = this;
+        this.mailPrefsFile = new File(this.plugin.getDataFolder(), "mail-prefs.yml");
+        loadMailPrefs();
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            syncOnlinePlayerMailPrefs(online);
+        }
         Bukkit.getPluginManager().registerEvents(this, this.plugin);
+        hookEssentialsUserMailEvent();
         registerPreferencesCommand();
     }
 
@@ -88,6 +112,8 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
         }
         unregisterPreferencesCommand();
         HandlerList.unregisterAll(this);
+        HandlerList.unregisterAll(essMailListener);
+        saveMailPrefsSync();
     }
 
     private void registerPreferencesCommand() {
@@ -169,6 +195,11 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
         if (event.getInventory().getType() != InventoryType.CRAFTING) {
             lastGuiCloseMs.put(event.getPlayer().getUniqueId(), System.currentTimeMillis());
         }
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        syncOnlinePlayerMailPrefs(event.getPlayer());
     }
 
     @EventHandler
@@ -564,6 +595,38 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
                     }
                 }));
 
+        // 21. XP Boost Mail (default ON; disabled via evergreen.mail.noboost)
+        boolean boostMailOn = !papiEquals(player, "%luckperms_has_permission_evergreen.mail.noboost%", "yes");
+        toggles.add(toggleButton("XP Boost Mail",
+                "Receive /mail notifications when someone activates a server-wide XP boost.",
+                boostMailOn, opts, p -> {
+                    if (boostMailOn) {
+                        setMailOptOut(p.getUniqueId(), true, true);
+                        p.sendMessage(color("&8» &fYou have &cdisabled&f XP Boost /mail notifications."));
+                        setLpNodeAndRefresh(p, BOOST_MAIL_DISABLED_PERM, true, false, null);
+                    } else {
+                        setMailOptOut(p.getUniqueId(), true, false);
+                        p.sendMessage(color("&8» &fYou have &aenabled&f XP Boost /mail notifications."));
+                        setLpNodeAndRefresh(p, BOOST_MAIL_DISABLED_PERM, false, true, null);
+                    }
+                }));
+
+        // 22. Key-All Mail (default ON; disabled via evergreen.mail.nokeys)
+        boolean keyMailOn = !papiEquals(player, "%luckperms_has_permission_evergreen.mail.nokeys%", "yes");
+        toggles.add(toggleButton("Key-All Mail",
+                "Receive /mail notifications when someone purchases a key-all and your key goes to /keys.",
+                keyMailOn, opts, p -> {
+                    if (keyMailOn) {
+                        setMailOptOut(p.getUniqueId(), false, true);
+                        p.sendMessage(color("&8» &fYou have &cdisabled&f Key-All /mail notifications."));
+                        setLpNodeAndRefresh(p, KEY_MAIL_DISABLED_PERM, true, false, null);
+                    } else {
+                        setMailOptOut(p.getUniqueId(), false, false);
+                        p.sendMessage(color("&8» &fYou have &aenabled&f Key-All /mail notifications."));
+                        setLpNodeAndRefresh(p, KEY_MAIL_DISABLED_PERM, false, true, null);
+                    }
+                }));
+
         // Sort both groups longest -> shortest pixel width (reverse pyramid!)
         subMenus.sort((a, b) -> Integer.compare(b.pixelWidth(), a.pixelWidth()));
         toggles.sort((a, b) -> Integer.compare(b.pixelWidth(), a.pixelWidth()));
@@ -731,5 +794,181 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
             return MINI.deserialize(raw);
         }
         return LEGACY.deserialize(raw);
+    }
+
+    // -------------------------------------------------------------------------
+    // Automated Console /mail Opt-Out (XP Boosts & Key-Alls, Online + Offline)
+    // -------------------------------------------------------------------------
+
+    @SuppressWarnings("unchecked")
+    private void hookEssentialsUserMailEvent() {
+        try {
+            Plugin ess = Bukkit.getPluginManager().getPlugin("Essentials");
+            if (ess == null || !ess.isEnabled()) return;
+            ClassLoader cl = ess.getClass().getClassLoader();
+            Class<? extends Event> evCls = (Class<? extends Event>) Class.forName(
+                    "net.essentialsx.api.v2.events.UserMailEvent", true, cl);
+            Class<?> mailMsgCls = Class.forName("net.essentialsx.api.v2.services.mail.MailMessage", true, cl);
+
+            Method getRecipient = evCls.getMethod("getRecipient");
+            Method getMessage = evCls.getMethod("getMessage");
+            Method isLegacy = mailMsgCls.getMethod("isLegacy");
+            Method getSenderUuid = mailMsgCls.getMethod("getSenderUUID");
+            Method getSenderUsername = mailMsgCls.getMethod("getSenderUsername");
+            Method getMsgText = mailMsgCls.getMethod("getMessage");
+
+            EventExecutor executor = (listener, event) -> {
+                if (!evCls.isInstance(event)) return;
+                if (optedOutBoostMail.isEmpty() && optedOutKeyMail.isEmpty()) return;
+                try {
+                    Object recipient = getRecipient.invoke(event);
+                    UUID recipientUuid = extractUserUuid(recipient);
+                    if (recipientUuid == null) return;
+
+                    boolean noBoost = optedOutBoostMail.contains(recipientUuid);
+                    boolean noKey = optedOutKeyMail.contains(recipientUuid);
+                    if (!noBoost && !noKey) return;
+
+                    Object mailMsg = getMessage.invoke(event);
+                    if (mailMsg == null) return;
+
+                    // Never filter normal player-to-player /mail messages
+                    Object senderUuid = getSenderUuid.invoke(mailMsg);
+                    if (senderUuid != null) return;
+                    boolean legacy = Boolean.TRUE.equals(isLegacy.invoke(mailMsg));
+                    Object senderNameObj = getSenderUsername.invoke(mailMsg);
+                    if (!legacy && senderNameObj != null && !"Console".equalsIgnoreCase(senderNameObj.toString())) {
+                        return;
+                    }
+
+                    Object rawObj = getMsgText.invoke(mailMsg);
+                    if (!(rawObj instanceof String raw) || raw.isEmpty()) return;
+
+                    String cleaned = cleanMailText(raw);
+                    boolean cancel = (noBoost && isXpBoostMail(cleaned)) || (noKey && isKeyAllMail(cleaned));
+                    if (cancel && event instanceof Cancellable cancellable) {
+                        cancellable.setCancelled(true);
+                    }
+                } catch (Throwable ignored) {}
+            };
+
+            Bukkit.getPluginManager().registerEvent(evCls, essMailListener, EventPriority.HIGHEST, executor, this.plugin, true);
+        } catch (Throwable t) {
+            getLogger().warn("[PreferencesDialog] Could not hook Essentials UserMailEvent: " + t.getMessage());
+        }
+    }
+
+    private static UUID extractUserUuid(Object user) {
+        if (user == null) return null;
+        try {
+            Object uuid = user.getClass().getMethod("getUUID").invoke(user);
+            if (uuid instanceof UUID u) return u;
+        } catch (Throwable ignored) {}
+        try {
+            Object uuid = user.getClass().getMethod("getConfigUUID").invoke(user);
+            if (uuid instanceof UUID u) return u;
+        } catch (Throwable ignored) {}
+        return null;
+    }
+
+    private static String cleanMailText(String raw) {
+        String s = HEX_AMP_PATTERN.matcher(raw).replaceAll("");
+        s = s.replaceAll("(?i)[&\u00A7][0-9a-fk-orx]", "");
+        s = s.replace("**", "").replace("*", "");
+        return s.toLowerCase(Locale.ROOT).trim();
+    }
+
+    private static boolean isXpBoostMail(String text) {
+        return text.contains("boost")
+                && (text.contains("xp") || text.contains("mcmmo") || text.contains("jobs") || text.contains("activated"));
+    }
+
+    private static boolean isKeyAllMail(String text) {
+        return text.contains("key-all")
+                || text.contains("keyall")
+                || (text.contains("key") && text.contains("/keys"));
+    }
+
+    private void setMailOptOut(UUID uuid, boolean isBoost, boolean optOut) {
+        Set<UUID> target = isBoost ? optedOutBoostMail : optedOutKeyMail;
+        boolean changed = optOut ? target.add(uuid) : target.remove(uuid);
+        if (changed) {
+            saveMailPrefsAsync();
+        }
+    }
+
+    private void syncOnlinePlayerMailPrefs(Player player) {
+        UUID uuid = player.getUniqueId();
+        boolean noBoost = hasExplicitNode(player, BOOST_MAIL_DISABLED_PERM);
+        boolean noKey = hasExplicitNode(player, KEY_MAIL_DISABLED_PERM);
+        boolean changed = (noBoost ? optedOutBoostMail.add(uuid) : optedOutBoostMail.remove(uuid));
+        changed |= (noKey ? optedOutKeyMail.add(uuid) : optedOutKeyMail.remove(uuid));
+        if (changed) {
+            saveMailPrefsAsync();
+        }
+    }
+
+    private static boolean hasExplicitNode(Player player, String perm) {
+        try {
+            LuckPerms lp = LuckPermsProvider.get();
+            net.luckperms.api.model.user.User user = lp.getUserManager().getUser(player.getUniqueId());
+            if (user != null) {
+                for (Node node : user.getNodes()) {
+                    if (node.getKey().equalsIgnoreCase(perm) && node.getValue() && !node.hasExpired()) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+        } catch (Throwable ignored) {}
+        return player.isPermissionSet(perm) && player.hasPermission(perm);
+    }
+
+    private void loadMailPrefs() {
+        optedOutBoostMail.clear();
+        optedOutKeyMail.clear();
+        synchronized (mailPrefsFileLock) {
+            if (mailPrefsFile == null || !mailPrefsFile.exists()) return;
+            YamlConfiguration cfg = YamlConfiguration.loadConfiguration(mailPrefsFile);
+            for (String s : cfg.getStringList("no-boost-mail")) {
+                try {
+                    optedOutBoostMail.add(UUID.fromString(s));
+                } catch (IllegalArgumentException ignored) {}
+            }
+            for (String s : cfg.getStringList("no-key-mail")) {
+                try {
+                    optedOutKeyMail.add(UUID.fromString(s));
+                } catch (IllegalArgumentException ignored) {}
+            }
+        }
+    }
+
+    private void saveMailPrefsAsync() {
+        if (!this.plugin.isEnabled()) {
+            saveMailPrefsSync();
+            return;
+        }
+        Bukkit.getScheduler().runTaskAsynchronously(this.plugin, this::saveMailPrefsSync);
+    }
+
+    private void saveMailPrefsSync() {
+        if (mailPrefsFile == null) return;
+        List<String> boostList = new ArrayList<>(optedOutBoostMail.size());
+        for (UUID u : optedOutBoostMail) boostList.add(u.toString());
+        List<String> keyList = new ArrayList<>(optedOutKeyMail.size());
+        for (UUID u : optedOutKeyMail) keyList.add(u.toString());
+
+        synchronized (mailPrefsFileLock) {
+            try {
+                File parent = mailPrefsFile.getParentFile();
+                if (parent != null && !parent.exists()) parent.mkdirs();
+                YamlConfiguration cfg = new YamlConfiguration();
+                cfg.set("no-boost-mail", boostList);
+                cfg.set("no-key-mail", keyList);
+                cfg.save(mailPrefsFile);
+            } catch (IOException e) {
+                getLogger().warn("[PreferencesDialog] Failed saving mail-prefs.yml: " + e.getMessage());
+            }
+        }
     }
 }
