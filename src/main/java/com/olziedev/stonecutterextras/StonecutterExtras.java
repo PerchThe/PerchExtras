@@ -22,6 +22,13 @@ public class StonecutterExtras extends SpotPlugin {
             {"WAXED_OXIDIZED_COPPER", "WAXED_OXIDIZED_COPPER_TRAPDOOR"}
     };
 
+    private static final Object[][] PACKED_MUD_RECIPES = {
+            {"MUD_BRICKS", 1},
+            {"MUD_BRICK_SLAB", 2},
+            {"MUD_BRICK_STAIRS", 1},
+            {"MUD_BRICK_WALL", 1}
+    };
+
     @Override
     public String getName() {
         return "StonecutterExtras";
@@ -69,11 +76,30 @@ public class StonecutterExtras extends SpotPlugin {
             }
         }
 
-        if (unstripAdded > 0 || trapdoorAdded > 0) {
+        int packedMudAdded = 0;
+        Material packedMud = Material.getMaterial("PACKED_MUD");
+        if (packedMud != null && packedMud.isItem()) {
+            for (Object[] entry : PACKED_MUD_RECIPES) {
+                Material output = Material.getMaterial((String) entry[0]);
+                int amount = (Integer) entry[1];
+                if (output == null || !output.isItem()) continue;
+
+                NamespacedKey key = new NamespacedKey("evergreen", "stonecutter_packed_mud_to_" + output.name().toLowerCase(Locale.ROOT));
+                if (Bukkit.getRecipe(key) == null) {
+                    StonecuttingRecipe recipe = new StonecuttingRecipe(key, new ItemStack(output, amount), packedMud);
+                    if (Bukkit.addRecipe(recipe, false)) {
+                        packedMudAdded++;
+                    }
+                }
+            }
+        }
+
+        if (unstripAdded > 0 || trapdoorAdded > 0 || packedMudAdded > 0) {
             Bukkit.updateRecipes();
         }
         this.plugin.getLogger().info("[StonecutterExtras] Registered " + unstripAdded
-                + " un-stripping and " + trapdoorAdded + " copper trapdoor stonecutter recipes.");
+                + " un-stripping, " + trapdoorAdded + " copper trapdoor, and "
+                + packedMudAdded + " packed mud stonecutter recipes.");
     }
 
     @Override
