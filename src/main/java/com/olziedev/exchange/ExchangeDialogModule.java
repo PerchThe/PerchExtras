@@ -3,6 +3,7 @@ package com.olziedev.exchange;
 import com.olziedev.keys.KeysDialogModule;
 import com.olziedev.playereffects.PlayerEffectsModule;
 import com.olziedev.spotextras.api.SpotPlugin;
+import com.olziedev.spotextras.util.DialogSortUtil;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
 import io.papermc.paper.registry.data.dialog.DialogBase;
@@ -193,6 +194,8 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
                     }
                 }, opts))
                 .build());
+
+        DialogSortUtil.sortLongestFirst(buttons);
 
         ActionButton closeBtn = ActionButton.builder(color("&#ffb3b3Close"))
                 .tooltip(color("&#7db597Click here &fto close Exchange."))

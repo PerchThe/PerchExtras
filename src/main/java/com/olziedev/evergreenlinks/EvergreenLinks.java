@@ -1,6 +1,7 @@
 package com.olziedev.evergreenlinks;
 
 import com.olziedev.spotextras.api.SpotPlugin;
+import com.olziedev.spotextras.util.DialogSortUtil;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
 import io.papermc.paper.registry.data.dialog.DialogBase;
@@ -230,6 +231,8 @@ public class EvergreenLinks extends SpotPlugin implements CommandExecutor, Liste
                     .action(DialogAction.staticAction(ClickEvent.openUrl(targetUrl)))
                     .build());
         }
+
+        DialogSortUtil.sortLongestFirst(buttons);
 
         ClickCallback.Options opts = ClickCallback.Options.builder()
                 .uses(ClickCallback.UNLIMITED_USES)

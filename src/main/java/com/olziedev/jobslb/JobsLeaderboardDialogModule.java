@@ -2,6 +2,7 @@ package com.olziedev.jobslb;
 
 import com.olziedev.playereffects.PlayerEffectsModule;
 import com.olziedev.spotextras.api.SpotPlugin;
+import com.olziedev.spotextras.util.DialogSortUtil;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
 import io.papermc.paper.registry.data.dialog.DialogBase;
@@ -321,6 +322,8 @@ public class JobsLeaderboardDialogModule extends SpotPlugin implements Listener 
                     }, opts))
                     .build());
         }
+
+        DialogSortUtil.sortLongestFirst(buttons);
 
         // Full Pages in Chat (/evergreenlb top)
         buttons.add(ActionButton.builder(color("&fFull Pages in Chat &#b8f2d0»"))

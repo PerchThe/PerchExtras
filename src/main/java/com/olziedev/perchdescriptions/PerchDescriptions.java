@@ -3,6 +3,7 @@ package com.olziedev.perchdescriptions;
 import com.olziedev.playereffects.PlayerEffectsModule;
 import com.olziedev.preferences.PreferencesDialogModule;
 import com.olziedev.spotextras.api.SpotPlugin;
+import com.olziedev.spotextras.util.DialogSortUtil;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
 import io.papermc.paper.registry.data.dialog.DialogBase;
@@ -595,6 +596,8 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
                     }, opts))
                     .build());
         }
+
+        DialogSortUtil.sortLongestFirst(buttons);
 
         // Unset option
         buttons.add(ActionButton.builder(color("&#d4d4d4Unset Pronouns"))

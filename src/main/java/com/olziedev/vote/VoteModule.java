@@ -1,6 +1,7 @@
 package com.olziedev.vote;
 
 import com.olziedev.spotextras.api.SpotPlugin;
+import com.olziedev.spotextras.util.DialogSortUtil;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
 import io.papermc.paper.registry.data.dialog.DialogBase;
@@ -373,6 +374,7 @@ public class VoteModule extends SpotPlugin implements Listener {
         }
 
         // Direct buttons for all 5 vote sites (matching Evergreen DeluxeMenus design language)
+        int sitesStart = buttons.size();
         for (int i = 0; i < sites.size(); i++) {
             VoteSite site = sites.get(i);
             long exp = expiries.getOrDefault(site.id(), 0L);
@@ -400,6 +402,8 @@ public class VoteModule extends SpotPlugin implements Listener {
                     .action(DialogAction.staticAction(ClickEvent.openUrl(site.url())))
                     .build());
         }
+
+        DialogSortUtil.sortSublistLongestFirst(buttons, sitesStart, buttons.size());
 
         UUID uuid = player.getUniqueId();
         ClickCallback.Options closeOpts = ClickCallback.Options.builder()
