@@ -80,7 +80,8 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
             "NoCropTrampling", "AllowVillagerTrading", "NoCoralDeath", "RaidMemberOnly",
             "ViewContainers", "NoBlockFade", "NoThru", "AllowCopyDisplayEntities", "AllowTpa",
             "NoElevator", "NoBlackConcreteElevator", "AllowNoteBlocks", "AllowJukeboxes",
-            "NoEnterActionBar", "NoLeaveActionBar"
+            "NoEnterActionBar", "NoLeaveActionBar",
+            "NoPlayerParticles", "NoPlayerGlow", "NoParticlesAndGlow"
     );
 
     private record ClaimTransition(Location fromLoc, Claim fromClaim, Location toLoc, Claim toClaim, long timestampMs) {}
