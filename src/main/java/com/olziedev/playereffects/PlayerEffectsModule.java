@@ -24,11 +24,16 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemDamageEvent;
+import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerToggleSneakEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -60,6 +65,9 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
     public static final String DURABILITY_DISABLED_PERM = "evergreen.durability.disabled";
     private static final long DURABILITY_COOLDOWN_MS = 15_000L;
     private static final double FIRST_JOIN_MOVE_BLOCKS = 5.0;
+    private static final float MIN_LOOK_YAW_DEG = 20.0f;
+    private static final float MIN_LOOK_PITCH_DEG = 15.0f;
+    private static final double MIN_JUMP_DY = 0.3;
 
     private static final Pattern HEX_AMP_PATTERN = Pattern.compile("&#([0-9a-fA-F]{6})");
     private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.builder()
@@ -678,34 +686,91 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
         }, 10L);
     }
 
+    private void triggerPendingCozyWelcome(Player player) {
+        if (player == null || pendingFirstJoinWelcome.isEmpty()) return;
+        PendingFirstJoinWelcome pending = pendingFirstJoinWelcome.remove(player.getUniqueId());
+        if (pending != null && player.isOnline()) {
+            sendCozyWelcome(player);
+        }
+    }
+
+    private static float wrappedAngleDelta(float a, float b) {
+        float diff = Math.abs(a - b) % 360.0f;
+        return diff > 180.0f ? 360.0f - diff : diff;
+    }
+
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onFirstJoinMove(PlayerMoveEvent event) {
         if (pendingFirstJoinWelcome.isEmpty()) return;
-        Location to = event.getTo();
-        if (to == null) return;
-        Location from = event.getFrom();
-        if (from.getBlockX() == to.getBlockX() && from.getBlockZ() == to.getBlockZ() && from.getWorld() == to.getWorld()) {
-            return;
-        }
-
         Player player = event.getPlayer();
         UUID uuid = player.getUniqueId();
         PendingFirstJoinWelcome pending = pendingFirstJoinWelcome.get(uuid);
         if (pending == null || !pending.ready) return;
 
+        Location to = event.getTo();
+        if (to == null) return;
+        Location from = event.getFrom();
         Location origin = pending.origin;
-        boolean movedEnough;
+
+        boolean verified = false;
         if (origin == null || origin.getWorld() != to.getWorld()) {
-            movedEnough = true;
+            verified = true;
         } else {
             double dx = to.getX() - origin.getX();
             double dz = to.getZ() - origin.getZ();
-            movedEnough = (dx * dx + dz * dz) >= (FIRST_JOIN_MOVE_BLOCKS * FIRST_JOIN_MOVE_BLOCKS);
+            if ((dx * dx + dz * dz) >= (FIRST_JOIN_MOVE_BLOCKS * FIRST_JOIN_MOVE_BLOCKS)) {
+                verified = true;
+            }
+            if (!verified) {
+                float dYaw = wrappedAngleDelta(to.getYaw(), origin.getYaw());
+                float dPitch = Math.abs(to.getPitch() - origin.getPitch());
+                if (dYaw >= MIN_LOOK_YAW_DEG || dPitch >= MIN_LOOK_PITCH_DEG) {
+                    verified = true;
+                }
+            }
+            if (!verified && (to.getY() - from.getY()) > MIN_JUMP_DY) {
+                verified = true;
+            }
         }
 
-        if (movedEnough && pendingFirstJoinWelcome.remove(uuid, pending)) {
+        if (verified && pendingFirstJoinWelcome.remove(uuid, pending)) {
             sendCozyWelcome(player);
         }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onFirstJoinChat(AsyncPlayerChatEvent event) {
+        if (pendingFirstJoinWelcome.isEmpty()) return;
+        UUID uuid = event.getPlayer().getUniqueId();
+        if (!pendingFirstJoinWelcome.containsKey(uuid)) return;
+        Bukkit.getScheduler().runTask(this.plugin, () -> {
+            Player p = Bukkit.getPlayer(uuid);
+            if (p != null) triggerPendingCozyWelcome(p);
+        });
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onFirstJoinCommand(PlayerCommandPreprocessEvent event) {
+        if (pendingFirstJoinWelcome.isEmpty()) return;
+        triggerPendingCozyWelcome(event.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onFirstJoinInteract(PlayerInteractEvent event) {
+        if (pendingFirstJoinWelcome.isEmpty() || event.getAction() == Action.PHYSICAL) return;
+        triggerPendingCozyWelcome(event.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onFirstJoinSneak(PlayerToggleSneakEvent event) {
+        if (pendingFirstJoinWelcome.isEmpty() || !event.isSneaking()) return;
+        triggerPendingCozyWelcome(event.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onFirstJoinHotbar(PlayerItemHeldEvent event) {
+        if (pendingFirstJoinWelcome.isEmpty()) return;
+        triggerPendingCozyWelcome(event.getPlayer());
     }
 
     private void sendCozyWelcome(Player p) {
