@@ -124,6 +124,7 @@ softdepend:
   - ProtocolLib
   - QuickShop-Hikari
   - Quests
+  - mcMMO
 commands:
   bulkmapart:
     description: Duplicate the map-art container held in your main hand.

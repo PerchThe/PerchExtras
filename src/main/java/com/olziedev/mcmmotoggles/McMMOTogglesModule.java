@@ -18,6 +18,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
+import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.Event;
@@ -25,14 +26,18 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.server.PluginEnableEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.metadata.MetadataValue;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.EventExecutor;
 import org.bukkit.plugin.Plugin;
 
+import java.lang.reflect.Method;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -94,8 +99,14 @@ public class McMMOTogglesModule extends SpotPlugin implements Listener {
         }
     }
 
+    private static final String EXCAVATION_TREASURE_META = "mcMMO: Excavation Treasure Roll";
+
     private static volatile McMMOTogglesModule activeInstance;
     private final Listener mcmmoDummyListener = new Listener() {};
+    private volatile Plugin mcmmoPlugin;
+    private volatile Method mcmmoGetPlayerMethod;
+    private volatile Method mcmmoGetExcavationManagerMethod;
+    private volatile Method mcmmoRollTreasureDropsMethod;
 
     @Override
     public String getName() {
@@ -156,15 +167,59 @@ public class McMMOTogglesModule extends SpotPlugin implements Listener {
     // mcMMO Event Hooks (Reflection — zero compile-time dependency)
     // -------------------------------------------------------------------------
 
+    @EventHandler
+    public void onPluginEnable(PluginEnableEvent event) {
+        if ("mcMMO".equals(event.getPlugin().getName())) {
+            hookMcMMOEvents();
+        }
+    }
+
     private void hookMcMMOEvents() {
+        HandlerList.unregisterAll(mcmmoDummyListener);
+        this.mcmmoPlugin = null;
+        this.mcmmoGetPlayerMethod = null;
+        this.mcmmoGetExcavationManagerMethod = null;
+        this.mcmmoRollTreasureDropsMethod = null;
+
         Plugin mcmmo = Bukkit.getPluginManager().getPlugin("mcMMO");
         if (mcmmo == null || !mcmmo.isEnabled()) {
             getLogger().warn("[McMMOToggles] mcMMO not found; ability toggles idle.");
             return;
         }
+        this.mcmmoPlugin = mcmmo;
         ClassLoader cl = mcmmo.getClass().getClassLoader();
 
-        // 1. McMMOItemSpawnEvent (Excavation treasures, Hylian Luck, Bonus drops, Fishing extras)
+        // Cache reflection handles for mcMMO 2.3+'s Excavation Treasure path
+        // (mcMMO 2.3 attaches "mcMMO: Excavation Treasure Roll" in BlockBreakEvent MONITOR
+        //  and spawns drops directly in BlockDropItemEvent LOWEST without firing McMMOItemSpawnEvent)
+        try {
+            Class<?> userMgrCls = Class.forName("com.gmail.nossr50.util.player.UserManager", true, cl);
+            Class<?> mmoPlayerCls = Class.forName("com.gmail.nossr50.datatypes.player.McMMOPlayer", true, cl);
+            Class<?> excavMgrCls = Class.forName("com.gmail.nossr50.skills.excavation.ExcavationManager", true, cl);
+            this.mcmmoGetPlayerMethod = userMgrCls.getMethod("getPlayer", Player.class);
+            this.mcmmoGetExcavationManagerMethod = mmoPlayerCls.getMethod("getExcavationManager");
+            this.mcmmoRollTreasureDropsMethod = excavMgrCls.getMethod("rollAndCollectTreasureDrops", Block.class, Material.class);
+        } catch (Throwable t) {
+            getLogger().warn("[McMMOToggles] Could not cache mcMMO ExcavationManager handles (XP-only fallback disabled): " + t.getMessage());
+        }
+
+        // 0. BlockBreakEvent MONITOR (registered AFTER mcMMO's BlockListener.onBlockBreak MONITOR)
+        // Strips mcMMO's "mcMMO: Excavation Treasure Roll" metadata before BlockDropItemEvent fires,
+        // preventing clutter drops while still rolling & awarding Excavation treasure XP / XP orbs.
+        Bukkit.getPluginManager().registerEvent(
+                BlockBreakEvent.class,
+                mcmmoDummyListener,
+                EventPriority.MONITOR,
+                (listener, event) -> {
+                    if (event instanceof BlockBreakEvent bbe) {
+                        handleExcavationTreasureIntercept(bbe);
+                    }
+                },
+                this.plugin,
+                true
+        );
+
+        // 1. McMMOItemSpawnEvent (Excavation treasures legacy/API path, Hylian Luck, Bonus drops, Fishing extras)
         registerMcMMOEvent(cl, "com.gmail.nossr50.events.items.McMMOItemSpawnEvent", event -> {
             Player player = invokePlayer(event, "getPlayer");
             if (player == null) return;
@@ -235,6 +290,44 @@ public class McMMOTogglesModule extends SpotPlugin implements Listener {
                 c.setCancelled(true);
             }
         });
+    }
+
+    private void handleExcavationTreasureIntercept(BlockBreakEvent event) {
+        Player player = event.getPlayer();
+        if (isEnabled(player, AbilityPref.EXCAVATION_TREASURE)) return;
+
+        Block block = event.getBlock();
+        if (!block.hasMetadata(EXCAVATION_TREASURE_META)) return;
+
+        Plugin mcmmo = this.mcmmoPlugin;
+        if (mcmmo == null || !mcmmo.isEnabled()) return;
+
+        Material originalMaterial = null;
+        List<MetadataValue> meta = block.getMetadata(EXCAVATION_TREASURE_META);
+        if (!meta.isEmpty() && meta.get(0).value() instanceof Material mat) {
+            originalMaterial = mat;
+        }
+
+        // Strip metadata before BlockDropItemEvent so mcMMO does not drop treasure items into the world.
+        block.removeMetadata(EXCAVATION_TREASURE_META, mcmmo);
+
+        // Still roll & award Excavation Archaeology treasure XP + XP orbs (discarding the returned drops).
+        if (originalMaterial != null && event.isDropItems()) {
+            Method getPlayer = this.mcmmoGetPlayerMethod;
+            Method getExcavMgr = this.mcmmoGetExcavationManagerMethod;
+            Method rollDrops = this.mcmmoRollTreasureDropsMethod;
+            if (getPlayer != null && getExcavMgr != null && rollDrops != null) {
+                try {
+                    Object mmoPlayer = getPlayer.invoke(null, player);
+                    if (mmoPlayer != null) {
+                        Object excavMgr = getExcavMgr.invoke(mmoPlayer);
+                        if (excavMgr != null) {
+                            rollDrops.invoke(excavMgr, block, originalMaterial);
+                        }
+                    }
+                } catch (Throwable ignored) {}
+            }
+        }
     }
 
     @SuppressWarnings("unchecked")
