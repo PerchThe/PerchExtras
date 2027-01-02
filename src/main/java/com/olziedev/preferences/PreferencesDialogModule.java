@@ -1,5 +1,6 @@
 package com.olziedev.preferences;
 
+import com.olziedev.loginnudges.LoginNudgesModule;
 import com.olziedev.mcmmotoggles.McMMOTogglesModule;
 import com.olziedev.perchdescriptions.PerchDescriptions;
 import com.olziedev.playereffects.PlayerEffectsModule;
@@ -75,17 +76,19 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
     private static final Key BLOCKS_ATLAS = Key.key("minecraft", "blocks");
     private static final Key ITEMS_ATLAS = Key.key("minecraft", "items");
 
-    public static final String BOOST_MAIL_DISABLED_PERM = "evergreen.mail.noboost";
     public static final String KEY_MAIL_DISABLED_PERM = "evergreen.mail.nokeys";
+    private static final Pattern BOOST_ACTIVATOR_PATTERN = Pattern.compile("(?i)activated\\s+by\\s+([A-Za-z0-9_]{2,20})");
 
     private static volatile PreferencesDialogModule activeInstance;
     private Command registeredCmd;
     private final Map<UUID, Long> lastGuiCloseMs = new ConcurrentHashMap<>();
     private final Listener essMailListener = new Listener() {};
-    private final Set<UUID> optedOutBoostMail = ConcurrentHashMap.newKeySet();
     private final Set<UUID> optedOutKeyMail = ConcurrentHashMap.newKeySet();
     private final Object mailPrefsFileLock = new Object();
     private File mailPrefsFile;
+    private volatile String cachedMailRaw;
+    private volatile boolean cachedMailIsBoost;
+    private volatile boolean cachedMailIsKey;
 
     @Override
     public String getName() {
@@ -595,19 +598,23 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
                     }
                 }));
 
-        // 21. XP Boost Mail (default ON; disabled via evergreen.mail.noboost)
-        boolean boostMailOn = !papiEquals(player, "%luckperms_has_permission_evergreen.mail.noboost%", "yes");
-        toggles.add(toggleButton("XP Boost Mail",
-                "Receive /mail notifications when someone activates a server-wide XP boost.",
-                boostMailOn, opts, p -> {
-                    if (boostMailOn) {
-                        setMailOptOut(p.getUniqueId(), true, true);
-                        p.sendMessage(color("&8» &fYou have &cdisabled&f XP Boost /mail notifications."));
-                        setLpNodeAndRefresh(p, BOOST_MAIL_DISABLED_PERM, true, false, null);
+        // 21. XP Boost Bossbar (opt-in: evergreen.xpboost.bossbar, default OFF)
+        boolean boostBarOn = papiEquals(player, "%luckperms_has_permission_evergreen.xpboost.bossbar%", "yes");
+        toggles.add(toggleButton("XP Boost Bossbar",
+                "Show a live countdown bossbar while a server-wide mcMMO XP boost is active.",
+                boostBarOn, opts, p -> {
+                    if (boostBarOn) {
+                        p.sendMessage(color("&8» &fYou have &cdisabled&f the XP Boost Bossbar."));
+                        setLpNodeAndRefresh(p, LoginNudgesModule.XP_BOOST_BOSSBAR_PERM, false, true, () -> {
+                            LoginNudgesModule ln = LoginNudgesModule.getInstance();
+                            if (ln != null) Bukkit.getScheduler().runTaskLater(this.plugin, () -> ln.refreshBossbarForPlayer(p), 2L);
+                        });
                     } else {
-                        setMailOptOut(p.getUniqueId(), true, false);
-                        p.sendMessage(color("&8» &fYou have &aenabled&f XP Boost /mail notifications."));
-                        setLpNodeAndRefresh(p, BOOST_MAIL_DISABLED_PERM, false, true, null);
+                        p.sendMessage(color("&8» &fYou have &aenabled&f the XP Boost Bossbar."));
+                        setLpNodeAndRefresh(p, LoginNudgesModule.XP_BOOST_BOSSBAR_PERM, true, false, () -> {
+                            LoginNudgesModule ln = LoginNudgesModule.getInstance();
+                            if (ln != null) Bukkit.getScheduler().runTaskLater(this.plugin, () -> ln.refreshBossbarForPlayer(p), 2L);
+                        });
                     }
                 }));
 
@@ -617,11 +624,11 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
                 "Receive /mail notifications when someone purchases a key-all and your key goes to /keys.",
                 keyMailOn, opts, p -> {
                     if (keyMailOn) {
-                        setMailOptOut(p.getUniqueId(), false, true);
+                        setKeyMailOptOut(p.getUniqueId(), true);
                         p.sendMessage(color("&8» &fYou have &cdisabled&f Key-All /mail notifications."));
                         setLpNodeAndRefresh(p, KEY_MAIL_DISABLED_PERM, true, false, null);
                     } else {
-                        setMailOptOut(p.getUniqueId(), false, false);
+                        setKeyMailOptOut(p.getUniqueId(), false);
                         p.sendMessage(color("&8» &fYou have &aenabled&f Key-All /mail notifications."));
                         setLpNodeAndRefresh(p, KEY_MAIL_DISABLED_PERM, false, true, null);
                     }
@@ -819,16 +826,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
 
             EventExecutor executor = (listener, event) -> {
                 if (!evCls.isInstance(event)) return;
-                if (optedOutBoostMail.isEmpty() && optedOutKeyMail.isEmpty()) return;
                 try {
-                    Object recipient = getRecipient.invoke(event);
-                    UUID recipientUuid = extractUserUuid(recipient);
-                    if (recipientUuid == null) return;
-
-                    boolean noBoost = optedOutBoostMail.contains(recipientUuid);
-                    boolean noKey = optedOutKeyMail.contains(recipientUuid);
-                    if (!noBoost && !noKey) return;
-
                     Object mailMsg = getMessage.invoke(event);
                     if (mailMsg == null) return;
 
@@ -844,10 +842,45 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
                     Object rawObj = getMsgText.invoke(mailMsg);
                     if (!(rawObj instanceof String raw) || raw.isEmpty()) return;
 
-                    String cleaned = cleanMailText(raw);
-                    boolean cancel = (noBoost && isXpBoostMail(cleaned)) || (noKey && isKeyAllMail(cleaned));
-                    if (cancel && event instanceof Cancellable cancellable) {
-                        cancellable.setCancelled(true);
+                    boolean isBoost;
+                    boolean isKey;
+                    if (raw.equals(cachedMailRaw)) {
+                        isBoost = cachedMailIsBoost;
+                        isKey = cachedMailIsKey;
+                    } else {
+                        String cleaned = cleanMailText(raw);
+                        isBoost = isXpBoostMail(cleaned);
+                        isKey = isKeyAllMail(cleaned);
+                        cachedMailRaw = raw;
+                        cachedMailIsBoost = isBoost;
+                        cachedMailIsKey = isKey;
+                        if (isBoost) {
+                            String stripped = HEX_AMP_PATTERN.matcher(raw).replaceAll("")
+                                    .replaceAll("(?i)[&\u00A7][0-9a-fk-orx]", "")
+                                    .replace("**", "").replace("*", "");
+                            var m = BOOST_ACTIVATOR_PATTERN.matcher(stripped);
+                            if (m.find()) {
+                                LoginNudgesModule ln = LoginNudgesModule.getInstance();
+                                if (ln != null) ln.recordBoostActivator(m.group(1));
+                            }
+                        }
+                    }
+
+                    // XP Boost /mail is globally replaced by live join/un-AFK chat notices & opt-in bossbar
+                    if (isBoost) {
+                        if (event instanceof Cancellable cancellable) {
+                            cancellable.setCancelled(true);
+                        }
+                        return;
+                    }
+
+                    if (isKey && !optedOutKeyMail.isEmpty()) {
+                        Object recipient = getRecipient.invoke(event);
+                        UUID recipientUuid = extractUserUuid(recipient);
+                        if (recipientUuid != null && optedOutKeyMail.contains(recipientUuid)
+                                && event instanceof Cancellable cancellable) {
+                            cancellable.setCancelled(true);
+                        }
                     }
                 } catch (Throwable ignored) {}
             };
@@ -889,9 +922,8 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
                 || (text.contains("key") && text.contains("/keys"));
     }
 
-    private void setMailOptOut(UUID uuid, boolean isBoost, boolean optOut) {
-        Set<UUID> target = isBoost ? optedOutBoostMail : optedOutKeyMail;
-        boolean changed = optOut ? target.add(uuid) : target.remove(uuid);
+    private void setKeyMailOptOut(UUID uuid, boolean optOut) {
+        boolean changed = optOut ? optedOutKeyMail.add(uuid) : optedOutKeyMail.remove(uuid);
         if (changed) {
             saveMailPrefsAsync();
         }
@@ -899,10 +931,8 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
 
     private void syncOnlinePlayerMailPrefs(Player player) {
         UUID uuid = player.getUniqueId();
-        boolean noBoost = hasExplicitNode(player, BOOST_MAIL_DISABLED_PERM);
         boolean noKey = hasExplicitNode(player, KEY_MAIL_DISABLED_PERM);
-        boolean changed = (noBoost ? optedOutBoostMail.add(uuid) : optedOutBoostMail.remove(uuid));
-        changed |= (noKey ? optedOutKeyMail.add(uuid) : optedOutKeyMail.remove(uuid));
+        boolean changed = noKey ? optedOutKeyMail.add(uuid) : optedOutKeyMail.remove(uuid);
         if (changed) {
             saveMailPrefsAsync();
         }
@@ -925,16 +955,10 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
     }
 
     private void loadMailPrefs() {
-        optedOutBoostMail.clear();
         optedOutKeyMail.clear();
         synchronized (mailPrefsFileLock) {
             if (mailPrefsFile == null || !mailPrefsFile.exists()) return;
             YamlConfiguration cfg = YamlConfiguration.loadConfiguration(mailPrefsFile);
-            for (String s : cfg.getStringList("no-boost-mail")) {
-                try {
-                    optedOutBoostMail.add(UUID.fromString(s));
-                } catch (IllegalArgumentException ignored) {}
-            }
             for (String s : cfg.getStringList("no-key-mail")) {
                 try {
                     optedOutKeyMail.add(UUID.fromString(s));
@@ -953,8 +977,6 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
 
     private void saveMailPrefsSync() {
         if (mailPrefsFile == null) return;
-        List<String> boostList = new ArrayList<>(optedOutBoostMail.size());
-        for (UUID u : optedOutBoostMail) boostList.add(u.toString());
         List<String> keyList = new ArrayList<>(optedOutKeyMail.size());
         for (UUID u : optedOutKeyMail) keyList.add(u.toString());
 
@@ -963,7 +985,6 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
                 File parent = mailPrefsFile.getParentFile();
                 if (parent != null && !parent.exists()) parent.mkdirs();
                 YamlConfiguration cfg = new YamlConfiguration();
-                cfg.set("no-boost-mail", boostList);
                 cfg.set("no-key-mail", keyList);
                 cfg.save(mailPrefsFile);
             } catch (IOException e) {
