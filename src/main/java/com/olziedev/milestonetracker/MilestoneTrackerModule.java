@@ -53,8 +53,10 @@ public class MilestoneTrackerModule extends SpotPlugin implements Listener {
 
     private static final Set<String> MILESTONE_CATEGORIES = Set.of("break", "farm", "fish", "mcmmo", "misc");
     private static final long SUBSCRIPTION_TTL_MS = 10_000L;
-    private static final long IDLE_SWITCH_MS = 5_000L;
-    private static final int SWITCH_STREAK_THRESHOLD = 3;
+    private static final long IDLE_SWITCH_MS = 45_000L;
+    private static final long MIN_HOLD_MS = 15_000L;
+    private static final int SWITCH_STREAK_THRESHOLD = 8;
+    private static final int FISH_SWITCH_STREAK_THRESHOLD = 3;
 
     private static final Pattern MACRO_PATTERN = Pattern.compile("<\\$m\\s+[^$]+\\$>");
     private static final Pattern HEX_AMP_PATTERN = Pattern.compile("(?i)[&\u00A7]#[0-9a-f]{6}");
@@ -76,6 +78,7 @@ public class MilestoneTrackerModule extends SpotPlugin implements Listener {
         volatile String candidateQuestId;
         volatile int candidateStreak;
         volatile long lastActiveProgressMs;
+        volatile long switchedAtMs;
         volatile long lastPolledMs;
 
         PlayerState(long now) {
@@ -167,8 +170,8 @@ public class MilestoneTrackerModule extends SpotPlugin implements Listener {
         List<String> chain = fishChains.get(caught.getItemStack().getType());
         if (chain == null) return;
 
-        // Fishing is naturally slow (seconds per catch), so switch after 1 catch when idle or 2 consecutive catches
-        handleProgressActivity(player, state, chain, 2);
+        // Fishing is naturally slow (seconds per catch), so switch after 3 consecutive catches (or after idle window)
+        handleProgressActivity(player, state, chain, FISH_SWITCH_STREAK_THRESHOLD);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -196,17 +199,32 @@ public class MilestoneTrackerModule extends SpotPlugin implements Listener {
         String finishedId = event.getQuestProgress().getQuestId();
         QuestMeta meta = questMetas.get(finishedId);
 
-        // If player had this milestone manually pinned, silently advance their pin to the next tier
-        if (meta != null && meta.nextTierQuestId != null) {
-            BukkitQuestsPlugin questsPlugin = getQuestsPlugin();
-            if (questsPlugin != null) {
-                QPlayer qPlayer = questsPlugin.getPlayerManager().getPlayer(player.getUniqueId());
-                if (qPlayer != null && finishedId.equals(qPlayer.getPlayerPreferences().getTrackedQuestId())) {
+        // If player had this milestone manually pinned, preserve their pin (advance to next tier in chain,
+        // or keep the completed milestone pinned) on the next tick in case Quests clears trackedQuestId on finish.
+        BukkitQuestsPlugin questsPlugin = getQuestsPlugin();
+        if (questsPlugin != null) {
+            QPlayer qPlayer = questsPlugin.getPlayerManager().getPlayer(player.getUniqueId());
+            if (qPlayer != null && finishedId.equals(qPlayer.getPlayerPreferences().getTrackedQuestId())) {
+                String nextPinnedId = finishedId;
+                if (meta != null && meta.nextTierQuestId != null) {
                     Quest next = questsPlugin.getQuestManager().getQuestById(meta.nextTierQuestId);
                     if (next != null && isMilestone(next)) {
-                        qPlayer.getPlayerPreferences().setTrackedQuestId(meta.nextTierQuestId);
+                        nextPinnedId = meta.nextTierQuestId;
                     }
                 }
+                final String keepPinnedId = nextPinnedId;
+                final UUID uuid = player.getUniqueId();
+                qPlayer.getPlayerPreferences().setTrackedQuestId(keepPinnedId);
+                Bukkit.getScheduler().runTask(this.plugin, () -> {
+                    BukkitQuestsPlugin qpPlugin = getQuestsPlugin();
+                    if (qpPlugin == null) return;
+                    QPlayer qp = qpPlugin.getPlayerManager().getPlayer(uuid);
+                    if (qp == null) return;
+                    String cur = qp.getPlayerPreferences().getTrackedQuestId();
+                    if (cur == null || cur.isEmpty() || finishedId.equals(cur)) {
+                        qp.getPlayerPreferences().setTrackedQuestId(keepPinnedId);
+                    }
+                });
             }
         }
 
@@ -215,8 +233,10 @@ public class MilestoneTrackerModule extends SpotPlugin implements Listener {
 
         if (finishedId.equals(state.activeQuestId)) {
             if (meta != null && meta.nextTierQuestId != null) {
+                long now = System.currentTimeMillis();
                 state.activeQuestId = meta.nextTierQuestId;
-                state.lastActiveProgressMs = System.currentTimeMillis();
+                state.lastActiveProgressMs = now;
+                state.switchedAtMs = now;
                 state.candidateQuestId = null;
                 state.candidateStreak = 0;
             }
@@ -230,11 +250,11 @@ public class MilestoneTrackerModule extends SpotPlugin implements Listener {
         QPlayer qPlayer = questsPlugin.getPlayerManager().getPlayer(player.getUniqueId());
         if (qPlayer == null) return;
 
-        // If player manually pinned a milestone via Right Click in /quests, don't fight it
+        // If player manually pinned ANY milestone via Right Click in /quests, NEVER auto-switch until they unpin
         String pinned = qPlayer.getPlayerPreferences().getTrackedQuestId();
         if (pinned != null && !pinned.isEmpty()) {
             Quest pinnedQuest = questsPlugin.getQuestManager().getQuestById(pinned);
-            if (pinnedQuest != null && isMilestone(pinnedQuest) && isStartedIncomplete(qPlayer, pinnedQuest)) {
+            if (pinnedQuest != null && isMilestone(pinnedQuest)) {
                 return;
             }
         }
@@ -250,12 +270,18 @@ public class MilestoneTrackerModule extends SpotPlugin implements Listener {
             return;
         }
 
-        // Switch immediately if nothing active yet, or idle on current milestone for >= 5s
+        // Switch immediately if nothing active yet, or idle on current milestone for >= 45s
         if (state.activeQuestId == null || (now - state.lastActiveProgressMs) >= IDLE_SWITCH_MS) {
             state.activeQuestId = targetId;
             state.lastActiveProgressMs = now;
+            state.switchedAtMs = now;
             state.candidateQuestId = null;
             state.candidateStreak = 0;
+            return;
+        }
+
+        // Hold the current milestone for at least MIN_HOLD_MS before streak-switching to avoid jumpy swaps
+        if ((now - state.switchedAtMs) < MIN_HOLD_MS) {
             return;
         }
 
@@ -270,6 +296,7 @@ public class MilestoneTrackerModule extends SpotPlugin implements Listener {
         if (state.candidateStreak >= streakThreshold) {
             state.activeQuestId = targetId;
             state.lastActiveProgressMs = now;
+            state.switchedAtMs = now;
             state.candidateQuestId = null;
             state.candidateStreak = 0;
         }
@@ -308,11 +335,11 @@ public class MilestoneTrackerModule extends SpotPlugin implements Listener {
         PlayerState state = states.computeIfAbsent(player.getUniqueId(), k -> new PlayerState(now));
         state.lastPolledMs = now;
 
-        // Priority 1: Manually tracked milestone from /quests (Right Click)
+        // Priority 1: Manually tracked milestone from /quests (Right Click) — strictly locked until unpinned
         String pinnedId = qPlayer.getPlayerPreferences().getTrackedQuestId();
         if (pinnedId != null && !pinnedId.isEmpty()) {
             Quest pinnedQuest = questsPlugin.getQuestManager().getQuestById(pinnedId);
-            if (pinnedQuest != null && isMilestone(pinnedQuest) && isStartedIncomplete(qPlayer, pinnedQuest)) {
+            if (pinnedQuest != null && isMilestone(pinnedQuest)) {
                 QuestMeta meta = questMetas.get(pinnedId);
                 if (meta != null) return meta;
                 return buildMeta(questsPlugin, pinnedQuest, null);
@@ -350,6 +377,11 @@ public class MilestoneTrackerModule extends SpotPlugin implements Listener {
         if (qPlayer == null) return "—";
         Quest quest = questsPlugin.getQuestManager().getQuestById(meta.questId);
         if (quest == null) return "—";
+
+        QuestProgress qpCheck = qPlayer.getQuestProgressFile().getQuestProgress(quest);
+        if (qpCheck != null && qpCheck.isCompleted()) {
+            return "Done! (100%)";
+        }
 
         long current = 0L;
         if (meta.evalPlaceholder != null) {
