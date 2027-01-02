@@ -281,7 +281,14 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
             }
         }
 
-        String rank = papiOther(viewer, resolvedName, "luckperms_prefix");
+        String staffRank = papiOther(viewer, resolvedName, "luckperms_prefix_element_highest_on_track_staff").trim();
+        String playtimeRank = papiOther(viewer, resolvedName, "luckperms_prefix_element_highest_on_track_ranks").trim();
+        String effectivePrefix = papiOther(viewer, resolvedName, "luckperms_prefix").trim();
+        boolean hasStaffRank = !staffRank.isEmpty() && !staffRank.startsWith("%");
+        boolean hasPlaytimeRank = !playtimeRank.isEmpty() && !playtimeRank.startsWith("%");
+        String displayRank = hasStaffRank
+                ? (hasPlaytimeRank ? playtimeRank : "")
+                : (!effectivePrefix.isEmpty() && !effectivePrefix.startsWith("%") ? effectivePrefix : (hasPlaytimeRank ? playtimeRank : ""));
         String days = papiOther(viewer, resolvedName, "jetsantiafkpro_timeplayed_days");
         String hours = papiOther(viewer, resolvedName, "jetsantiafkpro_timeplayed_hours");
         String mins = papiOther(viewer, resolvedName, "jetsantiafkpro_timeplayed_minutes");
@@ -309,8 +316,11 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
         StringBuilder info = new StringBuilder();
         info.append("&fPronouns: &#7db597").append(pronouns).append("\n");
         info.append("&fTimezone: &#7db597").append(timezone).append(localTimeLine).append("\n\n");
-        if (!rank.isEmpty() && !rank.startsWith("%")) {
-            info.append("&fRank: &#7db597").append(rank.trim()).append("\n");
+        if (hasStaffRank) {
+            info.append("&fStaff Rank: &#7db597").append(staffRank).append("\n");
+        }
+        if (!displayRank.isEmpty()) {
+            info.append("&fRank: &#7db597").append(displayRank).append("\n");
         }
         if (!days.isEmpty() && !days.startsWith("%")) {
             info.append("&fPlaytime: &#7db597").append(days).append("d ").append(hours).append("h ").append(mins).append("m\n");
