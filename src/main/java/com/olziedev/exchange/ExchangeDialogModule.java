@@ -216,18 +216,21 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener, Comman
         // Sort ONLY the 3 sub-menu buttons longest-first so direct actions stay cleanly separated below!
         DialogSortUtil.sortSublistLongestFirst(buttons, 0, buttons.size());
 
-        buttons.add(ActionButton.builder(color("&fConvert Old Keys"))
-                .tooltip(color("&#48ab76Convert Old Keys\n&fExchanges any old physical crate keys in your inventory\n&finto the new stackable Evergreen crate keys.\n\n&#7db597Click here &fto convert all old keys in your inventory."))
-                .width(260)
-                .action(DialogAction.customClick((res, aud) -> {
-                    if (aud instanceof Player p) {
-                        Bukkit.getScheduler().runTask(this.plugin, () -> {
-                            p.closeDialog();
-                            p.performCommand("exchangekeys");
-                        });
-                    }
-                }, opts))
-                .build());
+        int oldKeys = countOldCrateKeys(player);
+        if (oldKeys > 0) {
+            buttons.add(ActionButton.builder(color("&fConvert Old Keys &#d4d4d4(" + oldKeys + ")"))
+                    .tooltip(color("&#48ab76Convert Old Keys\n&fExchanges old physical crate keys in your inventory\n&finto the new stackable Evergreen crate keys.\n&7Found: &#7db597" + oldKeys + (oldKeys == 1 ? " old key" : " old keys") + "\n\n&#7db597Click here &fto convert all old keys in your inventory."))
+                    .width(260)
+                    .action(DialogAction.customClick((res, aud) -> {
+                        if (aud instanceof Player p) {
+                            Bukkit.getScheduler().runTask(this.plugin, () -> {
+                                p.closeDialog();
+                                p.performCommand("exchangekeys");
+                            });
+                        }
+                    }, opts))
+                    .build());
+        }
 
         ActionButton closeBtn = ActionButton.builder(color("&#ffb3b3Close"))
                 .tooltip(color("&#7db597Click here &fto close Exchange."))
@@ -549,6 +552,22 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener, Comman
 
     private static String formatLong(long val) {
         return NumberFormat.getNumberInstance(Locale.US).format(val);
+    }
+
+    private int countOldCrateKeys(Player player) {
+        try {
+            org.bukkit.plugin.Plugin cratesPlugin = Bukkit.getPluginManager().getPlugin("EvergreenCrates");
+            if (cratesPlugin != null && cratesPlugin.isEnabled()) {
+                Object crateManager = cratesPlugin.getClass().getMethod("getCrateManager").invoke(cratesPlugin);
+                if (crateManager != null) {
+                    Object res = crateManager.getClass().getMethod("countLegacyKeys", Player.class).invoke(crateManager, player);
+                    if (res instanceof Integer count) {
+                        return count;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {}
+        return 0;
     }
 
     private static ItemStack makeGlowingIcon(Material mat) {
