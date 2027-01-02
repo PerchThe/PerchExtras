@@ -61,6 +61,7 @@ import com.olziedev.preferences.PreferencesDialogModule;
 import com.olziedev.quickshopfix.QuickShopChunkFixModule;
 import com.olziedev.restartbossbar.RestartBossbarModule;
 import com.olziedev.rtpcooldown.RtpCooldownModule;
+import com.olziedev.shieldwash.ShieldWashModule;
 import com.olziedev.survey.SurveyModule;
 import com.olziedev.teleporteffects.TeleportEffectsModule;
 import com.olziedev.vote.VoteModule;
@@ -171,7 +172,8 @@ public class SpotExtras extends JavaPlugin {
                 new RtpDialogModule(),
                 new GlowDialogModule(),
                 new JobsLeaderboardDialogModule(),
-                new AfkPersistModule()
+                new AfkPersistModule(),
+                new ShieldWashModule()
         ));
 
         for (SpotPlugin plugin : plugins) {
