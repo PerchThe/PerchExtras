@@ -198,12 +198,19 @@ public class RtpCooldownModule extends SpotPlugin implements Listener {
         state.lastShownSeconds = -1;
     }
 
+    private static final Set<String> SHORTCUT_CMDS = Set.of(
+            "/ow", "/overworld", "/rw", "/nw", "/nether",
+            "/ner", "/nr", "/resourcenether", "/ew", "/end", "/endr", "/resourceend"
+    );
+
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onCommand(PlayerCommandPreprocessEvent event) {
         String msg = event.getMessage().trim().toLowerCase(Locale.ROOT);
+        String head = msg.contains(" ") ? msg.substring(0, msg.indexOf(' ')) : msg;
         if (msg.startsWith("/betterrtp") || msg.startsWith("/betterrtp:rtp")
                 || msg.startsWith("/rtp ") || msg.startsWith("/wild ")
-                || msg.startsWith("/wildtp ") || msg.startsWith("/randomtp ")) {
+                || msg.startsWith("/wildtp ") || msg.startsWith("/randomtp ")
+                || SHORTCUT_CMDS.contains(head)) {
             startWatchingActionBar(event.getPlayer(), true);
         }
     }
