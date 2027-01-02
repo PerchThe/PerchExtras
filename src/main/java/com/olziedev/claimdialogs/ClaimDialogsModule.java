@@ -1,5 +1,12 @@
 package com.olziedev.claimdialogs;
 
+import com.comphenix.protocol.PacketType;
+import com.comphenix.protocol.ProtocolLibrary;
+import com.comphenix.protocol.events.ListenerPriority;
+import com.comphenix.protocol.events.PacketAdapter;
+import com.comphenix.protocol.events.PacketEvent;
+import com.comphenix.protocol.events.PacketListener;
+import com.comphenix.protocol.wrappers.WrappedChatComponent;
 import com.olziedev.playereffects.PlayerEffectsModule;
 import com.olziedev.spotextras.api.SpotPlugin;
 import io.papermc.paper.dialog.Dialog;
@@ -9,12 +16,16 @@ import io.papermc.paper.registry.data.dialog.action.DialogAction;
 import io.papermc.paper.registry.data.dialog.body.DialogBody;
 import io.papermc.paper.registry.data.dialog.type.DialogType;
 import me.clip.placeholderapi.PlaceholderAPI;
+import me.ryanhamshire.GriefPrevention.Claim;
+import me.ryanhamshire.GriefPrevention.GriefPrevention;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
 import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
@@ -23,13 +34,21 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.plugin.Plugin;
 
+import java.lang.reflect.Method;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 /**
@@ -60,8 +79,14 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
             "ChangeBiome", "NoEnter", "AllowBlockExplosions", "NoFallDamage", "NoChorusFruit",
             "NoCropTrampling", "AllowVillagerTrading", "NoCoralDeath", "RaidMemberOnly",
             "ViewContainers", "NoBlockFade", "NoThru", "AllowCopyDisplayEntities", "AllowTpa",
-            "NoElevator", "NoBlackConcreteElevator", "AllowNoteBlocks", "AllowJukeboxes"
+            "NoElevator", "NoBlackConcreteElevator", "AllowNoteBlocks", "AllowJukeboxes",
+            "NoEnterActionBar", "NoLeaveActionBar"
     );
+
+    private record ClaimTransition(Location fromLoc, Claim fromClaim, Location toLoc, Claim toClaim, long timestampMs) {}
+
+    private final Map<UUID, ClaimTransition> lastClaimTransitions = new ConcurrentHashMap<>();
+    private PacketListener actionBarPacketListener;
 
     @Override
     public String getName() {
@@ -71,10 +96,13 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
     @Override
     public void onEnable() {
         Bukkit.getPluginManager().registerEvents(this, this.plugin);
+        registerActionBarPacketGuard();
     }
 
     @Override
     public void onDisable() {
+        unregisterActionBarPacketGuard();
+        lastClaimTransitions.clear();
         HandlerList.unregisterAll(this);
     }
 
@@ -101,6 +129,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
             case "weather" -> openWeatherDialog(player, false);
             case "elevators" -> openElevatorsDialog(player, false);
             case "music" -> openMusicDialog(player, false);
+            case "actionbar" -> openActionBarDialog(player, false);
             case "nomobspawns" -> openNoMobSpawnsDialog(player, false);
             case "publictrust" -> openPublicTrustDialog(player, false);
             case "resetconfirm" -> openResetConfirmDialog(player);
@@ -371,6 +400,250 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
 
         showMultiDialog(player, bodies, buttons,
                 backToMenuBtn("claimsettingspage2", "Back to Claim Settings", 160, opts), 1, silent);
+    }
+
+    // -------------------------------------------------------------------------
+    // 4b. Claim Action Bar Messages Dialog (Enter / Leave / Both)
+    // -------------------------------------------------------------------------
+
+    private void openActionBarDialog(Player player, boolean silent) {
+        boolean noEnter = papiContains(player, "%gpflags_isflagactive_NoEnterActionBar%", "Yes");
+        boolean noLeave = papiContains(player, "%gpflags_isflagactive_NoLeaveActionBar%", "Yes");
+        boolean bothHidden = noEnter && noLeave;
+
+        List<DialogBody> bodies = new ArrayList<>();
+        addHeader(bodies, Material.BELL, "&#48ab76Claim &fAction Bar Messages");
+        bodies.add(DialogBody.plainMessage(
+                color("&fControl whether the entering and leaving claim action bar messages are shown for this claim."),
+                320
+        ));
+
+        ClickCallback.Options opts = clickOpts();
+        List<ActionButton> buttons = new ArrayList<>();
+
+        // Button 1: Enter (Join) Action Bar Message toggle
+        String enterLabel = noEnter ? "&#ff8a8a✖ &fEnter Message" : "&#98fbcb✔ &fEnter Message";
+        String enterTip = "&#48ab76Claim Enter Action Bar\n"
+                + "&fStatus: " + (noEnter ? "&cHidden" : "&aShown") + "\n"
+                + "&7Controls the action bar message shown when entering this claim.\n\n"
+                + "&#7db597Click here &fto " + (noEnter ? "show" : "hide") + " it.";
+        buttons.add(ActionButton.builder(color(enterLabel))
+                .tooltip(color(enterTip))
+                .width(152)
+                .action(DialogAction.customClick((res, aud) -> {
+                    if (aud instanceof Player p) {
+                        Bukkit.getScheduler().runTask(this.plugin, () -> {
+                            if (!guardFlagAction(p)) return;
+                            if (PlayerEffectsModule.isSoundEnabled(p, PlayerEffectsModule.SoundPref.MENU)) {
+                                p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.2f, 1.35f);
+                            }
+                            if (noEnter) {
+                                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "unsetclaimflagplayer " + p.getName() + " NoEnterActionBar");
+                                p.sendActionBar(color("&fClaim enter action bar message is now &ashown&f."));
+                            } else {
+                                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "setclaimflagplayer " + p.getName() + " NoEnterActionBar");
+                                p.sendActionBar(color("&fClaim enter action bar message is now &chidden&f."));
+                            }
+                            openActionBarDialog(p, true);
+                        });
+                    }
+                }, opts))
+                .build());
+
+        // Button 2: Leave (Exit) Action Bar Message toggle
+        String leaveLabel = noLeave ? "&#ff8a8a✖ &fLeave Message" : "&#98fbcb✔ &fLeave Message";
+        String leaveTip = "&#48ab76Claim Leave Action Bar\n"
+                + "&fStatus: " + (noLeave ? "&cHidden" : "&aShown") + "\n"
+                + "&7Controls the action bar message shown when leaving this claim.\n\n"
+                + "&#7db597Click here &fto " + (noLeave ? "show" : "hide") + " it.";
+        buttons.add(ActionButton.builder(color(leaveLabel))
+                .tooltip(color(leaveTip))
+                .width(152)
+                .action(DialogAction.customClick((res, aud) -> {
+                    if (aud instanceof Player p) {
+                        Bukkit.getScheduler().runTask(this.plugin, () -> {
+                            if (!guardFlagAction(p)) return;
+                            if (PlayerEffectsModule.isSoundEnabled(p, PlayerEffectsModule.SoundPref.MENU)) {
+                                p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.2f, 1.35f);
+                            }
+                            if (noLeave) {
+                                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "unsetclaimflagplayer " + p.getName() + " NoLeaveActionBar");
+                                p.sendActionBar(color("&fClaim leave action bar message is now &ashown&f."));
+                            } else {
+                                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "setclaimflagplayer " + p.getName() + " NoLeaveActionBar");
+                                p.sendActionBar(color("&fClaim leave action bar message is now &chidden&f."));
+                            }
+                            openActionBarDialog(p, true);
+                        });
+                    }
+                }, opts))
+                .build());
+
+        // Button 3: Toggle Both Together
+        String bothLabel = bothHidden ? "&#98fbcb✔ &fShow Both" : "&#ffb3b3✖ &fHide Both";
+        String bothTip = "&#48ab76Toggle Both Action Bar Messages\n"
+                + "&7" + (bothHidden
+                    ? "Re-enable both the enter and leave action bar messages for this claim."
+                    : "Disable both the enter and leave action bar messages for this claim.")
+                + "\n\n&#7db597Click here &fto " + (bothHidden ? "show both" : "hide both") + ".";
+        buttons.add(ActionButton.builder(color(bothLabel))
+                .tooltip(color(bothTip))
+                .width(152)
+                .action(DialogAction.customClick((res, aud) -> {
+                    if (aud instanceof Player p) {
+                        Bukkit.getScheduler().runTask(this.plugin, () -> {
+                            if (!guardFlagAction(p)) return;
+                            if (PlayerEffectsModule.isSoundEnabled(p, PlayerEffectsModule.SoundPref.MENU)) {
+                                p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.2f, 1.35f);
+                            }
+                            if (bothHidden) {
+                                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "unsetclaimflagplayer " + p.getName() + " NoEnterActionBar");
+                                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "unsetclaimflagplayer " + p.getName() + " NoLeaveActionBar");
+                                p.sendActionBar(color("&fBoth enter & leave action bar messages are now &ashown&f."));
+                            } else {
+                                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "setclaimflagplayer " + p.getName() + " NoEnterActionBar");
+                                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "setclaimflagplayer " + p.getName() + " NoLeaveActionBar");
+                                p.sendActionBar(color("&fBoth enter & leave action bar messages are now &chidden&f."));
+                            }
+                            openActionBarDialog(p, true);
+                        });
+                    }
+                }, opts))
+                .build());
+
+        showMultiDialog(player, bodies, buttons,
+                backToMenuBtn("claimsettingspage2", "Back to Claim Settings", 160, opts), 2, silent);
+    }
+
+    // -------------------------------------------------------------------------
+    // Live Action Bar Flag Enforcement (works even before GriefPrevention restart)
+    // -------------------------------------------------------------------------
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onPlayerMoveTrackClaim(PlayerMoveEvent event) {
+        Location from = event.getFrom();
+        Location to = event.getTo();
+        if (to == null) return;
+        if (from.getBlockX() == to.getBlockX() && from.getBlockY() == to.getBlockY() && from.getBlockZ() == to.getBlockZ()) {
+            return;
+        }
+        recordClaimTransition(event.getPlayer(), from, to);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onPlayerTeleportTrackClaim(PlayerTeleportEvent event) {
+        Location from = event.getFrom();
+        Location to = event.getTo();
+        if (to == null) return;
+        recordClaimTransition(event.getPlayer(), from, to);
+    }
+
+    @EventHandler
+    public void onPlayerQuitTrackClaim(PlayerQuitEvent event) {
+        lastClaimTransitions.remove(event.getPlayer().getUniqueId());
+    }
+
+    private void recordClaimTransition(Player player, Location from, Location to) {
+        if (GriefPrevention.instance == null || GriefPrevention.instance.dataStore == null) return;
+        Claim fromClaim = GriefPrevention.instance.dataStore.getClaimAt(from, false, null);
+        Claim toClaim = GriefPrevention.instance.dataStore.getClaimAt(to, false, null);
+        if (fromClaim == toClaim) return;
+        lastClaimTransitions.put(player.getUniqueId(), new ClaimTransition(from, fromClaim, to, toClaim, System.currentTimeMillis()));
+    }
+
+    private void registerActionBarPacketGuard() {
+        Plugin protocolLibPlugin = Bukkit.getPluginManager().getPlugin("ProtocolLib");
+        if (protocolLibPlugin == null || !protocolLibPlugin.isEnabled()) return;
+        try {
+            unregisterActionBarPacketGuard();
+            Object packetTypeObj = PacketType.Play.Server.class.getField("SET_ACTION_BAR_TEXT").get(null);
+            if (!(packetTypeObj instanceof PacketType actionBarPacketType)) return;
+
+            this.actionBarPacketListener = new PacketAdapter(this.plugin, ListenerPriority.NORMAL, actionBarPacketType) {
+                @Override
+                public void onPacketSending(PacketEvent event) {
+                    if (event.isCancelled()) return;
+                    Player player = event.getPlayer();
+                    if (player == null) return;
+
+                    String plain = extractActionBarPlainText(event);
+                    if (plain == null || plain.isEmpty()) return;
+
+                    if (plain.contains("Entering claim of ")) {
+                        ClaimTransition tr = lastClaimTransitions.get(player.getUniqueId());
+                        Location loc = (tr != null && System.currentTimeMillis() - tr.timestampMs() < 2000L && tr.toLoc() != null)
+                                ? tr.toLoc() : player.getLocation();
+                        Claim claim = (tr != null && System.currentTimeMillis() - tr.timestampMs() < 2000L)
+                                ? tr.toClaim()
+                                : (GriefPrevention.instance != null && GriefPrevention.instance.dataStore != null
+                                    ? GriefPrevention.instance.dataStore.getClaimAt(loc, false, null) : null);
+                        if (isGPFlagActive(loc, claim, "NoEnterActionBar")) {
+                            event.setCancelled(true);
+                        }
+                    } else if (plain.contains("Leaving claim of ")) {
+                        ClaimTransition tr = lastClaimTransitions.get(player.getUniqueId());
+                        if (tr != null && System.currentTimeMillis() - tr.timestampMs() < 2000L && tr.fromClaim() != null) {
+                            if (isGPFlagActive(tr.fromLoc(), tr.fromClaim(), "NoLeaveActionBar")) {
+                                event.setCancelled(true);
+                            }
+                        }
+                    }
+                }
+            };
+            ProtocolLibrary.getProtocolManager().addPacketListener(this.actionBarPacketListener);
+        } catch (Throwable ignored) {}
+    }
+
+    private void unregisterActionBarPacketGuard() {
+        try {
+            if (Bukkit.getPluginManager().getPlugin("ProtocolLib") == null) return;
+            if (this.actionBarPacketListener != null) {
+                ProtocolLibrary.getProtocolManager().removePacketListener(this.actionBarPacketListener);
+                this.actionBarPacketListener = null;
+            }
+            for (PacketListener existing : new ArrayList<>(ProtocolLibrary.getProtocolManager().getPacketListeners())) {
+                if (existing.getClass().getName().startsWith(ClaimDialogsModule.class.getName())) {
+                    ProtocolLibrary.getProtocolManager().removePacketListener(existing);
+                }
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private static String extractActionBarPlainText(PacketEvent event) {
+        try {
+            WrappedChatComponent wrapped = event.getPacket().getChatComponents().readSafely(0);
+            if (wrapped != null) {
+                String json = wrapped.getJson();
+                if (json != null && !json.isEmpty()) {
+                    try {
+                        Component comp = GsonComponentSerializer.gson().deserialize(json);
+                        return PlainTextComponentSerializer.plainText().serialize(comp);
+                    } catch (Throwable ignored) {
+                        return json;
+                    }
+                }
+            }
+            Object raw = event.getPacket().getModifier().readSafely(0);
+            if (raw != null) {
+                return raw.toString();
+            }
+        } catch (Throwable ignored) {}
+        return null;
+    }
+
+    private static boolean isGPFlagActive(Location location, Claim claim, String flagName) {
+        if (location == null || flagName == null) return false;
+        Plugin gpFlags = Bukkit.getPluginManager().getPlugin("GPFlags");
+        if (gpFlags == null || !gpFlags.isEnabled()) return false;
+        try {
+            Object flagManager = gpFlags.getClass().getMethod("getFlagManager").invoke(gpFlags);
+            if (flagManager == null) return false;
+            Method getEffective = flagManager.getClass()
+                    .getMethod("getEffectiveFlag", Location.class, String.class, Claim.class);
+            return getEffective.invoke(flagManager, location, flagName, claim) != null;
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     // -------------------------------------------------------------------------

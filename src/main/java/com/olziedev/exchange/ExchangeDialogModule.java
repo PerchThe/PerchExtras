@@ -27,6 +27,11 @@ import net.milkbowl.vault.economy.EconomyResponse;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.Sound;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.PluginCommand;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -52,7 +57,7 @@ import java.util.regex.Pattern;
  * Uses exact CrazyVouchers commands (evergreen_Money, evergreen_ClaimBlocks) with strict
  * Vault/GriefPrevention balance & free inventory slot validation.
  */
-public class ExchangeDialogModule extends SpotPlugin implements Listener {
+public class ExchangeDialogModule extends SpotPlugin implements Listener, CommandExecutor, TabCompleter {
 
     private static final long MAX_MONEY_VOUCHER = 100_000_000L;
     private static final long MAX_CB_VOUCHER = 10_000_000L;
@@ -76,6 +81,27 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
     public void onEnable() {
         activeInstance = this;
         Bukkit.getPluginManager().registerEvents(this, this.plugin);
+        PluginCommand withdrawCmd = this.plugin.getCommand("withdraw");
+        if (withdrawCmd != null) {
+            withdrawCmd.setExecutor(this);
+            withdrawCmd.setTabCompleter(this);
+        }
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!(sender instanceof Player p)) {
+            sender.sendMessage("Only players can use /withdraw.");
+            return true;
+        }
+        if (!checkPerm(p)) return true;
+        openHubDialog(p, false);
+        return true;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        return List.of();
     }
 
     @Override
@@ -93,7 +119,7 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onCommandPreprocess(PlayerCommandPreprocessEvent event) {
         String lower = event.getMessage().trim().toLowerCase(Locale.ROOT);
-        if (lower.equals("/exchange") || lower.equals("/vouchers")) {
+        if (lower.equals("/exchange") || lower.equals("/vouchers") || lower.equals("/withdraw")) {
             event.setCancelled(true);
             Player p = event.getPlayer();
             if (!checkPerm(p)) return;

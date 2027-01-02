@@ -209,3 +209,6 @@ commands:
   workbenches:
     description: Open the Evergreen portable workbenches dialog.
     usage: /workbenches
+  withdraw:
+    description: Open the Evergreen Exchange dialog (/exchange alias).
+    usage: /withdraw
