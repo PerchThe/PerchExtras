@@ -391,9 +391,9 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
         this.welcomeBannerText = config.getString("dialog.welcome-banner",
                 "&fThanks for spending &#7db597&l13 hours &fon &#48ab76&lEvergreen&f!\n"
                         + "&fFinish these quick questions for &#48ab76&l1 Evergreen Key &f& &#F06CB5&l1 Tag Key&f!");
-        this.nextButtonLabel = config.getString("dialog.next-button", "&#55FF99&lNext »");
-        this.backButtonLabel = config.getString("dialog.back-button", "&8« &#7db597Back");
-        this.submitButtonLabel = config.getString("dialog.submit-button.label", "&#55FF99&l✔ Submit & Claim Keys");
+        this.nextButtonLabel = config.getString("dialog.next-button", "&f&lNext &#b8f2d0»");
+        this.backButtonLabel = config.getString("dialog.back-button", "&#b8f2d0« &fBack");
+        this.submitButtonLabel = config.getString("dialog.submit-button.label", "&#98fbcb✔ &f&lSubmit & Claim Keys");
         this.submitButtonTooltip = config.getString("dialog.submit-button.tooltip", "&fSend your answers and claim your keys!");
         this.laterButtonLabel = config.getString("dialog.later-button.label", "&fRemind Me Later");
         this.laterButtonTooltip = config.getString("dialog.later-button.tooltip", "&7Pick when you'd like us to remind you.");
@@ -412,9 +412,9 @@ public class SurveyModule extends SpotPlugin implements Listener, CommandExecuto
         this.remindMaxHours = Math.max(this.remindMinHours, config.getInt("remind-dialog.max-hours", 24));
         this.remindStepHours = Math.max(1, config.getInt("remind-dialog.step-hours", 1));
         this.remindInitialHours = Math.max(this.remindMinHours, Math.min(this.remindMaxHours, config.getInt("remind-dialog.initial-hours", 2)));
-        this.remindConfirmLabel = config.getString("remind-dialog.confirm-button", "&#55FF99&lSet Reminder");
-        this.remindBackLabel = config.getString("remind-dialog.back-button", "&8« &#7db597Back to Survey");
-        this.remindSkipLabel = config.getString("remind-dialog.skip-button", "&8Skip Survey");
+        this.remindConfirmLabel = config.getString("remind-dialog.confirm-button", "&#98fbcb✔ &f&lSet Reminder");
+        this.remindBackLabel = config.getString("remind-dialog.back-button", "&#b8f2d0« &fBack to Survey");
+        this.remindSkipLabel = config.getString("remind-dialog.skip-button", "&#ffb3b3Skip Survey");
 
         this.rewardCommands = config.getStringList("rewards.commands");
 

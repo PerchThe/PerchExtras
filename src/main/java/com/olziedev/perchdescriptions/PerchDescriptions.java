@@ -324,7 +324,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
                 .lifetime(Duration.ofMinutes(15))
                 .build();
 
-        ActionButton closeBtn = ActionButton.builder(color("&cClose"))
+        ActionButton closeBtn = ActionButton.builder(color("&#ffb3b3Close"))
                 .tooltip(color("&#7db597Click here &fto close."))
                 .width(120)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -445,7 +445,8 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
 
         // Pronouns button -> opens 2-column picker
         String pronounDisp = isUnset(currentPronouns) ? "&7Not Set" : "&#7db597" + currentPronouns;
-        buttons.add(ActionButton.builder(color("&fPronouns: " + pronounDisp + "  &8»"))
+        String pronounBtnDisp = isUnset(currentPronouns) ? "&#d4d4d4Not Set" : "&#b8f2d0" + currentPronouns;
+        buttons.add(ActionButton.builder(color("&fPronouns: " + pronounBtnDisp + "  &#b8f2d0»"))
                 .tooltip(color("&#48ab76Set Your Pronouns\n&fCurrently set to: " + pronounDisp + "\n\n&#7db597Click here &fto choose your pronouns."))
                 .width(280)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -459,13 +460,13 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
         String tzLabel;
         String tzTooltip;
         if (!tzUnset) {
-            tzLabel = "&fTimezone: &#7db597" + currentTimezone + "  &8»";
+            tzLabel = "&fTimezone: &#b8f2d0" + currentTimezone + "  &#b8f2d0»";
             tzTooltip = "&#48ab76Set Your Timezone\n&fCurrently set to: &#7db597" + currentTimezone + "\n\n&#7db597Click here &fto choose a different timezone.";
         } else if (detectedOpt != null) {
-            tzLabel = "&fTimezone: &#7db597" + detectedOpt.value() + " &7(Detected)  &8»";
+            tzLabel = "&fTimezone: &#b8f2d0" + detectedOpt.value() + " &#d4d4d4(Detected)  &#b8f2d0»";
             tzTooltip = "&#48ab76Set Your Timezone\n&fDetected: &#7db597" + detectedOpt.value() + " &7(" + detectedOpt.detail() + ")\n&7Not saved yet.\n\n&#7db597Click here &fto pick from all timezones.";
         } else {
-            tzLabel = "&fTimezone: &7Not Set  &8»";
+            tzLabel = "&fTimezone: &#d4d4d4Not Set  &#b8f2d0»";
             tzTooltip = "&#48ab76Set Your Timezone\n&fCurrently set to: &7Not Set\n\n&#7db597Click here &fto choose your timezone.";
         }
 
@@ -482,7 +483,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
         // If timezone is unset and we auto-detected one, offer a 1-click Save Detected Timezone button!
         if (tzUnset && detectedOpt != null) {
             final TimezoneOption optToSave = detectedOpt;
-            buttons.add(ActionButton.builder(color("&#48ab76Use Detected Timezone (" + optToSave.value() + ")"))
+            buttons.add(ActionButton.builder(color("&#98fbcb✔ &fUse Detected Timezone (" + optToSave.value() + ")"))
                     .tooltip(color("&#48ab76" + optToSave.value() + "\n&7" + optToSave.detail() + "\n\n&#7db597Click here &fto save this as your timezone."))
                     .width(280)
                     .action(DialogAction.customClick((res, aud) -> {
@@ -500,7 +501,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
 
         // Clear All button (only shown if at least one field is currently set)
         if (!isUnset(currentPronouns) || !tzUnset) {
-            buttons.add(ActionButton.builder(color("&7Clear Pronouns & Timezone"))
+            buttons.add(ActionButton.builder(color("&#d4d4d4Clear Pronouns & Timezone"))
                     .tooltip(color("&#48ab76Clear Profile\n\n&#7db597Click here &fto unset both your pronouns and timezone."))
                     .width(280)
                     .action(DialogAction.customClick((res, aud) -> {
@@ -518,7 +519,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
         }
 
         ActionButton exitBtn = fromPreferences
-                ? ActionButton.builder(color("&8« &#7db597Back to Preferences"))
+                ? ActionButton.builder(color("&#b8f2d0« &fBack to Preferences"))
                         .tooltip(color("&#7db597Click here &fto return to Preferences."))
                         .width(160)
                         .action(DialogAction.customClick((res, aud) -> {
@@ -531,7 +532,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
                             }
                         }, opts))
                         .build()
-                : ActionButton.builder(color("&cClose"))
+                : ActionButton.builder(color("&#ffb3b3Close"))
                         .tooltip(color("&#7db597Click here &fto close this menu."))
                         .width(120)
                         .action(DialogAction.customClick((res, aud) -> {
@@ -575,7 +576,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
         List<ActionButton> buttons = new ArrayList<>();
         for (PronounOption opt : PRONOUN_OPTIONS) {
             boolean active = opt.id().equals(currentId);
-            String label = active ? "&#48ab76✔ " + opt.display() : "&f" + opt.display();
+            String label = active ? "&#98fbcb✔ &f" + opt.display() : "&f" + opt.display();
             String tip = active
                     ? "&#48ab76" + opt.display() + "\n&aCurrently selected."
                     : "&#48ab76" + opt.display() + "\n\n&#7db597Click here &fto set your pronouns.";
@@ -596,7 +597,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
         }
 
         // Unset option
-        buttons.add(ActionButton.builder(color("&7Unset Pronouns"))
+        buttons.add(ActionButton.builder(color("&#d4d4d4Unset Pronouns"))
                 .tooltip(color("&#48ab76Unset Pronouns\n\n&#7db597Click here &fto clear your pronouns."))
                 .width(136)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -611,7 +612,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
                 }, opts))
                 .build());
 
-        ActionButton backBtn = ActionButton.builder(color("&8« &#7db597Back"))
+        ActionButton backBtn = ActionButton.builder(color("&#b8f2d0« &fBack"))
                 .tooltip(color("&#7db597Click here &fto return to Player Information."))
                 .width(160)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -664,8 +665,8 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
         if (detectedOpt != null) {
             boolean active = detectedOpt.id().equals(currentId);
             String label = active
-                    ? "&#48ab76✔ " + detectedOpt.shortLabel() + " &7" + utcTag(detectedOpt)
-                    : "&#7db597★ " + detectedOpt.shortLabel() + " &7" + utcTag(detectedOpt);
+                    ? "&#98fbcb✔ &f" + detectedOpt.shortLabel() + " &#d4d4d4" + utcTag(detectedOpt)
+                    : "&#98fbcb★ &f" + detectedOpt.shortLabel() + " &#d4d4d4" + utcTag(detectedOpt);
             String detectedTip = active
                     ? "&#48ab76" + detectedOpt.shortLabel() + " &7(Auto-Detected)\n&f" + detectedOpt.detail() + "\n&aCurrently selected."
                     : "&#48ab76" + detectedOpt.shortLabel() + " &7(Auto-Detected)\n&f" + detectedOpt.detail() + "\n\n&#7db597Click here &fto set your timezone.";
@@ -686,7 +687,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
         }
 
         // Unset option right near the top
-        buttons.add(ActionButton.builder(color("&7Unset Timezone"))
+        buttons.add(ActionButton.builder(color("&#d4d4d4Unset Timezone"))
                 .tooltip(color("&#48ab76Unset Timezone\n\n&#7db597Click here &fto clear your timezone."))
                 .width(156)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -705,8 +706,8 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
             if (detectedOpt != null && opt.id().equals(detectedOpt.id())) continue;
             boolean active = opt.id().equals(currentId);
             String label = active
-                    ? "&#48ab76✔ " + opt.shortLabel() + " &7" + utcTag(opt)
-                    : "&f" + opt.shortLabel() + " &7" + utcTag(opt);
+                    ? "&#98fbcb✔ &f" + opt.shortLabel() + " &#d4d4d4" + utcTag(opt)
+                    : "&f" + opt.shortLabel() + " &#d4d4d4" + utcTag(opt);
             String tip = active
                     ? "&#48ab76" + opt.shortLabel() + "\n&f" + opt.detail() + "\n&aCurrently selected."
                     : "&#48ab76" + opt.shortLabel() + "\n&f" + opt.detail() + "\n\n&#7db597Click here &fto set your timezone.";
@@ -726,7 +727,7 @@ public class PerchDescriptions extends SpotPlugin implements CommandExecutor, Li
                     .build());
         }
 
-        ActionButton backBtn = ActionButton.builder(color("&8« &#7db597Back"))
+        ActionButton backBtn = ActionButton.builder(color("&#b8f2d0« &fBack"))
                 .tooltip(color("&#7db597Click here &fto return to Player Information."))
                 .width(160)
                 .action(DialogAction.customClick((res, aud) -> {

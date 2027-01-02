@@ -110,7 +110,7 @@ public class WarpCategoryDialogModule extends SpotPlugin implements Listener {
 
         List<ActionButton> buttons = new ArrayList<>();
         for (Category cat : CATEGORIES) {
-            buttons.add(ActionButton.builder(color("&#48ab76" + cat.label()))
+            buttons.add(ActionButton.builder(color("&f" + cat.label()))
                     .tooltip(color("&#48ab76" + cat.label() + "\n&7" + cat.desc() + "\n\n&#7db597Click here &fto assign."))
                     .width(152)
                     .action(DialogAction.customClick((res, aud) -> {
@@ -124,7 +124,7 @@ public class WarpCategoryDialogModule extends SpotPlugin implements Listener {
                     .build());
         }
 
-        ActionButton closeBtn = ActionButton.builder(color("&cClose"))
+        ActionButton closeBtn = ActionButton.builder(color("&#ffb3b3Close"))
                 .tooltip(color("&#7db597Click here &fto close this menu."))
                 .width(120)
                 .action(DialogAction.customClick((res, aud) -> {

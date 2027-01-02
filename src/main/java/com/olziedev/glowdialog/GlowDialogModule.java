@@ -305,8 +305,8 @@ public class GlowDialogModule extends SpotPlugin implements Listener {
 
             // Mode toggle + Disable row
             String modeLabel = blink
-                    ? "&#48ab76✦ Mode: &fSlow Blink"
-                    : "&#7db597• Mode: &fSolid";
+                    ? "&#98fbcb✦ &fMode: Slow Blink"
+                    : "&#b8f2d0• &fMode: Solid";
             String modeTip = "&#48ab76Standard Glow Style\n&fCurrently: " + (blink ? "&#48ab76Slow Blink" : "&#7db597Solid")
                     + "\n\n&#7db597Click here &fto switch to " + (blink ? "Solid" : "Slow Blink") + ".";
             buttons.add(ActionButton.builder(color(modeLabel))
@@ -333,7 +333,7 @@ public class GlowDialogModule extends SpotPlugin implements Listener {
 
             // 14 Standard Colors (7 clean rows of 2)
             for (StandardColor sc : STANDARD_COLORS) {
-                String label = sc.styledName() + (blink ? " &8(Blink)" : "");
+                String label = sc.styledName() + (blink ? " &#d4d4d4(Blink)" : "");
                 String tip = sc.styledName() + " &fGlow\n&7Style: " + (blink ? "&#48ab76Slow Blink" : "&#7db597Solid")
                         + "\n\n&#7db597Click here &fto apply!";
                 String cmd = blink
@@ -408,7 +408,7 @@ public class GlowDialogModule extends SpotPlugin implements Listener {
             buttons.add(disableGlowButton(tab, opts));
         }
 
-        ActionButton closeBtn = ActionButton.builder(color("&cClose"))
+        ActionButton closeBtn = ActionButton.builder(color("&#ffb3b3Close"))
                 .tooltip(color("&#7db597Click here &fto close Glows."))
                 .width(120)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -436,7 +436,11 @@ public class GlowDialogModule extends SpotPlugin implements Listener {
     }
 
     private ActionButton tabButton(String label, String desc, GlowTab target, ClickCallback.Options opts) {
-        return ActionButton.builder(color("&#7db597" + label))
+        String styledLabel = label
+                .replace("« ", "&#b8f2d0« &f")
+                .replace(" »", " &#b8f2d0»");
+        if (!styledLabel.startsWith("&")) styledLabel = "&f" + styledLabel;
+        return ActionButton.builder(color(styledLabel))
                 .tooltip(color("&#48ab76" + label.replace("« ", "").replace(" »", "") + "\n&f" + desc + "\n\n&#7db597Click here &fto switch."))
                 .width(156)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -448,7 +452,7 @@ public class GlowDialogModule extends SpotPlugin implements Listener {
     }
 
     private ActionButton disableGlowButton(GlowTab currentTab, ClickCallback.Options opts) {
-        return ActionButton.builder(color("&c✖ Remove Glow"))
+        return ActionButton.builder(color("&#ffb3b3✖ Remove Glow"))
                 .tooltip(color("&cRemove Current Glow\n&fTurns off your active glow effect.\n\n&#7db597Click here &fto disable."))
                 .width(156)
                 .action(DialogAction.customClick((res, aud) -> {

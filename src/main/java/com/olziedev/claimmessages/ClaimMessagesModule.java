@@ -203,7 +203,7 @@ public class ClaimMessagesModule extends SpotPlugin implements Listener {
                 .lifetime(Duration.ofMinutes(30))
                 .build();
 
-        ActionButton saveBtn = ActionButton.builder(color("&#48ab76Save Messages"))
+        ActionButton saveBtn = ActionButton.builder(color("&#98fbcb✔ &fSave Messages"))
                 .tooltip(color("&#48ab76Save Messages\n\n&#7db597Click here &fto save both claim messages."))
                 .width(146)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -236,7 +236,7 @@ public class ClaimMessagesModule extends SpotPlugin implements Listener {
                 }, opts))
                 .build();
 
-        ActionButton previewBtn = ActionButton.builder(color("&#7db597Preview"))
+        ActionButton previewBtn = ActionButton.builder(color("&fPreview"))
                 .tooltip(color("&#48ab76Live Preview\n\n&#7db597Click here &fto preview your messages above."))
                 .width(146)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -247,7 +247,7 @@ public class ClaimMessagesModule extends SpotPlugin implements Listener {
                 }, opts))
                 .build();
 
-        ActionButton closeBtn = ActionButton.builder(color("&cClose"))
+        ActionButton closeBtn = ActionButton.builder(color("&#ffb3b3Close"))
                 .tooltip(color("&#7db597Click here &fto close this menu."))
                 .width(120)
                 .action(DialogAction.customClick((res, aud) -> {

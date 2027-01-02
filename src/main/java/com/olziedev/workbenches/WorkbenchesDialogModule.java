@@ -156,7 +156,7 @@ public class WorkbenchesDialogModule extends SpotPlugin implements Listener, Com
                     .append(Component.object(ObjectContents.sprite(s.atlas(), s.sprite()))
                             .color(NamedTextColor.WHITE))
                     .append(Component.text(" "))
-                    .append(color("&#48ab76" + s.label()));
+                    .append(color("&f" + s.label()));
             buttons.add(ActionButton.builder(buttonLabel)
                     .tooltip(color("&#48ab76" + s.label() + "\n&f" + s.description()
                             + "\n\n&#7db597Click here &fto open."))
@@ -175,7 +175,7 @@ public class WorkbenchesDialogModule extends SpotPlugin implements Listener, Com
                     .build());
         }
 
-        ActionButton closeBtn = ActionButton.builder(color("&cClose"))
+        ActionButton closeBtn = ActionButton.builder(color("&#ffb3b3Close"))
                 .tooltip(color("&#7db597Click here &fto close Workbenches."))
                 .width(120)
                 .action(DialogAction.customClick((res, aud) -> {

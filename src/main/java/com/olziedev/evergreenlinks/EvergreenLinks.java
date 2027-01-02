@@ -222,7 +222,7 @@ public class EvergreenLinks extends SpotPlugin implements CommandExecutor, Liste
             if (cleanDisplayUrl.endsWith("/")) {
                 cleanDisplayUrl = cleanDisplayUrl.substring(0, cleanDisplayUrl.length() - 1);
             }
-            buttons.add(ActionButton.builder(color("&f" + entry.cleanName() + "  &8»"))
+            buttons.add(ActionButton.builder(color("&f" + entry.cleanName() + "  &#b8f2d0»"))
                     .tooltip(color("&#48ab76" + entry.cleanName()
                             + "\n&7" + cleanDisplayUrl
                             + "\n\n&#7db597Click here &fto open in your browser."))
@@ -235,7 +235,7 @@ public class EvergreenLinks extends SpotPlugin implements CommandExecutor, Liste
                 .uses(ClickCallback.UNLIMITED_USES)
                 .lifetime(Duration.ofHours(1))
                 .build();
-        ActionButton closeBtn = ActionButton.builder(color("&cClose"))
+        ActionButton closeBtn = ActionButton.builder(color("&#ffb3b3Close"))
                 .tooltip(color("&#7db597Click here &fto close this menu."))
                 .width(120)
                 .action(DialogAction.customClick((res, aud) -> {

@@ -159,7 +159,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
             final String flagVal = t[0];
             final String label = t[1];
             final String desc = t[2];
-            buttons.add(ActionButton.builder(color("&#48ab76" + label))
+            buttons.add(ActionButton.builder(color("&f" + label))
                     .tooltip(color("&#48ab76Claim Time &8| &#7db597" + flagVal + "\n&7" + desc + "\n\n&#7db597Click here &fto set visual claim time."))
                     .width(152)
                     .action(DialogAction.customClick((res, aud) -> {
@@ -175,7 +175,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
                     .build());
         }
 
-        buttons.add(ActionButton.builder(color("&7Reset to Server Time"))
+        buttons.add(ActionButton.builder(color("&#d4d4d4Reset to Server Time"))
                 .tooltip(color("&#48ab76Reset Claim Time\n\n&#7db597Click here &fto use the normal server day/night cycle."))
                 .width(152)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -209,7 +209,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
         ClickCallback.Options opts = clickOpts();
         List<ActionButton> buttons = new ArrayList<>();
 
-        buttons.add(ActionButton.builder(color("&#48ab76Sunny"))
+        buttons.add(ActionButton.builder(color("&fSunny"))
                 .tooltip(color("&#48ab76Claim Weather &8| &#7db597Sunny\n\n&#7db597Click here &fto set this claim's weather to sunny."))
                 .width(152)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -224,7 +224,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
                 }, opts))
                 .build());
 
-        buttons.add(ActionButton.builder(color("&#7db597Rainy"))
+        buttons.add(ActionButton.builder(color("&fRainy"))
                 .tooltip(color("&#48ab76Claim Weather &8| &#7db597Rainy\n\n&#7db597Click here &fto set this claim's weather to rainy."))
                 .width(152)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -239,7 +239,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
                 }, opts))
                 .build());
 
-        buttons.add(ActionButton.builder(color("&7Reset to Server Weather"))
+        buttons.add(ActionButton.builder(color("&#d4d4d4Reset to Server Weather"))
                 .tooltip(color("&#48ab76Reset Claim Weather\n\n&#7db597Click here &fto follow normal server weather."))
                 .width(152)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -412,7 +412,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
 
         if (isOwner) {
             if (active) {
-                buttons.add(ActionButton.builder(color("&cRe-enable Monster Spawns"))
+                buttons.add(ActionButton.builder(color("&#ffb3b3Re-enable Monster Spawns"))
                         .tooltip(color("&#48ab76No Monster Spawns\n\n&#7db597Click here &fto allow monsters to spawn here again and free up this slot."))
                         .width(260)
                         .action(DialogAction.customClick((res, aud) -> {
@@ -433,7 +433,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
                         }, opts))
                         .build());
             } else if (hasLimit && !atLimit) {
-                buttons.add(ActionButton.builder(color("&#48ab76Disable Monster Spawns Here"))
+                buttons.add(ActionButton.builder(color("&fDisable Monster Spawns Here"))
                         .tooltip(color("&#48ab76No Monster Spawns\n\n&#7db597Click here &fto block monster spawns in this claim."))
                         .width(260)
                         .action(DialogAction.customClick((res, aud) -> {
@@ -476,7 +476,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
         ClickCallback.Options opts = clickOpts();
         List<ActionButton> buttons = new ArrayList<>();
 
-        buttons.add(ActionButton.builder(color("&#7db597Access Trust &8»"))
+        buttons.add(ActionButton.builder(color("&fAccess Trust &#b8f2d0»"))
                 .tooltip(color("&#48ab76Access Trust\n&fLets the public use buttons, levers, doors, and beds.\n\n&#7db597Click here &fto continue."))
                 .width(152)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -488,7 +488,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
                 }, opts))
                 .build());
 
-        buttons.add(ActionButton.builder(color("&#7db597Container Trust &8»"))
+        buttons.add(ActionButton.builder(color("&fContainer Trust &#b8f2d0»"))
                 .tooltip(color("&#48ab76Container Trust\n&fLets the public open chests, barrels, and containers.\n\n&#7db597Click here &fto continue."))
                 .width(152)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -500,7 +500,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
                 }, opts))
                 .build());
 
-        buttons.add(ActionButton.builder(color("&eGeneral Trust &8»"))
+        buttons.add(ActionButton.builder(color("&eGeneral Trust &#b8f2d0»"))
                 .tooltip(color("&#48ab76General Trust\n&fLets the public build, break, and access everything.\n\n&#7db597Click here &fto continue."))
                 .width(152)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -512,7 +512,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
                 }, opts))
                 .build());
 
-        buttons.add(ActionButton.builder(color("&cUntrust Public"))
+        buttons.add(ActionButton.builder(color("&#ffb3b3Untrust Public"))
                 .tooltip(color("&cUntrust Public\n&fRevokes all public trust levels in this claim (or all claims if outside one).\n\n&#7db597Click here &fto untrust public."))
                 .width(152)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -539,7 +539,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
 
         ClickCallback.Options opts = clickOpts();
 
-        ActionButton confirmBtn = ActionButton.builder(color("&#48ab76Confirm " + trustTitle))
+        ActionButton confirmBtn = ActionButton.builder(color("&#98fbcb✔ &fConfirm " + trustTitle))
                 .tooltip(color("&#7db597Click here &fto grant public " + trustTitle.toLowerCase(Locale.ROOT) + "."))
                 .width(152)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -552,7 +552,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
                 }, opts))
                 .build();
 
-        ActionButton cancelBtn = ActionButton.builder(color("&cCancel"))
+        ActionButton cancelBtn = ActionButton.builder(color("&#ffb3b3Cancel"))
                 .tooltip(color("&#7db597Click here &fto go back without changing trust."))
                 .width(152)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -588,7 +588,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
 
         ClickCallback.Options opts = clickOpts();
 
-        ActionButton confirmBtn = ActionButton.builder(color("&#48ab76Confirm Reset"))
+        ActionButton confirmBtn = ActionButton.builder(color("&#98fbcb✔ &fConfirm Reset"))
                 .tooltip(color("&#7db597Click here &fto reset all claim flags to default."))
                 .width(152)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -606,7 +606,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
                 }, opts))
                 .build();
 
-        ActionButton cancelBtn = ActionButton.builder(color("&cCancel Reset"))
+        ActionButton cancelBtn = ActionButton.builder(color("&#ffb3b3Cancel Reset"))
                 .tooltip(color("&#7db597Click here &fto return to Claim Settings."))
                 .width(152)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -637,7 +637,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
 
     private ActionButton choiceButton(String label, String desc, boolean active, int width,
                                       ClickCallback.Options opts, java.util.function.Consumer<Player> onClick) {
-        String btnText = active ? "&#48ab76✔ " + label : "&f" + label;
+        String btnText = active ? "&#98fbcb✔ &f" + label : "&f" + label;
         String tip = "&#48ab76" + label + "\n&7" + desc
                 + (active ? "\n\n&#48ab76✔ Currently active" : "\n\n&#7db597Click here &fto select.");
         return ActionButton.builder(color(btnText))
@@ -657,7 +657,7 @@ public class ClaimDialogsModule extends SpotPlugin implements Listener {
     }
 
     private ActionButton backToMenuBtn(String dmMenu, String label, int width, ClickCallback.Options opts) {
-        return ActionButton.builder(color("&8« &#7db597" + label))
+        return ActionButton.builder(color("&#b8f2d0« &f" + label))
                 .tooltip(color("&#7db597Click here &fto return to Claim Settings."))
                 .width(width)
                 .action(DialogAction.customClick((res, aud) -> {

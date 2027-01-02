@@ -143,7 +143,7 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
 
         List<ActionButton> buttons = new ArrayList<>();
 
-        buttons.add(ActionButton.builder(color("&#7db597Money Vouchers &8»"))
+        buttons.add(ActionButton.builder(color("&fMoney Vouchers &#b8f2d0»"))
                 .tooltip(color("&#48ab76Money Vouchers\n&fConvert your balance into physical banknotes.\n&7Available: &#7db597$" + formatLong((long) Math.floor(balance)) + "\n\n&#7db597Click here &fto open."))
                 .width(260)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -153,7 +153,7 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
                 }, opts))
                 .build());
 
-        buttons.add(ActionButton.builder(color("&#7db597Claim Block Vouchers &8»"))
+        buttons.add(ActionButton.builder(color("&fClaim Block Vouchers &#b8f2d0»"))
                 .tooltip(color("&#48ab76Claim Block Vouchers\n&fConvert unused claim blocks into physical vouchers.\n&7Remaining: &#7db597" + formatLong(remainingCb) + "\n\n&#7db597Click here &fto open."))
                 .width(260)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -163,7 +163,7 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
                 }, opts))
                 .build());
 
-        buttons.add(ActionButton.builder(color("&#7db597Key Exchange &8»"))
+        buttons.add(ActionButton.builder(color("&fKey Exchange &#b8f2d0»"))
                 .tooltip(color("&#48ab76Key Exchange\n&fTransfer your virtual crate keys into physical keys.\n\n&#7db597Click here &fto open."))
                 .width(260)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -181,7 +181,7 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
                 }, opts))
                 .build());
 
-        buttons.add(ActionButton.builder(color("&#48ab76Convert Old Keys"))
+        buttons.add(ActionButton.builder(color("&fConvert Old Keys"))
                 .tooltip(color("&#48ab76Convert Old Keys\n&fExchanges any old physical crate keys in your inventory\n&finto the new stackable Evergreen crate keys.\n\n&#7db597Click here &fto convert all old keys in your inventory."))
                 .width(260)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -194,7 +194,7 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
                 }, opts))
                 .build());
 
-        ActionButton closeBtn = ActionButton.builder(color("&cClose"))
+        ActionButton closeBtn = ActionButton.builder(color("&#ffb3b3Close"))
                 .tooltip(color("&#7db597Click here &fto close Exchange."))
                 .width(120)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -265,7 +265,7 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
         long[] presets = {1_000L, 5_000L, 10_000L, 50_000L};
         for (long amt : presets) {
             boolean canAfford = balance >= amt;
-            String label = (canAfford ? "&#48ab76$" : "&7$") + formatLong(amt) + " &fVoucher";
+            String label = (canAfford ? "&#98fbcb$" : "&#d4d4d4$") + formatLong(amt) + (canAfford ? " &fVoucher" : " &#d4d4d4Voucher");
             String tip = "&#48ab76$" + formatLong(amt) + " Money Voucher\n"
                     + "&fPrice: &#7db597$" + formatLong(amt) + "\n"
                     + (canAfford ? "\n&#7db597Click here &fto exchange!" : "\n&cYou need $" + formatLong(amt) + " for this voucher.");
@@ -281,7 +281,7 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
         }
 
         // Custom submit button
-        buttons.add(ActionButton.builder(color("&#7db597Exchange Custom Amount"))
+        buttons.add(ActionButton.builder(color("&fExchange Custom Amount"))
                 .tooltip(color("&#48ab76Custom Money Voucher\n\n&#7db597Click here &fto create a voucher for the amount typed above."))
                 .width(152)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -298,7 +298,7 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
                 }, opts))
                 .build());
 
-        ActionButton backBtn = ActionButton.builder(color("&8« &#7db597Back to Exchange"))
+        ActionButton backBtn = ActionButton.builder(color("&#b8f2d0« &fBack to Exchange"))
                 .tooltip(color("&#7db597Click here &fto return to the Exchange hub."))
                 .width(160)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -397,7 +397,7 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
         long[] presets = {1_000L, 5_000L, 10_000L, 25_000L};
         for (long amt : presets) {
             boolean canAfford = remaining >= amt;
-            String label = (canAfford ? "&#48ab76" : "&7") + formatLong(amt) + " &fClaim Blocks";
+            String label = (canAfford ? "&#98fbcb" : "&#d4d4d4") + formatLong(amt) + (canAfford ? " &fClaim Blocks" : " &#d4d4d4Claim Blocks");
             String tip = "&#48ab76" + formatLong(amt) + " Claim Blocks Voucher\n"
                     + "&fPrice: &#7db597" + formatLong(amt) + " Claim Blocks\n"
                     + (canAfford ? "\n&#7db597Click here &fto exchange!" : "\n&cYou need " + formatLong(amt) + " remaining claim blocks.");
@@ -412,7 +412,7 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
                     .build());
         }
 
-        buttons.add(ActionButton.builder(color("&#7db597Exchange Custom Amount"))
+        buttons.add(ActionButton.builder(color("&fExchange Custom Amount"))
                 .tooltip(color("&#48ab76Custom Claim Blocks Voucher\n\n&#7db597Click here &fto create a voucher for the amount typed above."))
                 .width(152)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -429,7 +429,7 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
                 }, opts))
                 .build());
 
-        ActionButton backBtn = ActionButton.builder(color("&8« &#7db597Back to Exchange"))
+        ActionButton backBtn = ActionButton.builder(color("&#b8f2d0« &fBack to Exchange"))
                 .tooltip(color("&#7db597Click here &fto return to the Exchange hub."))
                 .width(160)
                 .action(DialogAction.customClick((res, aud) -> {

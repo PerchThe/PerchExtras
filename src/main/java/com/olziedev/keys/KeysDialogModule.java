@@ -247,8 +247,8 @@ public class KeysDialogModule extends SpotPlugin implements Listener {
 
         // Row 4: Claim All Keys + Back to Exchange
         String claimAllLabel = totalKeys > 0
-                ? "&#48ab76★ Claim All Keys &7(" + formatInt(totalKeys) + ")"
-                : "&7No Keys to Claim";
+                ? "&#98fbcb★ &fClaim All Keys &#d4d4d4(" + formatInt(totalKeys) + ")"
+                : "&#d4d4d4No Keys to Claim";
         String claimAllTip = totalKeys > 0
                 ? "&#48ab76Claim All Virtual Keys\n&fConverts all &#7db597" + formatInt(totalKeys) + " &fwaiting virtual keys into physical keys.\n\n&#7db597Click here &fto claim all!"
                 : "&7You don't have any virtual keys waiting right now.\n&7Keys land here when you're offline or your inventory is full!";
@@ -264,7 +264,7 @@ public class KeysDialogModule extends SpotPlugin implements Listener {
                 .build());
 
         ActionButton exitBtn = fromExchange
-                ? ActionButton.builder(color("&8« &#7db597Back to Exchange"))
+                ? ActionButton.builder(color("&#b8f2d0« &fBack to Exchange"))
                         .tooltip(color("&#7db597Click here &fto return to the Exchange hub."))
                         .width(160)
                         .action(DialogAction.customClick((res, aud) -> {
@@ -281,7 +281,7 @@ public class KeysDialogModule extends SpotPlugin implements Listener {
                             }
                         }, opts))
                         .build()
-                : ActionButton.builder(color("&cClose"))
+                : ActionButton.builder(color("&#ffb3b3Close"))
                         .tooltip(color("&#7db597Click here &fto close Virtual Keys."))
                         .width(120)
                         .action(DialogAction.customClick((res, aud) -> {
@@ -313,8 +313,8 @@ public class KeysDialogModule extends SpotPlugin implements Listener {
         boolean has = count > 0;
 
         String oneLabel = has
-                ? type.accentColor + "Claim 1 " + type.plainName + " &7(" + formatInt(count) + ")"
-                : "&7" + type.plainName + " Keys &8(0)";
+                ? "&fClaim 1 " + type.plainName + " &#b8f2d0(" + formatInt(count) + ")"
+                : "&#d4d4d4" + type.plainName + " Keys (0)";
         String oneTip = type.styledName + " &fCrate Keys\n"
                 + "&7Stored: " + type.accentColor + formatInt(count) + "\n"
                 + (has
@@ -332,8 +332,8 @@ public class KeysDialogModule extends SpotPlugin implements Listener {
                 .build());
 
         String allLabel = has
-                ? type.accentColor + "Claim All " + type.plainName + " &8»"
-                : "&8Claim All " + type.plainName;
+                ? "&fClaim All " + type.plainName + " &#b8f2d0»"
+                : "&#d4d4d4Claim All " + type.plainName;
         String allTip = type.styledName + " &fCrate Keys\n"
                 + "&7Stored: " + type.accentColor + formatInt(count) + "\n"
                 + (has

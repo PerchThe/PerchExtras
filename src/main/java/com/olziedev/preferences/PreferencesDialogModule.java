@@ -552,7 +552,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
         for (ScoredButton sb : subMenus) buttons.add(sb.button());
         for (ScoredButton tb : toggles) buttons.add(tb.button());
 
-        ActionButton closeBtn = ActionButton.builder(color("&cClose"))
+        ActionButton closeBtn = ActionButton.builder(color("&#ffb3b3Close"))
                 .tooltip(color("&#7db597Click here &fto close Preferences."))
                 .width(120)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -584,7 +584,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
     private ScoredButton subMenuButton(String label, String desc, ClickCallback.Options opts,
                                        java.util.function.Consumer<Player> onClick) {
         String tip = "&#48ab76" + label + "\n&7" + desc + "\n\n&#7db597Click here &fto open.";
-        ActionButton btn = ActionButton.builder(color("&#7db597" + label + " &8»"))
+        ActionButton btn = ActionButton.builder(color("&f" + label + " &#b8f2d0»"))
                 .tooltip(color(tip))
                 .width(156)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -599,8 +599,8 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
     private ScoredButton toggleButton(String label, String desc, boolean enabled, ClickCallback.Options opts,
                                       java.util.function.Consumer<Player> onClick) {
         String btnText = enabled
-                ? "&#48ab76✔ &f" + label
-                : "&c✖ &7" + label;
+                ? "&#98fbcb✔ &f" + label
+                : "&#ffb3b3✖ &#d4d4d4" + label;
         String tip = "&#48ab76" + label
                 + "\n&7" + desc
                 + "\n&fCurrently: " + (enabled ? "&aEnabled" : "&cDisabled")

@@ -307,8 +307,8 @@ public class JobsLeaderboardDialogModule extends SpotPlugin implements Listener 
         for (JobBoard candidate : JobBoard.values()) {
             boolean active = candidate == board;
             String btnLabel = active
-                    ? "&#48ab76• &f" + candidate.label
-                    : "&#7db597" + candidate.label;
+                    ? "&#98fbcb✔ &f" + candidate.label
+                    : "&f" + candidate.label;
             String tip = candidate.gradientHeader
                     + (active ? "\n&7You are viewing this leaderboard." : "\n&#7db597Click here &fto view Top 10.");
             buttons.add(ActionButton.builder(color(btnLabel))
@@ -323,7 +323,7 @@ public class JobsLeaderboardDialogModule extends SpotPlugin implements Listener 
         }
 
         // Full Pages in Chat (/evergreenlb top)
-        buttons.add(ActionButton.builder(color("&#7db597Full Pages in Chat &8»"))
+        buttons.add(ActionButton.builder(color("&fFull Pages in Chat &#b8f2d0»"))
                 .tooltip(color("&#48ab76Full Leaderboard\n&fPrint paginated rankings in chat.\n\n&#7db597Click here &fto view in chat."))
                 .width(156)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -336,7 +336,7 @@ public class JobsLeaderboardDialogModule extends SpotPlugin implements Listener 
                 }, opts))
                 .build());
 
-        ActionButton backBtn = ActionButton.builder(color("&8« &#7db597Back to Jobs"))
+        ActionButton backBtn = ActionButton.builder(color("&#b8f2d0« &fBack to Jobs"))
                 .tooltip(color("&#7db597Click here &fto return to the Jobs menu."))
                 .width(160)
                 .action(DialogAction.customClick((res, aud) -> {

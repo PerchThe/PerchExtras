@@ -910,7 +910,7 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
                 .lifetime(Duration.ofMinutes(20))
                 .build();
 
-        ActionButton backBtn = ActionButton.builder(color("&8« &#7db597Back to Excavation"))
+        ActionButton backBtn = ActionButton.builder(color("&#b8f2d0« &fBack to Excavation"))
                 .tooltip(color("&#7db597Click here &fto return to the Excavation skill menu."))
                 .width(160)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -989,7 +989,7 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
             int count = byRarity.getOrDefault(r, Collections.emptyList()).size();
             boolean active = r.equals(rarity);
             String rc = rarityColor(r);
-            String lbl = active ? "&#48ab76✔ " + prettifyCategory(r) : rc + prettifyCategory(r) + " &7(" + count + ")";
+            String lbl = active ? "&#98fbcb✔ &f" + prettifyCategory(r) : "&f" + prettifyCategory(r) + " &#d4d4d4(" + count + ")";
             buttons.add(ActionButton.builder(color(lbl))
                     .tooltip(color(rc + prettifyCategory(r) + " Treasures\n&7" + count + " configured drops\n\n&#7db597Click here &fto view."))
                     .width(102)
@@ -1006,7 +1006,7 @@ public class EvergreenMcMMOModule extends SpotPlugin implements Listener {
                     .build());
         }
 
-        ActionButton backBtn = ActionButton.builder(color("&8« &#7db597Back to Fishing"))
+        ActionButton backBtn = ActionButton.builder(color("&#b8f2d0« &fBack to Fishing"))
                 .tooltip(color("&#7db597Click here &fto return to the Fishing skill menu."))
                 .width(160)
                 .action(DialogAction.customClick((res, aud) -> {

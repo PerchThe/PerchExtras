@@ -327,10 +327,10 @@ public class RtpDialogModule extends SpotPlugin implements Listener {
 
         for (WorldEntry entry : WORLDS) {
             int online = getWorldPlayerCount(player, entry.bukkitWorldName());
-            String countBadge = online > 0 ? " &8(&7" + online + "&8)" : "";
+            String countBadge = online > 0 ? " &#d4d4d4(" + online + ")" : "";
             String btnLabel = rem > 0
-                    ? "&7" + entry.displayName() + countBadge
-                    : entry.colorHex() + entry.displayName() + countBadge;
+                    ? "&#d4d4d4" + entry.displayName() + countBadge
+                    : "&f" + entry.displayName() + countBadge;
 
             StringBuilder tip = new StringBuilder();
             tip.append(entry.colorHex()).append(entry.displayName());
@@ -367,7 +367,7 @@ public class RtpDialogModule extends SpotPlugin implements Listener {
                     .build());
         }
 
-        ActionButton closeBtn = ActionButton.builder(color("&cClose"))
+        ActionButton closeBtn = ActionButton.builder(color("&#ffb3b3Close"))
                 .tooltip(color("&#7db597Click here &fto close Random Teleport."))
                 .width(120)
                 .action(DialogAction.customClick((res, aud) -> {

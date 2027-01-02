@@ -310,8 +310,8 @@ public class McMMOTogglesModule extends SpotPlugin implements Listener {
         for (AbilityPref pref : sortedPrefs) {
             boolean on = isEnabled(player, pref);
             String label = on
-                    ? "&#48ab76✔ &f" + pref.label
-                    : "&c✖ &7" + pref.label;
+                    ? "&#98fbcb✔ &f" + pref.label
+                    : "&#ffb3b3✖ &#d4d4d4" + pref.label;
             String tip = "&#48ab76" + pref.label
                     + "\n&7" + pref.desc
                     + "\n&fCurrently: " + (on ? "&aEnabled" : "&cDisabled")
@@ -343,7 +343,7 @@ public class McMMOTogglesModule extends SpotPlugin implements Listener {
             }
         }
         final boolean targetAll = anyOff;
-        buttons.add(ActionButton.builder(color(targetAll ? "&#7db597Enable All" : "&7Disable All"))
+        buttons.add(ActionButton.builder(color(targetAll ? "&fEnable All" : "&#d4d4d4Disable All"))
                 .tooltip(color("&#7db597Click here &fto " + (targetAll ? "&aenable" : "&cdisable") + " &fall mcMMO ability toggles."))
                 .width(152)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -361,7 +361,7 @@ public class McMMOTogglesModule extends SpotPlugin implements Listener {
                 .build());
 
         ActionButton exitBtn = fromPreferences
-                ? ActionButton.builder(color("&8« &#7db597Back to Preferences"))
+                ? ActionButton.builder(color("&#b8f2d0« &fBack to Preferences"))
                         .tooltip(color("&#7db597Click here &fto return to Preferences."))
                         .width(160)
                         .action(DialogAction.customClick((res, aud) -> {
@@ -374,7 +374,7 @@ public class McMMOTogglesModule extends SpotPlugin implements Listener {
                             }
                         }, opts))
                         .build()
-                : ActionButton.builder(color("&cClose"))
+                : ActionButton.builder(color("&#ffb3b3Close"))
                         .tooltip(color("&#7db597Click here &fto close this menu."))
                         .width(120)
                         .action(DialogAction.customClick((res, aud) -> {

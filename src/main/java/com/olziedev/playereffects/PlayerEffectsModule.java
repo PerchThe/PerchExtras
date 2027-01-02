@@ -240,8 +240,8 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
         for (SoundPref pref : sortedSounds) {
             boolean on = readBoolPref(player, pref.keyName, true);
             String label = on
-                    ? "&#48ab76✔ &f" + pref.label
-                    : "&c✖ &7" + pref.label;
+                    ? "&#98fbcb✔ &f" + pref.label
+                    : "&#ffb3b3✖ &#d4d4d4" + pref.label;
             String tip = "&#48ab76" + pref.label
                     + "\n&7" + pref.desc
                     + "\n&fCurrently: " + (on ? "&aEnabled" : "&cDisabled")
@@ -273,7 +273,7 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
             }
         }
         final boolean targetAll = !anyOn;
-        buttons.add(ActionButton.builder(color(targetAll ? "&#7db597Enable All Sounds" : "&7Mute All Sounds"))
+        buttons.add(ActionButton.builder(color(targetAll ? "&fEnable All Sounds" : "&#d4d4d4Mute All Sounds"))
                 .tooltip(color("&#7db597Click here &fto " + (targetAll ? "&aenable" : "&cmute") + " &fall sound effects."))
                 .width(260)
                 .action(DialogAction.customClick((res, aud) -> {
@@ -291,7 +291,7 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
                 .build());
 
         ActionButton exitBtn = fromPreferences
-                ? ActionButton.builder(color("&8« &#7db597Back to Preferences"))
+                ? ActionButton.builder(color("&#b8f2d0« &fBack to Preferences"))
                         .tooltip(color("&#7db597Click here &fto return to Preferences."))
                         .width(160)
                         .action(DialogAction.customClick((res, aud) -> {
@@ -304,7 +304,7 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
                             }
                         }, opts))
                         .build()
-                : ActionButton.builder(color("&cClose"))
+                : ActionButton.builder(color("&#ffb3b3Close"))
                         .tooltip(color("&#7db597Click here &fto close this menu."))
                         .width(120)
                         .action(DialogAction.customClick((res, aud) -> {
@@ -370,8 +370,8 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
         for (ParticlePref pref : sortedParticles) {
             boolean on = readBoolPref(player, pref.keyName, true);
             String label = on
-                    ? "&#48ab76✔ &f" + pref.label
-                    : "&c✖ &7" + pref.label;
+                    ? "&#98fbcb✔ &f" + pref.label
+                    : "&#ffb3b3✖ &#d4d4d4" + pref.label;
             String tip = "&#48ab76" + pref.label
                     + "\n&7" + pref.desc
                     + "\n&fCurrently: " + (on ? "&aVisible" : "&cHidden")
@@ -399,8 +399,8 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
         if (canSeeOthers != null) {
             boolean on = canSeeOthers;
             String label = on
-                    ? "&#48ab76✔ &fOthers' Player Particles (/pp)"
-                    : "&c✖ &7Others' Player Particles (/pp)";
+                    ? "&#98fbcb✔ &fOthers' Player Particles (/pp)"
+                    : "&#ffb3b3✖ &#d4d4d4Others' Player Particles (/pp)";
             String tip = "&#48ab76Others' Player Particles"
                     + "\n&7Controls whether you see other players' /pp particle effects."
                     + "\n&fCurrently: " + (on ? "&aVisible" : "&cHidden")
@@ -425,8 +425,8 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
         if (canSeeSelf != null) {
             boolean on = canSeeSelf;
             String label = on
-                    ? "&#48ab76✔ &fYour Own Player Particles (/pp)"
-                    : "&c✖ &7Your Own Player Particles (/pp)";
+                    ? "&#98fbcb✔ &fYour Own Player Particles (/pp)"
+                    : "&#ffb3b3✖ &#d4d4d4Your Own Player Particles (/pp)";
             String tip = "&#48ab76Your Own Player Particles"
                     + "\n&7Controls whether you see your own /pp effects (others still see them)."
                     + "\n&fCurrently: " + (on ? "&aVisible" : "&cHidden")
@@ -448,7 +448,7 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
         }
 
         ActionButton exitBtn = fromPreferences
-                ? ActionButton.builder(color("&8« &#7db597Back to Preferences"))
+                ? ActionButton.builder(color("&#b8f2d0« &fBack to Preferences"))
                         .tooltip(color("&#7db597Click here &fto return to Preferences."))
                         .width(160)
                         .action(DialogAction.customClick((res, aud) -> {
@@ -461,7 +461,7 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
                             }
                         }, opts))
                         .build()
-                : ActionButton.builder(color("&cClose"))
+                : ActionButton.builder(color("&#ffb3b3Close"))
                         .tooltip(color("&#7db597Click here &fto close this menu."))
                         .width(120)
                         .action(DialogAction.customClick((res, aud) -> {

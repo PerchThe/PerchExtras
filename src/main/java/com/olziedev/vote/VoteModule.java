@@ -365,7 +365,7 @@ public class VoteModule extends SpotPlugin implements Listener {
         if (!webChecklistUrl.isEmpty()) {
             String encodedName = URLEncoder.encode(player.getName(), StandardCharsets.UTF_8);
             String fullWebUrl = webChecklistUrl.replace("%player%", encodedName);
-            buttons.add(ActionButton.builder(color("&#7db597Open Website"))
+            buttons.add(ActionButton.builder(color("&fOpen Website &#b8f2d0»"))
                     .tooltip(color("&#48ab76Voting Website\n\n&#7db597Click here &fto open the website."))
                     .width(260)
                     .action(DialogAction.staticAction(ClickEvent.openUrl(fullWebUrl)))
@@ -382,13 +382,13 @@ public class VoteModule extends SpotPlugin implements Listener {
             Component tooltip;
             if (voted) {
                 String rem = formatDuration(exp - now);
-                label = color("&#48ab76✔ &7" + site.name() + "  &8(" + rem + ")");
+                label = color("&#98fbcb✔ &#d4d4d4" + site.name() + "  (" + rem + ")");
                 tooltip = color("&#48ab76" + site.name()
                         + "\n&aYou already voted on this site!"
                         + "\n&fYou can vote again in &#7db597" + rem + "&f."
                         + "\n\n&#7db597Click here &fto open the site anyway.");
             } else {
-                label = color("&f" + site.name() + "  &8»");
+                label = color("&f" + site.name() + "  &#b8f2d0»");
                 tooltip = color("&#48ab76" + site.name()
                         + "\n&7" + site.resetNote()
                         + "\n\n&#7db597Click here &fto vote on this site.");
@@ -406,7 +406,7 @@ public class VoteModule extends SpotPlugin implements Listener {
                 .uses(ClickCallback.UNLIMITED_USES)
                 .lifetime(Duration.ofHours(1))
                 .build();
-        ActionButton closeBtn = ActionButton.builder(color("&cClose"))
+        ActionButton closeBtn = ActionButton.builder(color("&#ffb3b3Close"))
                 .tooltip(color("&#7db597Click here &fto close this menu."))
                 .width(120)
                 .action(DialogAction.customClick((res, aud) -> {
