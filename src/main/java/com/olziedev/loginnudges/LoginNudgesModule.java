@@ -482,7 +482,7 @@ public class LoginNudgesModule extends SpotPlugin implements Listener {
             String jets = PlaceholderAPI.setPlaceholders(player, "%jetsantiafkpro_isafk%");
             if (jets != null && !jets.contains("%")) {
                 String plain = COLOR_STRIP.matcher(jets).replaceAll("").trim().toLowerCase(Locale.ROOT);
-                if (plain.equals("true") || plain.equals("yes") || plain.contains("afk")) {
+                if (plain.equals("true") || plain.equals("yes") || plain.contains("afk") || plain.contains("\u1dbb")) {
                     return true;
                 }
             }

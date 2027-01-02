@@ -39,6 +39,7 @@ import com.olziedev.perchvouchers.PerchVouchers;
 import com.olziedev.perchmapgrid.PerchMapGrid;
 import com.olziedev.perchboosters.PerchBoosters;
 import com.olziedev.admin.AdminCommandModule;
+import com.olziedev.afkpersist.AfkPersistModule;
 import com.olziedev.celebrations.MilestoneCelebrationModule;
 import com.olziedev.claimdialogs.ClaimDialogsModule;
 import com.olziedev.claimmessages.ClaimMessagesModule;
@@ -169,7 +170,8 @@ public class SpotExtras extends JavaPlugin {
                 new KeysDialogModule(),
                 new RtpDialogModule(),
                 new GlowDialogModule(),
-                new JobsLeaderboardDialogModule()
+                new JobsLeaderboardDialogModule(),
+                new AfkPersistModule()
         ));
 
         for (SpotPlugin plugin : plugins) {
