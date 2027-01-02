@@ -14,9 +14,12 @@ import io.papermc.paper.registry.data.dialog.input.TextDialogInput;
 import io.papermc.paper.registry.data.dialog.type.DialogType;
 import me.ryanhamshire.GriefPrevention.GriefPrevention;
 import me.ryanhamshire.GriefPrevention.PlayerData;
+import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.object.ObjectContents;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.milkbowl.vault.economy.Economy;
@@ -59,6 +62,8 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
             .hexColors()
             .build();
     private static final MiniMessage MINI = MiniMessage.miniMessage();
+    private static final Key BLOCKS_ATLAS = Key.key("minecraft", "blocks");
+    private static final Key ITEMS_ATLAS = Key.key("minecraft", "items");
 
     private static volatile ExchangeDialogModule activeInstance;
 
@@ -144,18 +149,8 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
 
         List<ActionButton> buttons = new ArrayList<>();
 
-        buttons.add(ActionButton.builder(color("&fMoney Vouchers &#b8f2d0»"))
-                .tooltip(color("&#48ab76Money Vouchers\n&fConvert your balance into physical banknotes.\n&7Available: &#7db597$" + formatLong((long) Math.floor(balance)) + "\n\n&#7db597Click here &fto open."))
-                .width(260)
-                .action(DialogAction.customClick((res, aud) -> {
-                    if (aud instanceof Player p) {
-                        Bukkit.getScheduler().runTask(this.plugin, () -> openMoneyDialog(p, false, null));
-                    }
-                }, opts))
-                .build());
-
-        buttons.add(ActionButton.builder(color("&fClaim Block Vouchers &#b8f2d0»"))
-                .tooltip(color("&#48ab76Claim Block Vouchers\n&fConvert unused claim blocks into physical vouchers.\n&7Remaining: &#7db597" + formatLong(remainingCb) + "\n\n&#7db597Click here &fto open."))
+        buttons.add(ActionButton.builder(subMenuLabel(ITEMS_ATLAS, "item/filled_map", "Claim Block Vouchers"))
+                .tooltip(color("&#48ab76Claim Block Vouchers &8(Sub-Menu)\n&fConvert unused claim blocks into physical vouchers.\n&7Remaining: &#7db597" + formatLong(remainingCb) + "\n\n&#7db597Click here &fto open menu."))
                 .width(260)
                 .action(DialogAction.customClick((res, aud) -> {
                     if (aud instanceof Player p) {
@@ -164,8 +159,18 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
                 }, opts))
                 .build());
 
-        buttons.add(ActionButton.builder(color("&fKey Exchange &#b8f2d0»"))
-                .tooltip(color("&#48ab76Key Exchange\n&fTransfer your virtual crate keys into physical keys.\n\n&#7db597Click here &fto open."))
+        buttons.add(ActionButton.builder(subMenuLabel(ITEMS_ATLAS, "item/paper", "Money Vouchers"))
+                .tooltip(color("&#48ab76Money Vouchers &8(Sub-Menu)\n&fConvert your balance into physical banknotes.\n&7Available: &#7db597$" + formatLong((long) Math.floor(balance)) + "\n\n&#7db597Click here &fto open menu."))
+                .width(260)
+                .action(DialogAction.customClick((res, aud) -> {
+                    if (aud instanceof Player p) {
+                        Bukkit.getScheduler().runTask(this.plugin, () -> openMoneyDialog(p, false, null));
+                    }
+                }, opts))
+                .build());
+
+        buttons.add(ActionButton.builder(subMenuLabel(BLOCKS_ATLAS, "block/tripwire_hook", "Key Exchange"))
+                .tooltip(color("&#48ab76Key Exchange &8(Sub-Menu)\n&fTransfer your virtual crate keys into physical keys.\n\n&#7db597Click here &fto open menu."))
                 .width(260)
                 .action(DialogAction.customClick((res, aud) -> {
                     if (aud instanceof Player p) {
@@ -182,6 +187,9 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
                 }, opts))
                 .build());
 
+        // Sort ONLY the 3 sub-menu buttons longest-first so direct actions stay cleanly separated below!
+        DialogSortUtil.sortSublistLongestFirst(buttons, 0, buttons.size());
+
         buttons.add(ActionButton.builder(color("&fConvert Old Keys"))
                 .tooltip(color("&#48ab76Convert Old Keys\n&fExchanges any old physical crate keys in your inventory\n&finto the new stackable Evergreen crate keys.\n\n&#7db597Click here &fto convert all old keys in your inventory."))
                 .width(260)
@@ -194,8 +202,6 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
                     }
                 }, opts))
                 .build());
-
-        DialogSortUtil.sortLongestFirst(buttons);
 
         ActionButton closeBtn = ActionButton.builder(color("&#ffb3b3Close"))
                 .tooltip(color("&#7db597Click here &fto close Exchange."))
@@ -546,6 +552,12 @@ public class ExchangeDialogModule extends SpotPlugin implements Listener {
             };
         }
         return w;
+    }
+
+    private static Component subMenuLabel(Key atlas, String spritePath, String label) {
+        return Component.empty()
+                .append(Component.object(ObjectContents.sprite(atlas, Key.key("minecraft", spritePath))).color(NamedTextColor.WHITE))
+                .append(color(" &#c8f7dc" + label + " &#7ef5b5»"));
     }
 
     private static Component color(String raw) {

@@ -10,9 +10,12 @@ import io.papermc.paper.registry.data.dialog.action.DialogAction;
 import io.papermc.paper.registry.data.dialog.body.DialogBody;
 import io.papermc.paper.registry.data.dialog.type.DialogType;
 import me.clip.placeholderapi.PlaceholderAPI;
+import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.object.ObjectContents;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
@@ -326,7 +329,11 @@ public class JobsLeaderboardDialogModule extends SpotPlugin implements Listener 
         DialogSortUtil.sortLongestFirst(buttons);
 
         // Full Pages in Chat (/evergreenlb top)
-        buttons.add(ActionButton.builder(color("&fFull Pages in Chat &#b8f2d0»"))
+        Component fullPagesLabel = Component.empty()
+                .append(Component.object(ObjectContents.sprite(Key.key("minecraft", "items"), Key.key("minecraft", "item/writable_book")))
+                        .color(NamedTextColor.WHITE))
+                .append(color(" &#c8f7dcFull Pages in Chat &#7ef5b5»"));
+        buttons.add(ActionButton.builder(fullPagesLabel)
                 .tooltip(color("&#48ab76Full Leaderboard\n&fPrint paginated rankings in chat.\n\n&#7db597Click here &fto view in chat."))
                 .width(156)
                 .action(DialogAction.customClick((res, aud) -> {

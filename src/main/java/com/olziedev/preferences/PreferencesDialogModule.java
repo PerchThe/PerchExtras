@@ -11,9 +11,12 @@ import io.papermc.paper.registry.data.dialog.action.DialogAction;
 import io.papermc.paper.registry.data.dialog.body.DialogBody;
 import io.papermc.paper.registry.data.dialog.type.DialogType;
 import me.clip.placeholderapi.PlaceholderAPI;
+import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.object.ObjectContents;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.luckperms.api.LuckPerms;
@@ -59,6 +62,8 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
             .hexColors()
             .build();
     private static final MiniMessage MINI = MiniMessage.miniMessage();
+    private static final Key BLOCKS_ATLAS = Key.key("minecraft", "blocks");
+    private static final Key ITEMS_ATLAS = Key.key("minecraft", "items");
 
     private static volatile PreferencesDialogModule activeInstance;
     private Command registeredCmd;
@@ -214,9 +219,10 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
         List<ScoredButton> subMenus = new ArrayList<>();
         List<ScoredButton> toggles = new ArrayList<>();
 
-        // --- Sub-Menus (always at top, sorted longest -> shortest pixel width) ---
+        // --- Sub-Menus (even 4x2 grid at top with inline sprites & mint styling, sorted longest -> shortest) ---
 
         subMenus.add(subMenuButton("Sound Effects",
+                BLOCKS_ATLAS, Key.key("minecraft", "block/note_block"),
                 "Toggle individual sound effects (teleports, menus, DMs, celebrations, etc.).",
                 opts, p -> {
                     PlayerEffectsModule m = PlayerEffectsModule.getInstance();
@@ -224,6 +230,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
                 }));
 
         subMenus.add(subMenuButton("Particle Effects",
+                ITEMS_ATLAS, Key.key("minecraft", "item/amethyst_shard"),
                 "Toggle teleport sparkles, milestone fireworks, and /pp visibility.",
                 opts, p -> {
                     PlayerEffectsModule m = PlayerEffectsModule.getInstance();
@@ -231,6 +238,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
                 }));
 
         subMenus.add(subMenuButton("mcMMO Abilities",
+                ITEMS_ATLAS, Key.key("minecraft", "item/diamond_pickaxe"),
                 "Toggle individual mcMMO drops (Excavation, Bonus Drops, etc.) and right-click abilities.",
                 opts, p -> {
                     McMMOTogglesModule m = McMMOTogglesModule.getInstance();
@@ -240,6 +248,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
         String curPronouns = papi(player, "%perchdescriptions_pronouns%");
         String curTz = papi(player, "%perchdescriptions_timezone%");
         subMenus.add(subMenuButton("Pronouns & Timezone",
+                ITEMS_ATLAS, Key.key("minecraft", "item/clock_00"),
                 "Pronouns: &#7db597" + curPronouns + "\n&7Timezone: &#7db597" + curTz,
                 opts, p -> {
                     PerchDescriptions m = PerchDescriptions.getInstance();
@@ -248,14 +257,24 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
                 }));
 
         subMenus.add(subMenuButton("Scoreboard",
+                ITEMS_ATLAS, Key.key("minecraft", "item/painting"),
                 "Manage your sidebar scoreboard style and active modules.",
                 opts, p -> {
                     p.closeDialog();
                     p.performCommand("sb");
                 }));
 
+        subMenus.add(subMenuButton("Player Tags",
+                ITEMS_ATLAS, Key.key("minecraft", "item/name_tag"),
+                "Browse, preview, and equip your unlocked chat tags.",
+                opts, p -> {
+                    p.closeDialog();
+                    p.performCommand("tags");
+                }));
+
         String hlColor = papi(player, "%perchshopfinder_colour%");
         subMenus.add(subMenuButton("Highlight Colour",
+                ITEMS_ATLAS, Key.key("minecraft", "item/glow_ink_sac"),
                 "Set your /wtb, /wts, /wtg shop highlight colour.\n&fCurrently: " + hlColor,
                 opts, p -> {
                     p.closeDialog();
@@ -264,6 +283,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
 
         String locColor = papi(player, "%perchlocator_color%");
         subMenus.add(subMenuButton("Locator Bar Colour",
+                ITEMS_ATLAS, Key.key("minecraft", "item/compass_16"),
                 "Set your character's colour on the Locator Bar.\n&fCurrently: " + locColor,
                 opts, p -> {
                     p.closeDialog();
@@ -581,19 +601,23 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
 
     private record ScoredButton(int pixelWidth, ActionButton button) {}
 
-    private ScoredButton subMenuButton(String label, String desc, ClickCallback.Options opts,
+    private ScoredButton subMenuButton(String label, Key atlas, Key sprite, String desc,
+                                       ClickCallback.Options opts,
                                        java.util.function.Consumer<Player> onClick) {
-        String tip = "&#48ab76" + label + "\n&7" + desc + "\n\n&#7db597Click here &fto open.";
-        ActionButton btn = ActionButton.builder(color("&f" + label + " &#b8f2d0»"))
+        String tip = "&#48ab76" + label + " &8(Sub-Menu)\n&7" + desc + "\n\n&#7db597Click here &fto open menu.";
+        Component btnLabel = Component.empty()
+                .append(Component.object(ObjectContents.sprite(atlas, sprite)).color(NamedTextColor.WHITE))
+                .append(color(" &#c8f7dc" + label + " &#7ef5b5»"));
+        ActionButton btn = ActionButton.builder(btnLabel)
                 .tooltip(color(tip))
-                .width(156)
+                .width(158)
                 .action(DialogAction.customClick((res, aud) -> {
                     if (aud instanceof Player p) {
                         Bukkit.getScheduler().runTask(this.plugin, () -> onClick.accept(p));
                     }
                 }, opts))
                 .build();
-        return new ScoredButton(estimateTextWidth(label + " »"), btn);
+        return new ScoredButton(estimateTextWidth(label + " »") + 10, btn);
     }
 
     private ScoredButton toggleButton(String label, String desc, boolean enabled, ClickCallback.Options opts,
@@ -607,7 +631,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
                 + "\n\n&#7db597Click here &fto " + (enabled ? "&cdisable" : "&aenable") + "&f.";
         ActionButton btn = ActionButton.builder(color(btnText))
                 .tooltip(color(tip))
-                .width(156)
+                .width(158)
                 .action(DialogAction.customClick((res, aud) -> {
                     if (aud instanceof Player p) {
                         Bukkit.getScheduler().runTask(this.plugin, () -> {

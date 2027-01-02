@@ -10,9 +10,12 @@ import io.papermc.paper.registry.data.dialog.action.DialogAction;
 import io.papermc.paper.registry.data.dialog.body.DialogBody;
 import io.papermc.paper.registry.data.dialog.type.DialogType;
 import me.clip.placeholderapi.PlaceholderAPI;
+import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.object.ObjectContents;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
@@ -57,6 +60,8 @@ public class GlowDialogModule extends SpotPlugin implements Listener {
             .hexColors()
             .build();
     private static final MiniMessage MINI = MiniMessage.miniMessage();
+    private static final Key BLOCKS_ATLAS = Key.key("minecraft", "blocks");
+    private static final Key ITEMS_ATLAS = Key.key("minecraft", "items");
 
     private static volatile GlowDialogModule activeInstance;
     private Command registeredCmd;
@@ -445,12 +450,24 @@ public class GlowDialogModule extends SpotPlugin implements Listener {
     }
 
     private ActionButton tabButton(String label, String desc, GlowTab target, ClickCallback.Options opts) {
-        String styledLabel = label
-                .replace("« ", "&#b8f2d0« &f")
-                .replace(" »", " &#b8f2d0»");
-        if (!styledLabel.startsWith("&")) styledLabel = "&f" + styledLabel;
-        return ActionButton.builder(color(styledLabel))
-                .tooltip(color("&#48ab76" + label.replace("« ", "").replace(" »", "") + "\n&f" + desc + "\n\n&#7db597Click here &fto switch."))
+        Key atlas = target == GlowTab.EVENT ? BLOCKS_ATLAS : ITEMS_ATLAS;
+        Key sprite = switch (target) {
+            case STANDARD -> Key.key("minecraft", "item/nether_star");
+            case PRIDE -> Key.key("minecraft", "item/pink_dye");
+            case EVENT -> Key.key("minecraft", "block/jack_o_lantern");
+        };
+        boolean back = label.startsWith("« ");
+        String cleanTitle = label.replace("« ", "").replace(" »", "");
+        Component btnLabel = back
+                ? Component.empty()
+                        .append(color("&#7ef5b5« "))
+                        .append(Component.object(ObjectContents.sprite(atlas, sprite)).color(NamedTextColor.WHITE))
+                        .append(color(" &#c8f7dc" + cleanTitle))
+                : Component.empty()
+                        .append(Component.object(ObjectContents.sprite(atlas, sprite)).color(NamedTextColor.WHITE))
+                        .append(color(" &#c8f7dc" + cleanTitle + " &#7ef5b5»"));
+        return ActionButton.builder(btnLabel)
+                .tooltip(color("&#48ab76" + cleanTitle + " &8(Sub-Menu)\n&f" + desc + "\n\n&#7db597Click here &fto open menu."))
                 .width(156)
                 .action(DialogAction.customClick((res, aud) -> {
                     if (aud instanceof Player p) {
