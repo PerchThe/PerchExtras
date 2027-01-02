@@ -33,7 +33,8 @@ public class SafeLocationFinder {
         Block eye = player.getEyeLocation().getBlock();
 
         if (checkSuffocation) {
-            if (isSolidSuffocating(feet) || isSolidSuffocating(head) || isSolidSuffocating(eye)) {
+            if (isSolidSuffocating(feet) || isSolidSuffocating(head) || isSolidSuffocating(eye)
+                    || isBoundingBoxSuffocating(loc, player)) {
                 return true;
             }
         }
@@ -119,8 +120,50 @@ public class SafeLocationFinder {
         return new Location(targetWorld, x, y, z, yaw, pitch);
     }
 
+    /**
+     * Strict suffocation check safe to run in any world (including Nest) to catch players
+     * dropped underground when a deleted resource world falls back to the main overworld.
+     */
+    public boolean isBuriedInSolidBlocks(Player player, Location loc) {
+        if (loc == null || loc.getWorld() == null) return false;
+        Block feet = loc.getBlock();
+        Block head = loc.clone().add(0, 1, 0).getBlock();
+        Block eye = player.getEyeLocation().getBlock();
+        return isStrictSolidBlock(feet) && (isStrictSolidBlock(head) || isStrictSolidBlock(eye));
+    }
+
+    private boolean isBoundingBoxSuffocating(Location loc, Player player) {
+        World world = loc.getWorld();
+        if (world == null) return false;
+        double[] offsets = {-0.28, 0.28};
+        double[] yOffsets = {0.1, 1.0, Math.max(1.2, player.getEyeHeight())};
+        for (double dx : offsets) {
+            for (double dz : offsets) {
+                for (double dy : yOffsets) {
+                    Block b = world.getBlockAt(
+                            (int) Math.floor(loc.getX() + dx),
+                            (int) Math.floor(loc.getY() + dy),
+                            (int) Math.floor(loc.getZ() + dz)
+                    );
+                    if (isSolidSuffocating(b)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private boolean isStrictSolidBlock(Block block) {
+        Material type = block.getType();
+        return type.isSolid() && type.isOccluding() && !block.isPassable();
+    }
+
     private boolean isSolidSuffocating(Block block) {
         Material type = block.getType();
+        if (type == Material.POWDER_SNOW || type == Material.MUD || type == Material.SOUL_SAND) {
+            return true;
+        }
         return type.isSolid() && type.isOccluding() && !block.isPassable();
     }
 
