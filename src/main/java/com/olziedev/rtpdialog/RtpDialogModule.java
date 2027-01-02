@@ -3,7 +3,6 @@ package com.olziedev.rtpdialog;
 import com.olziedev.playereffects.PlayerEffectsModule;
 import com.olziedev.rtpcooldown.RtpCooldownModule;
 import com.olziedev.spotextras.api.SpotPlugin;
-import com.olziedev.spotextras.util.DialogSortUtil;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
 import io.papermc.paper.registry.data.dialog.DialogBase;
@@ -368,7 +367,7 @@ public class RtpDialogModule extends SpotPlugin implements Listener {
                     .build());
         }
 
-        DialogSortUtil.sortLongestFirst(buttons);
+        // Preserve explicit 2-column paired order: Left = Permanent worlds, Right = Monthly Resource worlds
 
         ActionButton closeBtn = ActionButton.builder(color("&#ffb3b3Close"))
                 .tooltip(color("&#7db597Click here &fto close Random Teleport."))

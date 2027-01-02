@@ -307,8 +307,10 @@ public class JobsLeaderboardDialogModule extends SpotPlugin implements Listener 
 
         List<ActionButton> buttons = new ArrayList<>();
 
-        // 6 Job Leaderboard tabs (3 crisp rows of 2)
-        for (JobBoard candidate : JobBoard.values()) {
+        // 6 Job Leaderboard tabs (sorted by static label width so selecting a tab never shifts button positions)
+        List<JobBoard> orderedBoards = new ArrayList<>(List.of(JobBoard.values()));
+        orderedBoards.sort((a, b) -> Integer.compare(DialogSortUtil.pixelWidth(b.label), DialogSortUtil.pixelWidth(a.label)));
+        for (JobBoard candidate : orderedBoards) {
             boolean active = candidate == board;
             String btnLabel = active
                     ? "&#98fbcb✔ &f" + candidate.label
@@ -325,8 +327,6 @@ public class JobsLeaderboardDialogModule extends SpotPlugin implements Listener 
                     }, opts))
                     .build());
         }
-
-        DialogSortUtil.sortLongestFirst(buttons);
 
         // Full Pages in Chat (/evergreenlb top)
         Component fullPagesLabel = Component.empty()

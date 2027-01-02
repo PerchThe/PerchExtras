@@ -373,10 +373,11 @@ public class VoteModule extends SpotPlugin implements Listener {
                     .build());
         }
 
-        // Direct buttons for all 5 vote sites (matching Evergreen DeluxeMenus design language)
-        int sitesStart = buttons.size();
-        for (int i = 0; i < sites.size(); i++) {
-            VoteSite site = sites.get(i);
+        // Direct buttons for all 5 vote sites (sorted by static site name width so voting never shifts button positions)
+        List<VoteSite> orderedSites = new ArrayList<>(sites);
+        orderedSites.sort((a, b) -> Integer.compare(DialogSortUtil.pixelWidth(b.name()), DialogSortUtil.pixelWidth(a.name())));
+        for (int i = 0; i < orderedSites.size(); i++) {
+            VoteSite site = orderedSites.get(i);
             long exp = expiries.getOrDefault(site.id(), 0L);
             boolean voted = exp > now;
 
@@ -402,8 +403,6 @@ public class VoteModule extends SpotPlugin implements Listener {
                     .action(DialogAction.staticAction(ClickEvent.openUrl(site.url())))
                     .build());
         }
-
-        DialogSortUtil.sortSublistLongestFirst(buttons, sitesStart, buttons.size());
 
         UUID uuid = player.getUniqueId();
         ClickCallback.Options closeOpts = ClickCallback.Options.builder()

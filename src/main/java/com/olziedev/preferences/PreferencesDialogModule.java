@@ -261,7 +261,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
                 "Manage your sidebar scoreboard style and active modules.",
                 opts, p -> {
                     p.closeDialog();
-                    p.performCommand("sb");
+                    p.performCommand("sb --from preferences");
                 }));
 
         subMenus.add(subMenuButton("Player Tags",
@@ -269,7 +269,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
                 "Browse, preview, and equip your unlocked chat tags.",
                 opts, p -> {
                     p.closeDialog();
-                    p.performCommand("tags");
+                    p.performCommand("tags --from preferences");
                 }));
 
         String hlColor = papi(player, "%perchshopfinder_colour%");

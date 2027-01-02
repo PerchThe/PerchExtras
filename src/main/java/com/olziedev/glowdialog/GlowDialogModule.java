@@ -2,7 +2,6 @@ package com.olziedev.glowdialog;
 
 import com.olziedev.playereffects.PlayerEffectsModule;
 import com.olziedev.spotextras.api.SpotPlugin;
-import com.olziedev.spotextras.util.DialogSortUtil;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
 import io.papermc.paper.registry.data.dialog.DialogBase;
@@ -337,8 +336,7 @@ public class GlowDialogModule extends SpotPlugin implements Listener {
 
             buttons.add(disableGlowButton(tab, opts));
 
-            // 14 Standard Colors (7 clean rows of 2)
-            int colorsStart = buttons.size();
+            // 14 Standard Colors in rainbow spectrum order (7 clean rows of 2)
             for (StandardColor sc : STANDARD_COLORS) {
                 String label = sc.styledName() + (blink ? " &#d4d4d4(Blink)" : "");
                 String tip = sc.styledName() + " &fGlow\n&7Style: " + (blink ? "&#48ab76Slow Blink" : "&#7db597Solid")
@@ -364,13 +362,11 @@ public class GlowDialogModule extends SpotPlugin implements Listener {
                         }, opts))
                         .build());
             }
-            DialogSortUtil.sortSublistLongestFirst(buttons, colorsStart, buttons.size());
         } else if (tab == GlowTab.PRIDE) {
             buttons.add(tabButton("« Standard Glows", "Return to the 14 Standard glow colors.", GlowTab.STANDARD, opts));
             buttons.add(tabButton("Event Glows »", "View seasonal Event glow animations.", GlowTab.EVENT, opts));
 
-            // 14 Pride glows (7 clean rows of 2)
-            int prideStart = buttons.size();
+            // 14 Pride glows in curated order (7 clean rows of 2)
             for (SpecialGlow glow : PRIDE_GLOWS) {
                 buttons.add(ActionButton.builder(color(glow.styledName()))
                         .tooltip(color(glow.styledName() + " &fGlow\n\n&#7db597Click here &fto toggle this glow!"))
@@ -389,15 +385,12 @@ public class GlowDialogModule extends SpotPlugin implements Listener {
                         .build());
             }
 
-            DialogSortUtil.sortSublistLongestFirst(buttons, prideStart, buttons.size());
-
             // Bottom centered: Remove Glow
             buttons.add(disableGlowButton(tab, opts));
         } else {
             buttons.add(tabButton("« Standard Glows", "Return to the 14 Standard glow colors.", GlowTab.STANDARD, opts));
             buttons.add(tabButton("« Pride Glows", "View all 14 Pride glow animations.", GlowTab.PRIDE, opts));
 
-            int eventStart = buttons.size();
             for (SpecialGlow glow : EVENT_GLOWS) {
                 buttons.add(ActionButton.builder(color(glow.styledName()))
                         .tooltip(color(glow.styledName() + " &fEvent Glow\n\n&#7db597Click here &fto toggle this glow!"))
@@ -415,8 +408,6 @@ public class GlowDialogModule extends SpotPlugin implements Listener {
                         }, opts))
                         .build());
             }
-
-            DialogSortUtil.sortSublistLongestFirst(buttons, eventStart, buttons.size());
 
             // Pairs cleanly with the 3rd event glow (Easter) to keep 2-column symmetry!
             buttons.add(disableGlowButton(tab, opts));
