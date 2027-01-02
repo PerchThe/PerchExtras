@@ -275,7 +275,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
         String hlColor = papi(player, "%perchshopfinder_colour%");
         subMenus.add(subMenuButton("Highlight Colour",
                 ITEMS_ATLAS, Key.key("minecraft", "item/glow_ink_sac"),
-                "Set your /wtb, /wts, /wtg shop highlight colour.\n&fCurrently: " + hlColor,
+                "Set your /wtb, /wts, /wtg shop highlight colour.\n\n&fCurrently: " + hlColor,
                 opts, p -> {
                     p.closeDialog();
                     Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "dm open highlightcolours " + p.getName());
@@ -284,7 +284,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
         String locColor = papi(player, "%perchlocator_color%");
         subMenus.add(subMenuButton("Locator Bar Colour",
                 ITEMS_ATLAS, Key.key("minecraft", "item/compass_16"),
-                "Set your character's colour on the Locator Bar.\n&fCurrently: " + locColor,
+                "Set your character's colour on the Locator Bar.\n\n&fCurrently: " + locColor,
                 opts, p -> {
                     p.closeDialog();
                     Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "dm open locatorbarcolours " + p.getName());
@@ -627,7 +627,7 @@ public class PreferencesDialogModule extends SpotPlugin implements Listener {
                 : "&#ffb3b3✖ &#d4d4d4" + label;
         String tip = "&#48ab76" + label
                 + "\n&7" + desc
-                + "\n&fCurrently: " + (enabled ? "&aEnabled" : "&cDisabled")
+                + "\n\n&fCurrently: " + (enabled ? "&aEnabled" : "&cDisabled")
                 + "\n\n&#7db597Click here &fto " + (enabled ? "&cdisable" : "&aenable") + "&f.";
         ActionButton btn = ActionButton.builder(color(btnText))
                 .tooltip(color(tip))

@@ -312,7 +312,7 @@ public class GlowDialogModule extends SpotPlugin implements Listener {
             String modeLabel = blink
                     ? "&#98fbcb✦ &fMode: Slow Blink"
                     : "&#b8f2d0• &fMode: Solid";
-            String modeTip = "&#48ab76Standard Glow Style\n&fCurrently: " + (blink ? "&#48ab76Slow Blink" : "&#7db597Solid")
+            String modeTip = "&#48ab76Standard Glow Style\n\n&fCurrently: " + (blink ? "&#48ab76Slow Blink" : "&#7db597Solid")
                     + "\n\n&#7db597Click here &fto switch to " + (blink ? "Solid" : "Slow Blink") + ".";
             buttons.add(ActionButton.builder(color(modeLabel))
                     .tooltip(color(modeTip))

@@ -252,7 +252,7 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
                     : "&#ffb3b3✖ &#d4d4d4" + pref.label;
             String tip = "&#48ab76" + pref.label
                     + "\n&7" + pref.desc
-                    + "\n&fCurrently: " + (on ? "&aEnabled" : "&cDisabled")
+                    + "\n\n&fCurrently: " + (on ? "&aEnabled" : "&cDisabled")
                     + "\n\n&#7db597Click here &fto " + (on ? "&cdisable" : "&aenable") + "&f.";
 
             buttons.add(ActionButton.builder(color(label))
@@ -382,7 +382,7 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
                     : "&#ffb3b3✖ &#d4d4d4" + pref.label;
             String tip = "&#48ab76" + pref.label
                     + "\n&7" + pref.desc
-                    + "\n&fCurrently: " + (on ? "&aVisible" : "&cHidden")
+                    + "\n\n&fCurrently: " + (on ? "&aVisible" : "&cHidden")
                     + "\n\n&#7db597Click here &fto " + (on ? "&chide" : "&ashow") + "&f.";
 
             buttons.add(ActionButton.builder(color(label))
@@ -411,7 +411,7 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
                     : "&#ffb3b3✖ &#d4d4d4Others' Player Particles (/pp)";
             String tip = "&#48ab76Others' Player Particles"
                     + "\n&7Controls whether you see other players' /pp particle effects."
-                    + "\n&fCurrently: " + (on ? "&aVisible" : "&cHidden")
+                    + "\n\n&fCurrently: " + (on ? "&aVisible" : "&cHidden")
                     + "\n\n&#7db597Click here &fto " + (on ? "&chide" : "&ashow") + "&f.";
             buttons.add(ActionButton.builder(color(label))
                     .tooltip(color(tip))
@@ -437,7 +437,7 @@ public class PlayerEffectsModule extends SpotPlugin implements Listener {
                     : "&#ffb3b3✖ &#d4d4d4Your Own Player Particles (/pp)";
             String tip = "&#48ab76Your Own Player Particles"
                     + "\n&7Controls whether you see your own /pp effects (others still see them)."
-                    + "\n&fCurrently: " + (on ? "&aVisible" : "&cHidden")
+                    + "\n\n&fCurrently: " + (on ? "&aVisible" : "&cHidden")
                     + "\n\n&#7db597Click here &fto " + (on ? "&chide" : "&ashow") + "&f.";
             buttons.add(ActionButton.builder(color(label))
                     .tooltip(color(tip))

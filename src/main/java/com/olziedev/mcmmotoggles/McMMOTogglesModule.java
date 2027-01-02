@@ -407,7 +407,7 @@ public class McMMOTogglesModule extends SpotPlugin implements Listener {
                     : "&#ffb3b3✖ &#d4d4d4" + pref.label;
             String tip = "&#48ab76" + pref.label
                     + "\n&7" + pref.desc
-                    + "\n&fCurrently: " + (on ? "&aEnabled" : "&cDisabled")
+                    + "\n\n&fCurrently: " + (on ? "&aEnabled" : "&cDisabled")
                     + "\n\n&#7db597Click here &fto " + (on ? "&cdisable" : "&aenable") + "&f.";
 
             buttons.add(ActionButton.builder(color(label))
